@@ -950,7 +950,11 @@ ${styleCnt > 1 ? `{
           if (window._arollPickBusy) return;
           window._arollPickBusy = true;
           try {
-            const res = await gp.pickMedia({ type: "video/*" });
+            let res = await (window.openNativeMediaPicker ? window.openNativeMediaPicker("video") : null);
+            if (!res) return;
+            if (res.fallback) {
+              res = await gp.pickMedia({ type: "video/*" });
+            }
             if (!res || res.cancelled || !res.uri) return;
             if (state.videoUrl || state.brollCues.length || state.popupCues.length) {
               await flushAutosaveNow();
@@ -1265,35 +1269,25 @@ ${styleCnt > 1 ? `{
         function saveMusicLibIndex(obj) {
           try { localStorage.setItem(MUSIC_LIB_KEY, JSON.stringify(obj || {})); } catch {}
         }
-        function openMusicIdb() {
-          return new Promise((res, rej) => {
-            const req = indexedDB.open("ExecutorMusicDB", 1);
-            req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("tracks")) req.result.createObjectStore("tracks"); };
-            req.onsuccess = () => res(req.result);
-            req.onerror = () => rej(req.error);
-          });
-        }
-        async function saveMusicToGlobalLibrary(trackName, file) {
+        const _memMusicBlobs = new Map();
+        async function saveMusicToGlobalLibrary(trackName, file, nativeUri) {
           const key = normMusicKey(trackName || (file && file.name));
-          if (!key || !file) return;
+          if (!key || (!file && !nativeUri)) return;
           try {
+            const idx = loadMusicLibIndex();
+            if (nativeUri) {
+              idx[key] = { uri: nativeUri, name: trackName || (file && file.name) || key, fileName: (file && file.name) || trackName || key };
+              saveMusicLibIndex(idx);
+              return;
+            }
             if (isCapNative()) {
               const rel = `ExecutorPro/Music/${safeFsName(trackName || file.name, "track.mp3")}`;
               await writeNativeDocFile(rel, file, false);
-              const idx = loadMusicLibIndex();
               idx[key] = { rel, name: trackName || file.name, fileName: file.name };
               saveMusicLibIndex(idx);
-            } else if (typeof indexedDB !== "undefined") {
-              const buf = await file.arrayBuffer();
-              const db = await openMusicIdb();
-              await new Promise((res, rej) => {
-                const tx = db.transaction("tracks", "readwrite");
-                tx.objectStore("tracks").put({ buf, name: trackName || file.name, type: file.type || "audio/mpeg" }, key);
-                tx.oncomplete = () => res();
-                tx.onerror = () => rej(tx.error);
-              });
-              const idx = loadMusicLibIndex();
-              idx[key] = { idbKey: key, name: trackName || file.name, fileName: file.name };
+            } else {
+              _memMusicBlobs.set(key, { blob: file, name: trackName || file.name, type: file.type || "audio/mpeg" });
+              idx[key] = { memKey: key, name: trackName || file.name, fileName: file.name };
               saveMusicLibIndex(idx);
             }
           } catch (e) { console.warn("Global music save:", e); }
@@ -1326,15 +1320,13 @@ ${styleCnt > 1 ? `{
                 buf = u8.buffer;
               }
             }
-          } else if (entry.idbKey && typeof indexedDB !== "undefined") {
-            const db = await openMusicIdb();
-            const rec = await new Promise((res) => {
-              const tx = db.transaction("tracks", "readonly");
-              const rq = tx.objectStore("tracks").get(entry.idbKey);
-              rq.onsuccess = () => res(rq.result || null);
-              rq.onerror = () => res(null);
-            });
-            if (rec && rec.buf) buf = rec.buf;
+          } else if (entry.uri && window.Capacitor && typeof window.Capacitor.convertFileSrc === "function") {
+            try {
+              const r = await fetch(window.Capacitor.convertFileSrc(entry.uri));
+              if (r.ok) buf = await r.arrayBuffer();
+            } catch {}
+          } else if (entry.memKey && _memMusicBlobs.has(entry.memKey)) {
+            try { buf = await _memMusicBlobs.get(entry.memKey).blob.arrayBuffer(); } catch {}
           }
           return buf ? { buf, entry } : null;
         }
@@ -1396,8 +1388,88 @@ ${styleCnt > 1 ? `{
             return true;
           } catch (e) { console.warn("Auto-attach music:", e); return false; }
         }
-        const STREAM_MUSIC_THRESHOLD = 1.5 * 1024 * 1024;
-        const NATIVE_MUSIC_COPY_MAX = 10 * 1024 * 1024;
+        const STREAM_MUSIC_THRESHOLD = 0; // No artificial cap: stream safely via native URI or object URL
+        const NATIVE_MUSIC_COPY_MAX = Number.MAX_SAFE_INTEGER;
+
+        window.openNativeMediaPicker = async function openNativeMediaPicker(kind, opts) {
+          opts = opts || {};
+          const gp = getGpuExportPlugin();
+          if (!isCapNative() || !gp || typeof gp.listDeviceMedia !== "function") return null;
+          let res = null;
+          try { res = await gp.listDeviceMedia({ kind: kind || "video", limit: opts.limit || 180 }); } catch (e) { return null; }
+          if (!res || res.needsPermission || !Array.isArray(res.items)) return { fallback: true };
+          return new Promise((resolve) => {
+            const old = document.getElementById("nativeMediaPickerModal");
+            if (old) old.remove();
+            const overlay = document.createElement("div");
+            overlay.id = "nativeMediaPickerModal";
+            overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(6,8,13,0.92);backdrop-filter:blur(12px);display:flex;flex-direction:column;font-family:system-ui,sans-serif;color:#f1f5f9;";
+            const titleMap = { video: "Select Video", image: "Select Photo", audio: "Select Music / Audio" };
+            const hdr = document.createElement("div");
+            hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.1);";
+            hdr.innerHTML = `<div style="font-weight:700;font-size:16px;">${titleMap[kind] || "Select Media"}</div><div style="display:flex;gap:8px;"><button id="nmpFilesBtn" style="background:#1e293b;color:#cbd5e1;border:1px solid rgba(255,255,255,0.14);border-radius:8px;padding:6px 10px;font-size:12px;">Files</button><button id="nmpCloseBtn" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,0.14);border-radius:8px;padding:6px 12px;font-size:12px;">Close</button></div>`;
+            overlay.appendChild(hdr);
+            const body = document.createElement("div");
+            body.style.cssText = kind === "audio"
+              ? "flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;"
+              : "flex:1;overflow-y:auto;padding:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;";
+            overlay.appendChild(body);
+            const finish = (val) => { overlay.remove(); resolve(val); };
+            hdr.querySelector("#nmpCloseBtn").onclick = () => finish(null);
+            hdr.querySelector("#nmpFilesBtn").onclick = () => finish({ fallback: true });
+            const fmtDur = (ms) => {
+              const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+              const m = Math.floor(s / 60), r = s % 60;
+              return `${m}:${String(r).padStart(2, "0")}`;
+            };
+            const fmtSz = (b) => {
+              const mb = (Number(b) || 0) / (1024 * 1024);
+              return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round((Number(b) || 0) / 1024))} KB`;
+            };
+            if (!res.items.length) {
+              body.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;padding:32px 12px;font-size:13px;">No ${kind} files found on device. Tap "Files" above.</div>`;
+            } else {
+              const thumbQueue = [];
+              res.items.forEach((it) => {
+                if (kind === "audio") {
+                  const row = document.createElement("button");
+                  row.type = "button";
+                  row.style.cssText = "display:flex;align-items:center;justify-content:space-between;text-align:left;gap:10px;background:#0f172a;border:1px solid rgba(56,189,248,0.22);border-radius:10px;padding:12px 14px;color:#f8fafc;width:100%;";
+                  row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${String(it.name || "Audio").replace(/</g,"&lt;")}</div><div style="font-size:11px;color:#94a3b8;margin-top:3px;">${fmtDur(it.durationMs)} · ${fmtSz(it.size)}</div></div><span style="color:#38bdf8;font-size:12px;font-weight:700;">Add</span>`;
+                  row.onclick = () => finish(it);
+                  body.appendChild(row);
+                } else {
+                  const card = document.createElement("button");
+                  card.type = "button";
+                  card.style.cssText = "position:relative;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:#111827;border:1px solid rgba(255,255,255,0.12);padding:0;text-align:left;";
+                  const img = document.createElement("img");
+                  img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .15s;";
+                  card.appendChild(img);
+                  const badge = document.createElement("div");
+                  badge.style.cssText = "position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:10px;font-weight:600;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,0.8));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+                  badge.textContent = kind === "video" ? `${fmtDur(it.durationMs)} · ${it.name || "Video"}` : (it.name || "Photo");
+                  card.appendChild(badge);
+                  card.onclick = () => finish(it);
+                  body.appendChild(card);
+                  if (typeof gp.getMediaThumbnail === "function") thumbQueue.push({ uri: it.uri, img });
+                }
+              });
+              let active = 0;
+              const pump = () => {
+                while (active < 4 && thumbQueue.length) {
+                  if (!document.body.contains(overlay)) return;
+                  const job = thumbQueue.shift();
+                  active++;
+                  gp.getMediaThumbnail({ uri: job.uri }).then((tr) => {
+                    if (tr && tr.dataUrl) { job.img.src = tr.dataUrl; job.img.style.opacity = "1"; }
+                  }).catch(() => {}).finally(() => { active--; pump(); });
+                }
+              };
+              pump();
+            }
+            document.body.appendChild(overlay);
+          });
+        };
         window._filePickerOpen = false;
         let _audioUploadChain = Promise.resolve();
         function enqueueAudioUpload(fn) {
@@ -1434,7 +1506,47 @@ ${styleCnt > 1 ? `{
           try { if (entry.el) { entry.el.pause(); entry.el.removeAttribute("src"); entry.el.load(); } } catch {}
           try { if (entry.url) URL.revokeObjectURL(entry.url); } catch {}
         }
-        musicInput.addEventListener("click", markFilePickerOpen);
+        musicInput.addEventListener("click", async (e) => {
+          if (isCapNative() && window.openNativeMediaPicker) {
+            e.preventDefault();
+            try {
+              let pick = await window.openNativeMediaPicker("audio");
+              if (!pick) return;
+              if (pick.fallback) {
+                const gp = getGpuExportPlugin();
+                if (gp && typeof gp.pickMedia === "function") {
+                  pick = await gp.pickMedia({ type: "audio/*" });
+                } else { return; }
+              }
+              if (!pick || pick.cancelled || !pick.uri) return;
+              disposeStreamMusic(state._streamMusic);
+              const streamUrl = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
+                ? window.Capacitor.convertFileSrc(pick.uri) : pick.uri;
+              const el = new Audio();
+              el.preload = "metadata";
+              el.src = streamUrl;
+              const entry = { el, url: streamUrl, uri: pick.uri, name: pick.name || "Music", isStream: true, isNativeUri: true };
+              state._streamMusic = entry;
+              state.decodedMusic = null;
+              state.musicName = pick.name || "Music";
+              state.musicNativeUri = pick.uri;
+              state.musicRelPath = "";
+              if (musicLabel) musicLabel.textContent = `Music: ${state.musicName}`;
+              const durSec = pick.durationMs ? Math.max(1, pick.durationMs / 1000) : Math.max(1, state.duration || 30);
+              const mEnd = Math.max(1, state.duration || durSec);
+              state.musicClips = [{ start: 0, end: mEnd, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10, isStream: true, streamObj: entry, nativeUri: pick.uri }];
+              const recTrackName = (state.musicTracks && state.musicTracks[0] && state.musicTracks[0].name) || state.musicMood || "";
+              try { await saveMusicToGlobalLibrary(recTrackName || state.musicName, { name: state.musicName }, pick.uri); } catch {}
+              scheduleAutosave();
+              renderTimeline();
+              showToast(`Music linked (zero copy): ${state.musicName}`);
+            } catch (err) {
+              showToast(`Music pick failed: ${(err && err.message) || err}`);
+            }
+            return;
+          }
+          markFilePickerOpen();
+        });
         musicInput.addEventListener("cancel", markFilePickerClosedSoon);
         musicInput.addEventListener("change", () => {
           markFilePickerClosedSoon();
@@ -1480,7 +1592,7 @@ ${styleCnt > 1 ? `{
               if (!useStream) setTimeout(() => { try { detectMusicBeats(); } catch {} }, 120);
               renderTimeline();
               showToast(recTrackName ? `Music saved as "${recTrackName}" ✓` : "Music ready");
-            } catch { showToast("Music decode failed"); }
+            } catch (err) { showToast(`Music failed: ${(err && err.message) || err}`); }
           });
         });
 
@@ -1545,15 +1657,25 @@ ${styleCnt > 1 ? `{
         });
 
         customSfxInput.addEventListener("change", async () => {
-          const file = customSfxInput.files && customSfxInput.files[0];
-          if (!file) return;
+          const files = customSfxInput.files ? Array.from(customSfxInput.files) : [];
+          if (!files.length) return;
+          let okCount = 0;
           try {
             const AC = window.AudioContext || window.webkitAudioContext;
             const ctx = new AC();
-            state.decodedCustomSfx = await ctx.decodeAudioData(await file.arrayBuffer());
+            for (const file of files) {
+              try {
+                const dec = await ctx.decodeAudioData(await file.arrayBuffer());
+                if (okCount === 0) state.decodedCustomSfx = dec;
+                if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.put === "function") {
+                  await window.ExecutorAssetDB.put(`custom_sfx_${Date.now()}_${okCount}`, file, { kind: "sfx", key: file.name });
+                }
+                okCount++;
+              } catch (oneErr) { console.warn("SFX decode skipped:", file.name, oneErr); }
+            }
             if (ctx.close) await ctx.close().catch(() => {});
-            showToast(`Custom SFX ready: ${file.name}`);
-          } catch { showToast("Custom SFX decode failed"); }
+            showToast(okCount ? `${okCount}/${files.length} custom SFX ready` : "Custom SFX decode failed");
+          } catch (err) { showToast(`Custom SFX failed: ${(err && err.message) || err}`); }
           customSfxInput.value = "";
         });
 
@@ -12636,7 +12758,8 @@ ${styleCnt > 1 ? `{
                   if (state.abortFlag) return;
                   if (ev && typeof ev.pct === "number") {
                     exportProgress.style.width = `${Math.max(10, Math.min(99, ev.pct))}%`;
-                    exportStatus.textContent = `Phone GPU Rendering ${ev.pct}% (${ev.frame}/${ev.total})...`;
+                    const stLbl = ev.stage ? `[${ev.stage}] ` : "";
+                    exportStatus.textContent = `Phone GPU Rendering ${stLbl}${ev.pct}% (${ev.frame || 0}/${ev.total || 0})...`;
                   }
                 })).then((h) => { progListener = h; }).catch(() => {});
               } catch {}

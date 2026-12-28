@@ -136,33 +136,56 @@
         };
         window.SfxSynth = SfxSynth;
 
-        // ---- Permanent IndexedDB Real SFX Library ----
-        function openDb() {
-          if (_db) return Promise.resolve(_db);
-          return new Promise((resolve, reject) => {
-            if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
-            const req = indexedDB.open(DB_NAME, 1);
-            req.onupgradeneeded = () => {
-              const db = req.result;
-              if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
-            };
-            req.onsuccess = () => { _db = req.result; resolve(_db); };
-            req.onerror = () => reject(req.error);
-          });
+        // ---- Permanent Native Storage Real SFX Library (Zero IndexedDB) ----
+        const SFX_IDX_KEY = "executorSfxIndex_v2";
+        const _sfxMemBlobs = new Map();
+        function _isNativeSfx() {
+          try { return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()); } catch { return false; }
+        }
+        function _getSfxFs() {
+          return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+        }
+        function _safeSfxName(s) {
+          return String(s || "sfx").replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "sfx";
+        }
+        function _loadSfxIdx() {
+          try { const a = JSON.parse(localStorage.getItem(SFX_IDX_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+        }
+        function _saveSfxIdx(arr) {
+          try { localStorage.setItem(SFX_IDX_KEY, JSON.stringify(arr || [])); } catch {}
+        }
+        function _u8ToB64Sfx(u8) {
+          const CHUNK = 0x8000; let out = "";
+          for (let i = 0; i < u8.length; i += CHUNK) out += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + CHUNK, u8.length)));
+          return btoa(out);
+        }
+        function _b64ToBlobSfx(b64, mime) {
+          const bin = atob(b64); const u8 = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          return new Blob([u8], { type: mime || "audio/mpeg" });
         }
 
         async function loadAllUserItems() {
           try {
-            const db = await openDb();
-            return await new Promise((resolve) => {
-              const tx = db.transaction(STORE, "readonly");
-              const req = tx.objectStore(STORE).getAll();
-              req.onsuccess = () => {
-                _userItems = Array.isArray(req.result) ? req.result : [];
-                resolve(_userItems);
-              };
-              req.onerror = () => resolve([]);
-            });
+            const list = _loadSfxIdx();
+            const fs = _getSfxFs();
+            const out = [];
+            for (const meta of list) {
+              if (!meta || !meta.id) continue;
+              let blob = _sfxMemBlobs.get(meta.id) || null;
+              if (!blob && _isNativeSfx() && fs && meta.rel) {
+                try {
+                  const r = await fs.readFile({ path: meta.rel, directory: "DOCUMENTS" });
+                  if (r && r.data) {
+                    blob = _b64ToBlobSfx(r.data, meta.mime);
+                    _sfxMemBlobs.set(meta.id, blob);
+                  }
+                } catch {}
+              }
+              out.push(Object.assign({}, meta, blob ? { blob } : {}));
+            }
+            _userItems = out;
+            return _userItems;
           } catch {
             return [];
           }
@@ -189,23 +212,46 @@
         }
 
         async function saveUserItem(rec) {
-          const db = await openDb();
-          return new Promise((resolve, reject) => {
-            const tx = db.transaction(STORE, "readwrite");
-            tx.objectStore(STORE).put(rec);
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => reject(tx.error);
-          });
+          if (!rec || !rec.id) return false;
+          const meta = {
+            id: rec.id,
+            name: rec.name || rec.id,
+            category: rec.category || "Other",
+            durationSec: Number(rec.durationSec) || 0,
+            peakOffsetSec: Number(rec.peakOffsetSec) || 0,
+            source: rec.source || "user",
+            mime: (rec.blob && rec.blob.type) || rec.mime || "audio/mpeg",
+            uri: rec.uri || "",
+            rel: rec.rel || ""
+          };
+          if (rec.blob) {
+            _sfxMemBlobs.set(rec.id, rec.blob);
+            const fs = _getSfxFs();
+            if (_isNativeSfx() && fs) {
+              const ext = meta.mime.includes("wav") ? ".wav" : meta.mime.includes("ogg") ? ".ogg" : ".mp3";
+              const rel = `ExecutorPro/SFX/${_safeSfxName(rec.id)}${ext}`;
+              const ab = await rec.blob.arrayBuffer();
+              await fs.writeFile({ path: rel, data: _u8ToB64Sfx(new Uint8Array(ab)), directory: "DOCUMENTS", recursive: true });
+              meta.rel = rel;
+            }
+          }
+          const idx = _loadSfxIdx().filter((x) => x && x.id !== rec.id);
+          idx.unshift(meta);
+          _saveSfxIdx(idx);
+          return true;
         }
 
         async function deleteUserItem(id) {
-          const db = await openDb();
-          return new Promise((resolve, reject) => {
-            const tx = db.transaction(STORE, "readwrite");
-            tx.objectStore(STORE).delete(id);
-            tx.oncomplete = () => { _decodedCache.delete(id); resolve(true); };
-            tx.onerror = () => reject(tx.error);
-          });
+          const idx = _loadSfxIdx();
+          const hit = idx.find((x) => x && x.id === id);
+          if (hit && hit.rel && _isNativeSfx()) {
+            const fs = _getSfxFs();
+            if (fs) { try { await fs.deleteFile({ path: hit.rel, directory: "DOCUMENTS" }); } catch {} }
+          }
+          _saveSfxIdx(idx.filter((x) => x && x.id !== id));
+          _sfxMemBlobs.delete(id);
+          _decodedCache.delete(id);
+          return true;
         }
 
         async function analyzeBlob(blob) {
