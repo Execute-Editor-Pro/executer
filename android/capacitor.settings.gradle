@@ -1,0 +1,6 @@
+// Auto-linked Capacitor modules (managed cleanly without overwriting assets/public)
+include ':capacitor-android'
+project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/android/capacitor')
+
+include ':capacitor-filesystem'
+project(':capacitor-filesystem').projectDir = new File('../node_modules/@capacitor/filesystem/android')
