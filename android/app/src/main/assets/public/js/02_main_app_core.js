@@ -942,6 +942,115 @@ ${styleCnt > 1 ? `{
           }
         });
 
+        videoInput.addEventListener("click", async (e) => {
+          if (!isCapNative()) return;
+          const gp = getGpuExportPlugin();
+          if (!gp || typeof gp.pickMedia !== "function") return;
+          e.preventDefault();
+          if (window._arollPickBusy) return;
+          window._arollPickBusy = true;
+          try {
+            const res = await gp.pickMedia({ type: "video/*" });
+            if (!res || res.cancelled || !res.uri) return;
+            if (state.videoUrl || state.brollCues.length || state.popupCues.length) {
+              await flushAutosaveNow();
+            }
+            if (state.videoUrl && state.videoUrl.startsWith("blob:")) { try { URL.revokeObjectURL(state.videoUrl); } catch {} }
+            (state.brollFiles || []).forEach((bf) => { if (bf && bf.url && bf.url.startsWith("blob:")) { try { URL.revokeObjectURL(bf.url); } catch {} } });
+
+            const fileName = res.name || "Video.mp4";
+            const baseName = fileName.replace(/\.[^.]+$/, "").trim() || "Video";
+            let newPid = safeFsName(baseName, "proj");
+            const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+            if (fs) {
+              try {
+                await fs.stat({ path: `ExecutorPro/Projects/${newPid}/project.json`, directory: "DATA" });
+                newPid = `${newPid}_${Date.now().toString(36).slice(-4)}`;
+              } catch {}
+            } else {
+              newPid = `${newPid}_${Date.now().toString(36).slice(-4)}`;
+            }
+            state.projectId = newPid;
+            state.projectName = baseName;
+            localStorage.setItem("executorActiveProjectId", state.projectId);
+            if ($("projNameInp")) $("projNameInp").value = baseName;
+
+            state.arollClips = [];
+            state.brollCues = [];
+            state.popupCues = [];
+            state.sfxCues = [];
+            state.cameraCues = [];
+            state.captionCues = [];
+            state.editPlan = null;
+            state.brollFiles = [];
+            state.selectedCue = null;
+            state.decodedMusic = null;
+            state.musicRelPath = "";
+            state.musicName = "";
+            state.arollRelPath = "";
+            state.arollNativeUri = res.uri;
+            state.arollPath = res.uri;
+            state.arollFile = null;
+            state.undoStack = [];
+            state.redoStack = [];
+            if (recipeInput) recipeInput.value = "";
+            if (srtTextarea) srtTextarea.value = "";
+            if (brollCountLabel) brollCountLabel.textContent = "Media (#1, #2...): 0 loaded";
+            if (musicLabel) musicLabel.textContent = "Background Music: None";
+            if ($("previewRatioSel")) $("previewRatioSel").value = "auto";
+
+            const webUri = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
+              ? window.Capacitor.convertFileSrc(res.uri)
+              : res.uri;
+            state.videoUrl = webUri;
+            state.arollName = fileName;
+            state.duration = 0;
+            state.decodedVoice = null;
+            state._nativeDuckEnv = null;
+            state.waveformPeaks = null;
+            state.arollThumbUrl = null;
+            window._generatingArThumb = false;
+            state._arollSavingPromise = null;
+
+            emptyState.classList.add("hidden");
+            mainVideo.src = state.videoUrl;
+            mainVideo.load();
+            renderMediaChipList();
+            renderCueList();
+            renderTimeline();
+            updateContextBar();
+            window._reject4kVideo = false;
+            await new Promise((resolve) => {
+              if (mainVideo.readyState >= 1) { resolve(); return; }
+              const done = () => { mainVideo.removeEventListener("loadedmetadata", done); mainVideo.removeEventListener("error", done); resolve(); };
+              mainVideo.addEventListener("loadedmetadata", done, { once: true });
+              mainVideo.addEventListener("error", done, { once: true });
+              setTimeout(done, 1500);
+            });
+            if (window._reject4kVideo) return;
+
+            showToast("Video linked directly (Zero-Copy) ✓");
+            scheduleAutosave();
+
+            if (typeof gp.extractVoicePeaks === "function") {
+              setTimeout(async () => {
+                if (window._reject4kVideo || !state.arollNativeUri) return;
+                try {
+                  const pk = await gp.extractVoicePeaks({ path: state.arollNativeUri, bins: 1400 });
+                  if (pk && Array.isArray(pk.peaks) && pk.peaks.length) {
+                    state.waveformPeaks = pk.peaks;
+                    renderTimeline();
+                  }
+                } catch {}
+              }, 350);
+            }
+          } catch (err) {
+            showToast("Import error: " + (err && err.message ? err.message : String(err)));
+          } finally {
+            window._arollPickBusy = false;
+          }
+        });
+
         videoInput.addEventListener("change", async () => {
           const file = videoInput.files && videoInput.files[0];
           if (!file || window._arollPickBusy) return;
@@ -2039,16 +2148,46 @@ ${styleCnt > 1 ? `{
         function safeFsName(name, fallback) {
           return String(name || fallback || "file").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64);
         }
+        function uint8ToBase64(bytes) {
+          let bin = "";
+          const step = 0x8000;
+          for (let i = 0; i < bytes.length; i += step) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(bytes.length, i + step)));
+          }
+          return btoa(bin);
+        }
         function blobToBase64(blob) {
           return new Promise((res, rej) => {
+            if (!blob) { rej(new Error("Missing media blob for base64 read")); return; }
             const r = new FileReader();
             r.onloadend = () => {
+              if (r.error) {
+                if (typeof blob.arrayBuffer === "function") {
+                  blob.arrayBuffer().then((ab) => res(uint8ToBase64(new Uint8Array(ab)))).catch((e) => rej(new Error("blobToBase64 fallback failed: " + (e && e.message ? e.message : String(e)))));
+                } else {
+                  rej(new Error("FileReader failed: " + (r.error.message || r.error.name || "unknown")));
+                }
+                return;
+              }
               const s = String(r.result || "");
               const i = s.indexOf(",");
               res(i >= 0 ? s.slice(i + 1) : s);
             };
-            r.onerror = rej;
-            r.readAsDataURL(blob);
+            r.onerror = (ev) => {
+              const frErr = (r && r.error) || (ev && ev.target && ev.target.error);
+              if (typeof blob.arrayBuffer === "function") {
+                blob.arrayBuffer().then((ab) => res(uint8ToBase64(new Uint8Array(ab)))).catch((e) => rej(new Error("FileReader & arrayBuffer failed: " + (e && e.message ? e.message : (frErr && frErr.message ? frErr.message : "unknown read error")))));
+              } else {
+                rej(new Error("FileReader failed: " + (frErr && frErr.message ? frErr.message : (ev && ev.type ? ev.type : "read error"))));
+              }
+            };
+            try { r.readAsDataURL(blob); } catch (e) {
+              if (typeof blob.arrayBuffer === "function") {
+                blob.arrayBuffer().then((ab) => res(uint8ToBase64(new Uint8Array(ab)))).catch((e2) => rej(new Error("blobToBase64 read threw: " + (e2 && e2.message ? e2.message : String(e)))));
+              } else {
+                rej(new Error("FileReader threw: " + (e && e.message ? e.message : String(e))));
+              }
+            }
           });
         }
         async function writeNativeDocFile(relPath, blobOrText, isText = false) {
@@ -9852,7 +9991,19 @@ ${styleCnt > 1 ? `{
 
         
         function drawPipSpeaker(ctx2d, vidEl, vx, vy, vw, vh, pipCue = null, activeAr = null, t = null) {
-          if (!vidEl || vidEl.readyState < 2) return null;
+          let srcEl = vidEl;
+          if (!srcEl || srcEl.readyState < 2) {
+            if (window._lastGoodArCanvas && window._lastGoodArCanvas.width > 0) srcEl = window._lastGoodArCanvas;
+            else return null;
+          } else if (srcEl.videoWidth > 0 && !window._lastGoodArCanvas) {
+            try {
+              const lg = document.createElement("canvas");
+              const sw0 = Math.min(1080, srcEl.videoWidth), sh0 = Math.max(2, Math.round(sw0 * (srcEl.videoHeight / srcEl.videoWidth)));
+              lg.width = sw0; lg.height = sh0;
+              const lctx = lg.getContext("2d", { alpha: false });
+              if (lctx) { lctx.drawImage(srcEl, 0, 0, sw0, sh0); window._lastGoodArCanvas = lg; }
+            } catch {}
+          }
           const brWinsShape = Boolean(pipCue && (pipCue.manualPip || pipCue.manualPipPos || pipCue.manualLayout) && (!(activeAr && activeAr.manualPip) || (Number(pipCue.manualPipAt || 0) >= Number(activeAr.manualPipAt || 0))));
           const arShape = activeAr ? (activeAr.layout === "pip-circle" || activeAr.pipShape === "circle" ? "circle" : (activeAr.layout === "pip" || activeAr.pipShape === "rect" ? "rect" : "")) : "";
           const brShape = pipCue ? (pipCue.layout === "pip-circle" || pipCue.pipShape === "circle" ? "circle" : (pipCue.layout === "pip" || pipCue.pipShape === "rect" ? "rect" : "")) : "";
@@ -9905,7 +10056,7 @@ ${styleCnt > 1 ? `{
           ctx2d.shadowBlur = 0; ctx2d.shadowOffsetY = 0;
           ctx2d.save();
           ctx2d.clip();
-          const vw0 = vidEl.videoWidth || vidEl.width || pipW, vh0 = vidEl.videoHeight || vidEl.height || pipH;
+          const vw0 = srcEl.videoWidth || srcEl.width || pipW, vh0 = srcEl.videoHeight || srcEl.height || pipH;
           const dRatio = pipW / pipH, vRatio = vw0 / vh0;
           let sx = 0, sy = 0, sw = vw0, sh = vh0;
           const isLandSrcPip = isLandscapePip && vw0 > vh0;
@@ -9925,7 +10076,7 @@ ${styleCnt > 1 ? `{
             sy = Math.max(0, Math.min(vh0 - nsh, sy + (sh - nsh) * Math.max(0, Math.min(1, inY))));
             sw = nsw; sh = nsh;
           }
-          ctx2d.drawImage(vidEl, sx, sy, sw, sh, px, py, pipW, pipH);
+          ctx2d.drawImage(srcEl, sx, sy, sw, sh, px, py, pipW, pipH);
           ctx2d.restore();
           const bwPip = Number((activeAr && activeAr.pipBorderWidth != null) ? activeAr.pipBorderWidth : ((pipCue && pipCue.pipBorderWidth != null) ? pipCue.pipBorderWidth : (state.pipBorderWidth ?? 2.5)));
           if (bwPip > 0) {
@@ -10404,7 +10555,7 @@ ${styleCnt > 1 ? `{
             if (seqPipHandoff) {
               const q5 = (v) => { const c = Math.max(0, Math.min(1, v)); return c * c * c * (c * (c * 6 - 15) + 10); };
               const bgEase = inJoin ? q5(u / 0.65) : q5((u - 0.35) / 0.65);
-              const pipEase = inJoin ? q5((u - 0.65) / 0.35) : q5(1 - u / 0.35);
+              const pipEase = inJoin ? q5((u - 0.35) / 0.65) : q5(1 - u / 0.65);
               if (!renderGlTransition(oCtx, cA, cB, tr, bgEase, dir, cw, ch, box)) {
                 drawSceneLayer(cA, 0, 0, 1, 1 - bgEase, 0, 0, null);
                 drawSceneLayer(cB, 0, 0, 1, bgEase, 0, 0, null);
@@ -10512,6 +10663,8 @@ ${styleCnt > 1 ? `{
               if (pipBox && activeAr) {
                 const arI = state.arollClips.indexOf(activeAr);
                 if (arI >= 0) window._renderedBoxes[`aroll_${arI}`] = pipBox;
+              } else if (!pipBox && arDirectPipPrev && !hasPip && mainVideo && mainVideo.readyState >= 2) {
+                drawArollOnCanvas(oCtx, mainVideo, activeAr, box.x, box.y, box.w, box.h, getCameraScaleAt(t), fCssPrev, prevSplit, t);
               }
             }
           }
@@ -11956,10 +12109,22 @@ ${styleCnt > 1 ? `{
                 exportStatus.textContent = "Finishing A-Roll storage save...";
                 try { await state._arollSavingPromise; } catch {}
               }
-              let arPath = state.arollNativeUri ? toFsPath(state.arollNativeUri) : "";
+              let arPath = (state.arollNativeUri || state.arollPath) ? toFsPath(state.arollNativeUri || state.arollPath) : "";
               if (!arPath) {
-                const srcBlob = state.arollFile || await (await fetch(state.videoUrl)).blob();
-                const CH = 8 * 1024 * 1024;
+                let srcBlob = state.arollFile || null;
+                if (!srcBlob && state.videoUrl) {
+                  try {
+                    const resp = await fetch(state.videoUrl);
+                    if (!resp.ok) throw new Error("HTTP " + resp.status);
+                    srcBlob = await resp.blob();
+                  } catch (fe) {
+                    throw new Error("A-Roll file read failed (re-import A-Roll): " + (fe && fe.message ? fe.message : String(fe)));
+                  }
+                }
+                if (!srcBlob || !srcBlob.size) {
+                  throw new Error("A-Roll file missing or empty — please re-import A-Roll.");
+                }
+                const CH = 4 * 1024 * 1024;
                 if (srcBlob.size > 3 * 1024 * 1024 && typeof gpuFs.appendFile === "function") {
                   for (let off = 0; off < srcBlob.size; off += CH) {
                     const b64 = await blobToBase64(srcBlob.slice(off, Math.min(srcBlob.size, off + CH)));
@@ -12248,14 +12413,34 @@ ${styleCnt > 1 ? `{
               };
               const savedTopBar = state.topProgBar;
               state.topProgBar = false;
+              const _ovDedupCvs = document.createElement("canvas");
+              _ovDedupCvs.width = 48; _ovDedupCvs.height = 27;
+              const _ovDedupCtx = _ovDedupCvs.getContext("2d", { willReadFrequently: true });
+              let _prevOvHash = "";
+              let _prevOvLayoutSig = "";
+              const _computeOvSig = (srcCvs) => {
+                if (!_ovDedupCtx) return "";
+                _ovDedupCtx.clearRect(0, 0, 48, 27);
+                _ovDedupCtx.drawImage(srcCvs, 0, 0, 48, 27);
+                const d = _ovDedupCtx.getImageData(0, 0, 48, 27).data;
+                let h1 = 0x811c9dc5;
+                let h2 = 0x9e3779b9;
+                for (let i = 0; i < d.length; i += 4) {
+                  const v = (d[i] << 24) | (d[i + 1] << 16) | (d[i + 2] << 8) | d[i + 3];
+                  h1 ^= v; h1 = Math.imul(h1, 0x01000193);
+                  h2 ^= (v + i); h2 = Math.imul(h2, 0x85ebca6b);
+                }
+                return ((h1 >>> 0).toString(16)) + "_" + ((h2 >>> 0).toString(16));
+              };
+              let _dedupSkipped = 0;
               for (let si = 0; si < pts.length - 1; si++) {
                 if (state.abortFlag) break;
-                const s = (overlaysList.length && Math.abs(pts[si] - overlaysList[overlaysList.length - 1].end) < 0.025)
+                const s = (overlaysList.length && Math.abs(pts[si] - overlaysList[overlaysList.length - 1].end) < 0.002)
                   ? overlaysList[overlaysList.length - 1].end
                   : pts[si];
                 const e = pts[si + 1];
                 if (e - s <= 0.001) continue;
-                const midSrcT = mapOutToSrcSimple((s + e) * 0.5);
+                const midSrcT = mapOutToSrcSimple(s + Math.min(0.004, (e - s) * 0.25));
                 const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
@@ -12277,33 +12462,41 @@ ${styleCnt > 1 ? `{
                   window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "text");
                 }
                 drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
+                const splitImg = activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
+                const fullPipImg = activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
+                const arLayout = splitImg ? splitImg.layout : (fullPipImg ? "pip-aroll" : "auto");
+                let ovArDx = 0, ovArDy = 0, ovArZoom = 1, ovArTrans = false, ovPipAlpha = 1;
+                if (splitImg) {
+                  const uOv = getUnifiedBrollTransition(splitImg, midSrcT, w, h);
+                  if (uOv && uOv.isTransitioning) {
+                    ovArTrans = true;
+                    ovArDx = (uOv.arDx / w) * 2.0;
+                    ovArDy = -(uOv.arDy / h) * 2.0;
+                    ovArZoom = uOv.arZoom || 1;
+                  }
+                }
+                if (fullPipImg) {
+                  const uPipOv = getUnifiedBrollTransition(fullPipImg, midSrcT, w, h);
+                  if (uPipOv && uPipOv.isTransitioning) {
+                    const hasAdjPrev = state.brollCues.some((ob) => ob !== fullPipImg && Math.abs((ob.end || 0) - (fullPipImg.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
+                    if (uPipOv.outWin && (uPipOv.tr === "fade" || uPipOv.tr === "dissolve")) ovPipAlpha = 0;
+                    else ovPipAlpha = uPipOv.inWin ? (hasAdjPrev ? 1 : uPipOv.ease) : Math.max(0, (uPipOv.outAlpha - 0.35) / 0.65);
+                  }
+                }
+                const _curOvHash = _computeOvSig(ovCvs);
+                const _curLayoutSig = `${arLayout}|${ovArDx.toFixed(3)}|${ovArDy.toFixed(3)}|${ovArZoom.toFixed(3)}|${ovArTrans ? 1 : 0}|${ovPipAlpha.toFixed(2)}`;
+                const _prevOv = overlaysList.length ? overlaysList[overlaysList.length - 1] : null;
+                if (_prevOv && _curOvHash && _curOvHash === _prevOvHash && _curLayoutSig === _prevOvLayoutSig && Math.abs(s - _prevOv.end) < 0.005) {
+                  _prevOv.end = e;
+                  _dedupSkipped++;
+                  continue;
+                }
                 const dataUrl = ovCvs.toDataURL("image/png");
                 const ovB64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
                 if (ovB64) {
                   const ovName = `gpu_ov_${si}.png`;
                   await gpuFs.writeFile({ path: ovName, data: ovB64, directory: "CACHE" });
                   const ou = await gpuFs.getUri({ path: ovName, directory: "CACHE" });
-                  const splitImg = activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
-                  const fullPipImg = activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
-                  const arLayout = splitImg ? splitImg.layout : (fullPipImg ? "pip-aroll" : "auto");
-                  let ovArDx = 0, ovArDy = 0, ovArZoom = 1, ovArTrans = false, ovPipAlpha = 1;
-                  if (splitImg) {
-                    const uOv = getUnifiedBrollTransition(splitImg, midSrcT, w, h);
-                    if (uOv && uOv.isTransitioning) {
-                      ovArTrans = true;
-                      ovArDx = (uOv.arDx / w) * 2.0;
-                      ovArDy = -(uOv.arDy / h) * 2.0;
-                      ovArZoom = uOv.arZoom || 1;
-                    }
-                  }
-                  if (fullPipImg) {
-                    const uPipOv = getUnifiedBrollTransition(fullPipImg, midSrcT, w, h);
-                    if (uPipOv && uPipOv.isTransitioning) {
-                      const hasAdjPrev = state.brollCues.some((ob) => ob !== fullPipImg && Math.abs((ob.end || 0) - (fullPipImg.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
-                      if (uPipOv.outWin && (uPipOv.tr === "fade" || uPipOv.tr === "dissolve")) ovPipAlpha = 0;
-                      else ovPipAlpha = uPipOv.inWin ? (hasAdjPrev ? 1 : uPipOv.ease) : Math.max(0, (uPipOv.outAlpha - 0.35) / 0.65);
-                    }
-                  }
                   const ovPipClip = fullPipImg ? {
                     pipBoxScale: Number(fullPipImg.pipBoxScale || 1),
                     pipInnerZoom: Number(fullPipImg.pipInnerZoom != null ? fullPipImg.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1.0)),
@@ -12321,6 +12514,8 @@ ${styleCnt > 1 ? `{
                     isCircle: fullPipImg.layout === "pip-circle" || fullPipImg.pipShape === "circle",
                   } : null;
                   overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout, arDx: ovArDx, arDy: ovArDy, arZoom: ovArZoom, arTrans: ovArTrans, pipAlpha: ovPipAlpha, pipClip: ovPipClip });
+                  _prevOvHash = _curOvHash;
+                  _prevOvLayoutSig = _curLayoutSig;
                 }
               }
               state.topProgBar = savedTopBar;
@@ -12518,7 +12713,12 @@ ${styleCnt > 1 ? `{
               exportStatus.textContent = `Ready (${ext.toUpperCase()}, ${(blob.size / (1024 * 1024)).toFixed(1)} MB, ${fmt(outDur)}) — Tap Download to save`;
             }
           } catch (err) {
-            const em = String(err && err.message ? err.message : err || "");
+            const em = String(
+              (err && err.message) ? err.message :
+              (err && err.target && err.target.error && err.target.error.message) ? err.target.error.message :
+              (err && typeof err.type === "string" && err.type) ? ("Event error: " + err.type) :
+              (err || "Unknown error")
+            );
             if (state.abortFlag || /cancel/i.test(em)) {
               exportBadge.textContent = "Cancelled";
               exportStatus.textContent = "Export cancelled.";
@@ -12810,6 +13010,10 @@ ${styleCnt > 1 ? `{
             }
           };
         }
+
+        window.renderOverlayAt = renderOverlayAt;
+        window.renderTimeline = renderTimeline;
+        window._mainVideoEl = mainVideo;
 
         setTimeout(() => { checkForGithubUpdate(false); }, 1800);
 

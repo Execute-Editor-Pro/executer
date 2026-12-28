@@ -357,14 +357,19 @@
           const _shOff = (typeof it._origStart === "number") ? (it.start - it._origStart) : 0;
           setTxt("dynShiftReadout", (_shOff >= 0 ? "+" : "") + _shOff.toFixed(2) + "s");
         }
+        function _refreshDynPreview(fallbackT) {
+          const fn = (typeof renderOverlayAt === "function") ? renderOverlayAt : window.renderOverlayAt;
+          const vid = (typeof mainVideo !== "undefined" && mainVideo) ? mainVideo : window._mainVideoEl;
+          if (typeof fn === "function") {
+            fn(vid ? (vid.currentTime || fallbackT || 0) : (fallbackT || 0));
+          }
+        }
         function applyInspectorEdit(patch) {
           const it = getSelectedItem();
           if (!it) return;
           dyn.overrides[it.id] = Object.assign({}, dyn.overrides[it.id] || {}, patch);
           saveDynState();
-          if (typeof renderOverlayAt === "function" && typeof mainVideo !== "undefined" && mainVideo) {
-            renderOverlayAt(mainVideo.currentTime || 0);
-          }
+          _refreshDynPreview(0);
         }
 
         const wire = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
@@ -430,10 +435,9 @@
             ro.textContent = (off >= 0 ? "+" : "") + off.toFixed(2) + "s";
           }
           saveDynState();
-          if (typeof renderTimeline === "function") renderTimeline();
-          if (typeof renderOverlayAt === "function" && typeof mainVideo !== "undefined" && mainVideo) {
-            renderOverlayAt(mainVideo.currentTime || nextS);
-          }
+          const tlFn = (typeof renderTimeline === "function") ? renderTimeline : window.renderTimeline;
+          if (typeof tlFn === "function") tlFn();
+          _refreshDynPreview(nextS);
           if (typeof showToast === "function") showToast(reset ? "Timing reset to original ✓" : `GFX shifted to ${nextS.toFixed(2)}s–${nextE.toFixed(2)}s ✓`);
         };
         wire("dynShiftM05", "click", () => _shiftSelectedGfx(-0.5, false));
@@ -448,9 +452,7 @@
           dyn.overrides[it.id] = Object.assign({}, dyn.overrides[it.id] || {}, { swapArgs: !prev });
           dyn.compiled.delete(it.id);
           saveDynState();
-          if (typeof renderOverlayAt === "function" && typeof mainVideo !== "undefined" && mainVideo) {
-            renderOverlayAt(mainVideo.currentTime || 0);
-          }
+          _refreshDynPreview(0);
           if (typeof showToast === "function") showToast(!prev ? "Swapped canvas args (w/h/t) ✓" : "Restored default canvas args ✓");
         });
         wire("dynParamResetBtn", "click", () => {
@@ -459,9 +461,7 @@
           delete dyn.overrides[it.id];
           saveDynState();
           syncInspectorFields();
-          if (typeof renderOverlayAt === "function" && typeof mainVideo !== "undefined" && mainVideo) {
-            renderOverlayAt(mainVideo.currentTime || 0);
-          }
+          _refreshDynPreview(0);
         });
 
         loadDynState();
