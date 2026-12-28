@@ -1,1 +1,1251 @@
-1
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="manifest" href="./manifest-executor.json" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%2307070b%27/%3E%3Cpath d=%27M16 20h20l-6 8H16v8h14l6 8H16a4 4 0 0 1-4-4V24a4 4 0 0 1 4-4z%27 fill=%27%23ffffff%27/%3E%3Cpolygon points=%2736,18 54,32 36,46 41,32%27 fill=%27%2300e5ff%27/%3E%3C/svg%3E" />
+    <link rel="apple-touch-icon" href="./icon-executor-192.png" />
+    <title>Executor Pro — Video Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Black+Ops+One&family=Caveat:wght@700&family=Cinzel:wght@700;800&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@600;800&family=DM+Serif+Display&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Lora:wght@700&family=Manrope:wght@600;800&family=Montserrat:wght@600;800&family=Oswald:wght@600;700&family=Outfit:wght@600;800&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@600;800&family=Poppins:wght@600;800&family=Righteous&family=Roboto+Condensed:wght@700&family=Rubik:wght@600;800&family=Russo+One&family=Sora:wght@600;800&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@700&family=Syne:wght@700;800&family=Teko:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./css/01_theme_and_ui.css" />
+
+
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- TOP BAR -->
+      <header class="top-bar">
+        <label class="icon-btn" for="videoInput" title="Load A-Roll Video">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </label>
+        <input type="file" id="videoInput" accept="video/*" hidden />
+        <input type="file" id="slotReplaceInput" accept="image/*,video/*,.png,.jpg,.jpeg,.webp,.mp4,.mov,.webm" hidden />
+        <button class="cue-ed-btn desk-only" id="deskToggleLeftBtn" type="button" title="Toggle Media & Tools Panel">◧</button>
+        <input class="proj-name-inp desk-only" id="projNameInp" type="text" value="Untitled Edit" title="Project Name" />
+        <span class="save-pill desk-only" id="saveStatusPill">Saved</span>
+        <div class="top-title" style="text-align:left;font-size:13px;font-weight:700;">
+          Executor <span style="font-size:10px;font-weight:800;color:var(--accent);margin-left:3px;">PRO</span>
+        </div>
+        <div class="tl-grp desk-only">
+          <button class="cue-ed-btn" id="deskUndoBtn" type="button" title="Undo (Ctrl+Z)">↶</button>
+          <button class="cue-ed-btn" id="deskRedoBtn" type="button" title="Redo (Ctrl+Y)">↷</button>
+          <button class="cue-ed-btn" id="deskImportProjBtn" type="button" title="Open .exproj">Open</button>
+          <button class="cue-ed-btn" id="deskSaveProjBtn" type="button" title="Save .exproj">Save</button>
+          <button class="cue-ed-btn" id="deskHelpBtn" type="button" title="Keyboard Shortcuts">?</button>
+        </div>
+        <button class="cue-ed-btn desk-only" id="deskToggleRightBtn" type="button" title="Toggle Inspector Panel">◨</button>
+        <select class="cue-ed-inp hdr-ratio-sel" id="previewRatioSel" title="Preview &amp; Export Frame Ratio">
+          <option value="auto">Auto</option>
+          <option value="9:16">9:16</option>
+          <option value="16:9">16:9</option>
+          <option value="1:1">1:1</option>
+          <option value="4:5">4:5</option>
+        </select>
+        <button class="btn-export" id="exportBtn" disabled type="button">Export</button>
+      </header>
+
+      <!-- WORKSPACE (Desktop 3-Column / Mobile Single-Column) -->
+      <div class="studio-workspace">
+        <aside class="desk-panel" id="deskLeftPanel" aria-label="Media & Tools">
+          <div class="desk-head"><span>Media &amp; Tools</span><button class="trk-ctrl" id="deskAddMediaBtn" type="button">+ Media</button></div>
+          <div class="desk-body">
+            <div class="desk-btn-grid">
+              <button class="desk-tool-btn" data-go="1" type="button">✨ Prompt</button>
+              <button class="desk-tool-btn" data-go="2" type="button">⚡ Recipe</button>
+              <button class="desk-tool-btn" id="deskOpenPlanBtn" type="button">📋 Plan Review</button>
+              <button class="desk-tool-btn" id="deskOpenMatBtn" type="button">📦 Materials</button>
+              <button class="desk-tool-btn" onclick="document.getElementById('pickKitFolderBtn').click()" type="button">📁 Asset Folder</button>
+              <button class="desk-tool-btn" data-go="3" type="button">🎨 Media/Color</button>
+              <button class="desk-tool-btn" data-go="4" type="button">🎬 Cues/Audio</button>
+              <button class="desk-tool-btn" onclick="document.getElementById('openCaptionsTile').click()" type="button">💬 Captions</button>
+              <button class="desk-tool-btn" onclick="document.getElementById('presetMenuTile').click()" type="button">⭐ Style DNA</button>
+            </div>
+            <div class="pro-section-lbl">Loaded Assets</div>
+            <div id="deskMediaList" class="media-chip-list" style="max-height:none;flex:1 1 auto;">
+              <div class="row-sub">No B-Roll images/PNGs loaded yet.</div>
+            </div>
+          </div>
+        </aside>
+        <div class="desk-resizer" id="deskLeftResizer" title="Resize Left Panel"></div>
+        <!-- PREVIEW STAGE -->
+        <section class="stage-wrap">
+        <div class="stage-inner">
+          <video id="mainVideo" playsinline preload="auto" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs="></video>
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+        <div class="fs-overlay-ctrls" id="fsOverlayCtrls">
+          <button class="fs-icon-btn primary" id="fsPlayBtn" type="button" title="Play / Pause">▶</button>
+          <input type="range" id="fsSeekSlider" class="no-step-wrap" min="0" max="1000" step="1" value="0" />
+          <span id="fsTimeLbl">00:00.0 / 00:00.0</span>
+          <button class="fs-icon-btn" id="fsExitBtn" type="button" title="Exit Fullscreen">✕</button>
+        </div>
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon" style="background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </div>
+          <div class="empty-title">New Project</div>
+          <div class="empty-sub">Tap below to load your A-Roll video</div>
+          <label class="empty-cta" for="videoInput" style="background:var(--accent);color:#000;border-radius:10px;">+ New Project</label>
+        </div>
+      </section>
+
+        <div class="desk-resizer" id="deskRightResizer" title="Resize Right Inspector"></div>
+        <aside class="desk-panel" id="deskRightPanel" aria-label="Inspector">
+          <div class="desk-head"><span id="deskInspTitle">Inspector</span><button class="trk-ctrl" id="deskInspClearSel" type="button" style="display:none">Clear</button></div>
+          <div class="desk-body" id="deskInspectorBody">
+            <div class="row-sub">Select any clip on the timeline to edit its timing, layout, position, transitions, or style.</div>
+            <div class="pro-section-lbl">Quick Add</div>
+            <div class="desk-btn-grid">
+              <button class="desk-tool-btn" onclick="document.getElementById('addBrollCueBtn').click()" type="button">+ Media Cue</button>
+              <button class="desk-tool-btn" onclick="document.getElementById('addPopupCueBtn').click()" type="button">+ Text Cue</button>
+              <button class="desk-tool-btn" onclick="document.getElementById('addSfxCueBtn').click()" type="button">+ SFX</button>
+              <button class="desk-tool-btn" onclick="document.getElementById('addCamCueBtn').click()" type="button">+ Cam Zoom</button>
+            </div>
+            <div class="pro-section-lbl">Shortcuts</div>
+            <div class="row-sub" style="font-family:var(--mono);font-size:10px;line-height:1.6;">
+              Space: Play/Pause<br/>
+              S / C: Split at Playhead<br/>
+              D: Duplicate · Del: Remove<br/>
+              ← / →: Step 0.1s · Shift+←/→: Nudge<br/>
+              Ctrl+Z / Ctrl+Y: Undo / Redo<br/>
+              Ctrl+Wheel: Zoom Timeline
+            </div>
+          </div>
+        </aside>
+      </div>
+      <!-- CAPCUT 2-ROW TRANSPORT -->
+      <div class="transport-stack" style="flex-shrink:0;background:#000;display:flex;flex-direction:column;border-top:1px solid rgba(255,255,255,.06);">
+        <div class="transport" style="justify-content:space-between;background:#000;border-top:none;height:32px;padding:0 10px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="timeLabel" style="font-size:10.5px;color:var(--txt-2);font-family:var(--mono);">00:00.0 / 00:00.0</span>
+            <span id="ratioLabel" style="display:none;">No video</span>
+            <span class="tl-hud" id="tlHud"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="cue-ed-btn" id="mobZoomOutBtn" type="button" title="Zoom Out Timeline" style="height:24px;min-width:24px;padding:0 6px;">−</button>
+            <span id="mobZoomLbl" style="font-size:10.5px;font-weight:700;color:var(--txt-2);min-width:20px;text-align:center;">5x</span>
+            <button class="cue-ed-btn" id="mobZoomInBtn" type="button" title="Zoom In Timeline" style="height:24px;min-width:24px;padding:0 6px;">+</button>
+            <button class="cue-ed-btn" id="fsPreviewBtn" type="button" title="Fullscreen (F)" style="height:24px;min-width:26px;padding:0 6px;">⛶</button>
+          </div>
+        </div>
+        <div class="transport" style="justify-content:space-between;background:#000;border-top:1px solid rgba(255,255,255,.05);height:36px;padding:0 10px;">
+          <div style="display:flex;align-items:center;gap:4px;min-width:58px;">
+            <button class="cue-ed-btn" id="undoBtn" disabled type="button" title="Undo (Ctrl+Z)" style="height:26px;min-width:26px;padding:0 6px;">↶</button>
+            <button class="cue-ed-btn" id="redoBtn" disabled type="button" title="Redo (Ctrl+Y)" style="height:26px;min-width:26px;padding:0 6px;">↷</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="cue-ed-btn" id="prevClipBtn" type="button" title="Previous Clip" style="height:28px;min-width:28px;padding:0 7px;font-size:12px;">⏮</button>
+            <button class="cue-ed-btn" id="prevFrameBtn" type="button" title="Previous Frame (-1f)" style="height:28px;padding:0 7px;font-size:10.5px;font-family:var(--mono);">‹1f</button>
+            <button class="play-btn" id="playBtn" disabled type="button" title="Play / Pause (Space)" style="margin:0 2px;background:#16161c;border:1px solid rgba(255,255,255,.12);border-radius:99px;color:#fff;width:36px;height:30px;">
+              <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <svg class="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            </button>
+            <button class="cue-ed-btn" id="nextFrameBtn" type="button" title="Next Frame (+1f)" style="height:28px;padding:0 7px;font-size:10.5px;font-family:var(--mono);">1f›</button>
+            <button class="cue-ed-btn" id="nextClipBtn" type="button" title="Next Clip" style="height:28px;min-width:28px;padding:0 7px;font-size:12px;">⏭</button>
+          </div>
+          <div style="min-width:58px;"></div>
+        </div>
+      </div>
+
+      <!-- TIMELINE -->
+      <section class="timeline-dock" id="timelineDock">
+        <div class="tl-head">
+          <div class="tl-grp">
+            <button class="cue-ed-btn" id="tlCutBtn" disabled type="button" title="Split at Playhead" style="color:var(--accent);">✂ Split</button>
+          </div>
+          <div class="tl-grp" id="tlDefaultGrp">
+            <button class="cue-ed-btn active" id="snapToggleBtn" type="button">Snap</button>
+            <button class="cue-ed-btn" id="tlZoomOutBtn" type="button" title="Zoom Out">−</button>
+            <span id="tlZoomLbl">5x</span>
+            <button class="cue-ed-btn" id="tlZoomInBtn" type="button" title="Zoom In">+</button>
+            <button class="cue-ed-btn" id="tlFitBtn" type="button" title="Fit Project">Fit</button>
+            <button class="cue-ed-btn" id="addTrackBtn" type="button">+ Track</button>
+            <button class="cue-ed-btn" id="safeZoneBtn" type="button">Safe</button>
+            <button class="cue-ed-btn" id="tlExpandBtn" type="button" title="Expand Tracks">↕</button>
+            <button class="cue-ed-btn" id="tlSensBtn" type="button" title="Touch Drag Sensitivity">Med</button>
+            <button class="cue-ed-btn" id="clearTracksBtn" type="button" style="color:var(--danger);" title="Clear All Tracks">Clear</button>
+          </div>
+          <div class="tl-grp" id="tlSelectGrp" style="display:none;border-color:var(--accent-line);background:rgba(0,229,255,.10);">
+            <button class="cue-ed-btn" id="editSelCueBtn" type="button" style="color:var(--accent);font-weight:700;">✎ Edit</button>
+            <button class="cue-ed-btn" id="ctxReplaceBtn" type="button" style="display:none;color:var(--ok);">📁 Replace</button>
+            <button class="cue-ed-btn" id="ctxDupBtn" type="button">⧉ Dup</button>
+            <button class="cue-ed-btn" id="tlDelBtn" type="button" style="color:var(--danger);">🗑 Del</button>
+          </div>
+        </div>
+        <div class="tl-resizer" id="tlResizer" title="Drag to resize timeline height"></div>
+        <div class="tl-body-grid">
+          <div class="tl-rail" id="tlRail"></div>
+          <div class="tl-viewport">
+            <div class="tl-center-playhead" id="tlPlayhead"></div>
+            <div class="tl-snap-line" id="tlSnapLine"></div>
+            <div class="tl-scroll" id="tlScroll">
+              <div class="tl-canvas-inner" id="tlInner">
+                <div class="tl-tracks-wrap" id="tlTracksWrap">
+                  <div class="tl-ruler" id="tlRuler"></div>
+                  <div id="tlDynamicTracks"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CAPCUT CONTEXT BOTTOM DOCK -->
+      <nav class="studio-dock" id="capcutMainDock" aria-label="CapCut Tools" style="background:#000;border-top:1px solid var(--line);">
+        <div class="dock-fixed">
+          <button class="dock-tool" id="openStudioMenuBtn" type="button" style="color:var(--accent);">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span>Edit</span>
+          </button>
+        </div>
+        <div class="dock-scroll">
+          <button class="dock-tool" id="dockAudioBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span>Audio</span>
+          </button>
+          <button class="dock-tool" id="dockAdjustBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>
+            <span>Adjust</span>
+          </button>
+          <button class="dock-tool" id="dockOverlayBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>Overlay</span>
+          </button>
+          <button class="dock-tool" id="dockGfxBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            <span>Graphics</span>
+          </button>
+          <button class="dock-tool" data-go="4" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+            <span>Text</span>
+          </button>          <button class="dock-tool" id="openDynamicParamsBtn" type="button" title="Edit AI GFX framing, text &amp; code" style="display:none;color:#fde047;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>
+            <span>AI GFX</span>
+          </button>
+          <button class="dock-tool" id="openSoundDesignBtn" type="button" title="Sound Design Mixer &amp; Presets">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>
+            <span>Mix</span>
+          </button>
+
+          <button class="dock-tool" onclick="document.getElementById('openCaptionsTile').click()" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg>
+            <span>Captions</span>
+          </button>
+          <button class="dock-tool" data-go="1" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/></svg>
+            <span>AI Prompt</span>
+          </button>
+          <button class="dock-tool" data-go="2" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>Recipe</span>
+          </button>
+          <button class="dock-tool" onclick="document.getElementById('presetMenuTile').click()" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 1-4.5 4.2 1.1 6.3L12 16.5l-5.6 3 1.1-6.3L3 9l6-1z"/></svg>
+            <span>Style DNA</span>
+          </button>
+          <button class="dock-tool" id="dockSettingsBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings</span>
+          </button>
+        </div>
+      </nav>
+      <nav class="studio-dock" id="capcutContextDock" aria-label="Clip Actions" style="display:none;background:#08080b;border-top:1px solid var(--accent-line);">
+        <button class="dock-back-btn" id="dockBackBtn" type="button" title="Back">‹</button>
+        <div class="dock-scroll" id="capcutCtxScroll"></div>
+      </nav>
+    </div>
+
+    <!-- SLIDER MENU: Studio Tools Launcher -->
+    <div class="slider-backdrop" id="drawerMenu">
+      <div class="slider-sheet">
+        <div class="slider-handle"></div>
+        <div class="win-head">
+          <div class="win-title">Studio Tools</div>
+          <button class="btn" data-close-win="drawerMenu" type="button">✕</button>
+        </div>
+        <div class="cc-tool-grid">
+          <button class="cc-tool-tile" data-go="1" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2z"/></svg>
+            <span>AI Prompt</span>
+          </button>
+          <button class="cc-tool-tile" data-go="2" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>JSON Recipe</span>
+          </button>
+          <button class="cc-tool-tile" onclick="document.getElementById('openMatCardBtn').click()" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+            <span>Materials</span>
+          </button>
+          <button class="cc-tool-tile" data-go="3" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg>
+            <span>Media &amp; Audio</span>
+          </button>
+          <button class="cc-tool-tile" data-go="4" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+            <span>Cues &amp; SFX</span>
+          </button>
+          <button class="cc-tool-tile" id="openCaptionsTile" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h10"/></svg>
+            <span>Captions</span>
+          </button>
+          <button class="cc-tool-tile" id="presetMenuTile" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6 6 1-4.5 4.2 1.1 6.3L12 16.5l-5.6 3 1.1-6.3L3 9l6-1z"/></svg>
+            <span>Style DNA</span>
+          </button>
+          <button class="cc-tool-tile" onclick="document.getElementById('reviewRecipePlanBtn').click()" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span>Plan Review</span>
+          </button>
+          <button class="cc-tool-tile" onclick="document.getElementById('pickKitFolderBtn').click()" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span>Asset Folder</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 1: Master Prompt -->
+    <div class="win-backdrop" id="winPrompt">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">1. Gemini Master Prompt <span class="win-tag">AI</span></div>
+          <button class="btn" data-close-win="winPrompt" type="button">✕</button>
+        </div>
+        <div id="promptPartsBar" class="win-actions-grp" style="display:none;padding:4px 0;"></div>
+        <div class="step-desc" id="step1Desc">
+          Pehle A-Roll video load karein. Phir "Copy Prompt" dabakar Gemini app mein video ke saath paste karein.
+        </div>
+        <div class="row-card">
+          <div>
+            <div class="row-title" id="step1VideoStatus">Waiting for A-Roll video...</div>
+            <div class="row-sub" id="whisperStatusSub">Ratio aur duration automatic prompt mein jud jayegi</div>
+          </div>
+          <button class="btn btn-accent" id="copyPromptBtn" type="button">Prompt</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Edit Mode</label>
+            <select class="form-sel" id="editModeSel">
+              <option value="talking" selected>Talking Head (Dialogue)</option>
+              <option value="music_video">Music Video (No Dialogue)</option>
+            </select>
+          </div>
+          <div class="form-field" id="mvTypeWrap" style="display:none;">
+            <label>Music Video Type</label>
+            <select class="form-sel" id="mvTypeSel">
+              <option value="Cinematic Montage">Cinematic Montage</option>
+              <option value="Photo Slideshow">Photo Slideshow</option>
+              <option value="Travel / Vlog">Travel / Vlog</option>
+              <option value="Product / Aesthetic">Product / Aesthetic</option>
+              <option value="Fitness / Action">Fitness / Action</option>
+              <option value="Lyrics / Vibe">Lyrics / Vibe</option>
+            </select>
+          </div>
+          <div class="form-field full" id="mvDescWrap" style="display:none;">
+            <label>Video Kaisa Hai? (Gemini frames ke saath samjhega)</label>
+            <input class="form-inp" id="mvDescInp" placeholder="e.g. Bike ride scenic shots, gym workout montage, family photos slideshow..." />
+          </div>
+          <div class="form-field full" id="userScriptWrap">
+            <label>Video Script (Optional — Corrects Whisper/AI word spellings)</label>
+            <textarea id="userScriptInp" style="min-height:56px;max-height:90px;font-size:11px;" placeholder="Agar script ready hai to yahan paste karein..."></textarea>
+          </div>
+          <div class="form-field full" id="whisperPromptCtrlWrap" style="padding:7px 9px;border-radius:9px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;font-size:11.5px;color:#e2e8f0;font-weight:600;">
+                <input type="checkbox" id="includeWhisperInPromptChk" style="width:15px;height:15px;accent-color:#38bdf8;margin:0;" />
+                Include Whisper timestamps in prompt
+              </label>
+              <span id="whisperStatusBadge" style="font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(148,163,184,0.18);color:#cbd5e1;">Not extracted</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button class="btn" id="extractWhisperBtn" type="button" style="padding:4px 10px;font-size:11px;background:rgba(56,189,248,0.16);border-color:rgba(56,189,248,0.45);">🎙 Extract Whisper</button>
+              <span style="font-size:10px;color:#94a3b8;">Default OFF — prompt me tabhi add hoga jab checkbox ON karoge.</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <label>Styles to Generate</label>
+            <select class="form-sel" id="promptStyleCountSel">
+              <option value="1" selected>1 Best Style</option>
+              <option value="2">2 Styles</option>
+              <option value="3">3 Styles</option>
+            </select>
+          </div>
+          <div class="form-field" id="promptBrollWrap">
+            <label>AI B-Roll &amp; Split-Screen</label>
+            <select class="form-sel" id="promptBrollSel">
+              <option value="1" selected>On (Default — B-Roll + Split)</option>
+              <option value="0">Off (Cuts, Camera &amp; Text Only)</option>
+            </select>
+          </div>
+          <div class="form-field full" id="editorRefWrap" style="padding:7px 9px;border-radius:9px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:6px;">
+            <label style="margin:0;font-size:11.5px;color:#e2e8f0;font-weight:600;">Editing &amp; Sound Design Reference (Optional)</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select class="form-sel" id="editorRefSel" style="flex:1;"></select>
+              <button class="btn" id="editorRefDelBtn" type="button" title="Delete custom saved reference" style="display:none;padding:5px 9px;font-size:11px;color:#fca5a5;">×</button>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input class="form-inp" id="editorRefCustomInp" style="flex:1;font-size:11px;padding:5px 8px;" placeholder="Custom editor/creator naam add karein (permanent save)..." />
+              <button class="btn" id="editorRefAddBtn" type="button" style="padding:5px 10px;font-size:11px;background:rgba(56,189,248,0.18);border-color:rgba(56,189,248,0.45);">+ Add</button>
+            </div>
+            <span style="font-size:10px;color:#94a3b8;">Selected creator ka editing style + sound design dono Master Prompt me add honge.</span>
+          </div>
+          <div class="form-field full" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;border-radius:9px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.28);">
+            <span style="font-size:11px;color:#e2e8f0;font-weight:600;">🔊 Hybrid SFX Library: <strong id="sfxLibCountBadge" style="color:#38bdf8;">0 real saved</strong> <span style="color:#94a3b8;font-weight:400;">+ synth fallback</span></span>
+            <button class="btn" id="openSfxLibBtn" type="button" style="padding:4px 10px;font-size:11px;background:rgba(56,189,248,0.2);border-color:rgba(56,189,248,0.5);">Manage SFX</button>
+          </div>
+        </div>
+        <div class="win-actions-bar">
+          <button class="btn" data-close-win="winPrompt" type="button">Close</button>
+          <div class="win-actions-grp">
+            <button class="btn btn-accent" data-go="2" type="button">Recipe →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 1B: Full Prompt Viewer (Enlarged Multi-Part) -->
+    <div class="win-backdrop" id="winPromptViewer">
+      <div class="win-card" style="display:flex;flex-direction:column;width:min(98vw,860px);height:min(95dvh,920px);max-height:95dvh;overflow:hidden;padding:12px;gap:8px;">
+        <div class="win-head" style="flex-shrink:0;margin-bottom:0;">
+          <div class="win-title">Gemini Master Prompt <span class="win-tag" id="promptViewerPartMeta">Part 1</span></div>
+          <button class="btn" data-close-win="winPromptViewer" type="button">✕</button>
+        </div>
+        <div id="promptViewerPartsBar" style="display:none;flex-shrink:0;align-items:center;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:6px 8px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(15,16,22,0.82);scrollbar-width:thin;"></div>
+        <textarea id="promptViewerText" readonly style="flex:1 1 0;min-height:240px;height:0;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:var(--mono);font-size:11.5px;line-height:1.48;user-select:text;-webkit-user-select:text;resize:none;padding:10px;"></textarea>
+        <div class="win-actions-bar" style="flex-shrink:0;margin-top:2px;">
+          <button class="btn" data-close-win="winPromptViewer" type="button">Close</button>
+          <div class="win-actions-grp">
+            <button class="btn" id="promptViewerPrevBtn" type="button" style="display:none;">← Prev</button>
+            <button class="btn" id="promptViewerNextBtn" type="button" style="display:none;">Next →</button>
+            <button class="btn btn-accent" id="promptViewerCopyBtn" type="button">Copy Part 1</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW: Permanent Hybrid Real SFX Library + Smart Audio -->
+    <div class="win-backdrop" id="winSfxLibrary">
+      <div class="win-card" style="display:flex;flex-direction:column;width:min(96vw,700px);max-height:88dvh;overflow:hidden;padding:12px;gap:8px;">
+        <div class="win-head" style="flex-shrink:0;margin-bottom:0;">
+          <div class="win-title">Hybrid SFX Library &amp; Sound Design <span class="win-tag">Permanent</span></div>
+          <button class="btn" data-close-win="winSfxLibrary" type="button">✕</button>
+        </div>
+
+        <div style="flex-shrink:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border-radius:9px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);">
+          <select class="form-sel" id="sfxImportCatSel" style="width:130px;font-size:11px;padding:5px 7px;">
+            <option value="Whoosh">Whoosh</option>
+            <option value="Hit/Boom">Hit/Boom</option>
+            <option value="Riser">Riser</option>
+            <option value="UI/Pop">UI/Pop</option>
+            <option value="Paper">Paper</option>
+            <option value="Shutter">Shutter</option>
+            <option value="Glitch">Glitch</option>
+            <option value="Ambience">Ambience</option>
+            <option value="Other">Other</option>
+          </select>
+          <input type="file" id="sfxImportFileInp" accept="audio/*,.mp3,.wav,.ogg,.m4a" multiple style="display:none;" />
+          <button class="btn btn-accent" id="sfxImportBtn" type="button" style="padding:5px 11px;font-size:11px;">+ Import Real SFX</button>
+          <span style="font-size:10px;color:#94a3b8;">Permanent save (export/reset ke baad bhi safe)</span>
+        </div>
+
+        <div style="flex-shrink:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:7px 9px;border-radius:9px;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.22);font-size:11px;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;color:#e2e8f0;">
+            <input type="checkbox" id="sfxAutoDuckChk" style="width:14px;height:14px;accent-color:#4ade80;margin:0;" checked />
+            Auto-Duck Music on Voice
+          </label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-size:10px;color:#94a3b8;">Depth: <strong id="sfxAutoDuckVal" style="color:#4ade80;">-12 dB</strong></span>
+            <input type="range" id="sfxAutoDuckSlider" min="4" max="20" step="1" value="12" style="width:90px;accent-color:#4ade80;" />
+          </div>
+        </div>
+
+        <div style="flex-shrink:0;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">
+          <span style="font-size:10px;color:#94a3b8;margin-right:2px;">Synth Fallback Test:</span>
+          <button class="btn sfx-synth-test" data-synth="whoosh" type="button" style="padding:2px 7px;font-size:10px;">Whoosh</button>
+          <button class="btn sfx-synth-test" data-synth="sub_hit" type="button" style="padding:2px 7px;font-size:10px;">Boom</button>
+          <button class="btn sfx-synth-test" data-synth="riser" type="button" style="padding:2px 7px;font-size:10px;">Riser</button>
+          <button class="btn sfx-synth-test" data-synth="pop" type="button" style="padding:2px 7px;font-size:10px;">Pop</button>
+          <button class="btn sfx-synth-test" data-synth="ui_click" type="button" style="padding:2px 7px;font-size:10px;">Click</button>
+          <button class="btn sfx-synth-test" data-synth="shutter" type="button" style="padding:2px 7px;font-size:10px;">Shutter</button>
+          <button class="btn sfx-synth-test" data-synth="paper_flip" type="button" style="padding:2px 7px;font-size:10px;">Paper</button>
+          <button class="btn sfx-synth-test" data-synth="glitch_tick" type="button" style="padding:2px 7px;font-size:10px;">Glitch</button>
+          <button class="btn sfx-synth-test" data-synth="ding_soft" type="button" style="padding:2px 7px;font-size:10px;">Ding</button>
+        </div>
+
+        <div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <select class="form-sel" id="sfxFilterCatSel" style="width:140px;font-size:11px;padding:4px 7px;">
+            <option value="ALL">All Categories</option>
+            <option value="Whoosh">Whoosh</option>
+            <option value="Hit/Boom">Hit/Boom</option>
+            <option value="Riser">Riser</option>
+            <option value="UI/Pop">UI/Pop</option>
+            <option value="Paper">Paper</option>
+            <option value="Shutter">Shutter</option>
+            <option value="Glitch">Glitch</option>
+            <option value="Ambience">Ambience</option>
+            <option value="Other">Other</option>
+          </select>
+          <span id="sfxLibStatusText" style="font-size:10.5px;color:#94a3b8;">0 real files + bundled assets/sfx ready</span>
+        </div>
+
+        <div id="sfxLibList" style="flex:1 1 auto;min-height:140px;max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:2px;"></div>
+
+        <div class="win-actions-bar" style="flex-shrink:0;">
+          <button class="btn" data-close-win="winSfxLibrary" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW: Phase 3 Sound Design Inspector & Mixer -->
+    <div class="win-backdrop" id="winSoundDesign">
+      <div class="win-card" style="display:flex;flex-direction:column;width:min(96vw,540px);max-height:88dvh;overflow-y:auto;padding:13px;gap:10px;">
+        <div class="win-head" style="margin-bottom:0;">
+          <div class="win-title">Sound Design Mixer <span class="win-tag">Pro</span></div>
+          <button class="btn" data-close-win="winSoundDesign" type="button">✕</button>
+        </div>
+
+        <div class="form-field full">
+          <label style="font-size:11px;color:#cbd5e1;">Master Preset</label>
+          <select class="form-sel" id="sdPresetSel">
+            <option value="custom">Custom</option>
+            <option value="documentary">Documentary (Vox / MagnatesMedia)</option>
+            <option value="explainer">Clean Explainer (Ali Abdaal / Dhruv Rathee)</option>
+            <option value="energy">High-Energy (Peter McKinnon)</option>
+            <option value="warm">Soft Warm (Health / Story)</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn sd-mute-btn" data-layer="voice" type="button" style="flex:1;padding:6px 8px;font-size:11px;">🎙 Voice: ON</button>
+          <button class="btn sd-mute-btn" data-layer="music" type="button" style="flex:1;padding:6px 8px;font-size:11px;">🎵 Music: ON</button>
+          <button class="btn sd-mute-btn" data-layer="sfx" type="button" style="flex:1;padding:6px 8px;font-size:11px;">🔊 SFX: ON</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;padding:9px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);font-size:11px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;color:#e2e8f0;">
+              <input type="checkbox" id="sdAutoDuckChk" style="width:14px;height:14px;accent-color:#4ade80;margin:0;" checked />
+              Auto-Duck Music on Voice
+            </label>
+            <strong id="sdDuckVal" style="color:#4ade80;">-12 dB</strong>
+          </div>
+          <input type="range" id="sdDuckSlider" min="4" max="20" step="1" value="12" style="width:100%;accent-color:#4ade80;" />
+
+          <div style="display:flex;justify-content:space-between;color:#e2e8f0;"><span>Music Bed Level</span><strong id="sdMusicVal" style="color:#38bdf8;">22%</strong></div>
+          <input type="range" id="sdMusicSlider" min="0" max="100" step="1" value="22" style="width:100%;accent-color:#38bdf8;" />
+
+          <div style="display:flex;justify-content:space-between;color:#e2e8f0;"><span>SFX Intensity</span><strong id="sdSfxVal" style="color:#fde047;">85%</strong></div>
+          <input type="range" id="sdSfxSlider" min="0" max="150" step="5" value="85" style="width:100%;accent-color:#fde047;" />
+
+          <div style="display:flex;justify-content:space-between;color:#e2e8f0;"><span>Voice Clarity</span><strong id="sdVoiceVal" style="color:#c084fc;">1.10x</strong></div>
+          <input type="range" id="sdVoiceSlider" min="0.8" max="1.4" step="0.02" value="1.1" style="width:100%;accent-color:#c084fc;" />
+
+          <div style="display:flex;justify-content:space-between;color:#e2e8f0;"><span>Room Reverb (Warmth)</span><strong id="sdReverbVal" style="color:#fb923c;">10%</strong></div>
+          <input type="range" id="sdReverbSlider" min="0" max="60" step="2" value="10" style="width:100%;accent-color:#fb923c;" />
+        </div>
+
+        <div class="win-actions-bar" style="margin-top:2px;">
+          <button class="btn" id="sdOpenSfxLibBtn" type="button" style="color:#38bdf8;">🔊 Manage SFX Library</button>
+          <button class="btn btn-accent" data-close-win="winSoundDesign" type="button">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 2: JSON Recipe -->
+    <div class="win-backdrop" id="winRecipe">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">2. Gemini JSON Recipe <span class="win-tag">JSON</span></div>
+          <button class="btn" data-close-win="winRecipe" type="button">✕</button>
+        </div>
+        <div id="recipeSyncNudgeBar" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);font-size:11px;color:var(--muted,#94a3b8);margin-bottom:6px;">
+          <span>Sync Nudge: <strong id="syncNudgeReadout" style="color:var(--accent-2,#38bdf8);">0.0s</strong></span>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <button class="btn" type="button" data-sync-nudge="-0.5" style="padding:3px 7px;font-size:11px;">-0.5s</button>
+            <button class="btn" type="button" data-sync-nudge="-0.1" style="padding:3px 7px;font-size:11px;">-0.1s</button>
+            <button class="btn" type="button" data-sync-nudge="0.1" style="padding:3px 7px;font-size:11px;">+0.1s</button>
+            <button class="btn" type="button" data-sync-nudge="0.5" style="padding:3px 7px;font-size:11px;">+0.5s</button>
+          </div>
+        </div>
+        <div id="tsSourceSwitchBar" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);font-size:11px;color:var(--muted,#94a3b8);margin-bottom:6px;">
+          <span>Timestamps: <strong id="tsSourceReadout" style="color:#fde047;">Gemini</strong></span>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <button class="btn ts-src-btn" type="button" data-ts-mode="auto" style="padding:3px 8px;font-size:10.5px;">Auto</button>
+            <button class="btn ts-src-btn" type="button" data-ts-mode="whisper" style="padding:3px 8px;font-size:10.5px;">Whisper</button>
+            <button class="btn ts-src-btn" type="button" data-ts-mode="gemini" style="padding:3px 8px;font-size:10.5px;">Gemini</button>
+            <button class="btn" type="button" id="autoJlCutBtn" style="padding:3px 8px;font-size:10.5px;border-color:rgba(251,191,36,0.55);color:#fde047;">⚡ Auto J/L</button>
+          </div>
+        </div>
+        <div id="jsonPartsQueueWrap" style="margin:6px 0 8px 0;padding:8px 10px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(15,16,22,0.72);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            <span id="jsonPartsQueueLabel" style="font-size:11px;font-weight:700;color:#fde047;">Saved Parts: 0 (auto-saved on phone)</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn" id="saveJsonPartBtn" type="button" style="padding:3px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:rgba(56,189,248,0.45);">+ Save Part</button>
+              <button class="btn" id="applyAllPartsBtn" type="button" style="padding:3px 9px;font-size:11px;background:rgba(34,197,94,0.2);border-color:rgba(34,197,94,0.45);">Apply All</button>
+              <button class="btn" id="clearJsonPartsBtn" type="button" style="padding:3px 9px;font-size:11px;color:#fca5a5;">Clear</button>
+            </div>
+          </div>
+          <div id="jsonPartsQueueList" style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:2px 0 4px 0;-webkit-overflow-scrolling:touch;align-items:center;"></div>
+        </div>
+        <textarea id="recipeInput" placeholder='Gemini se mila JSON (Part 1, Part 2, Part 3... 200–250 lines each) yahan paste karein...'></textarea>
+        <div class="win-actions-bar">
+          <div class="win-actions-grp">
+            <button class="btn" data-go="1" type="button">← Prompt</button>
+            <button class="btn" id="copyBrollListBtn" type="button" style="color:var(--accent);">Copy B-Rolls</button>
+            <button class="btn" id="copyContinuePromptBtn" type="button" title="Lock current part style, select next part, and open JSON Prompt window">Part 2 Prompt →</button>
+          </div>
+          <div class="win-actions-grp">
+            <button class="btn" id="loadSampleBtn" type="button">Sample</button>
+            <button class="btn" id="openMatCardBtn" type="button">📦 Materials</button>
+            <button class="btn" id="reviewRecipePlanBtn" type="button">Review Plan</button>
+            <button class="btn btn-accent" id="applyRecipeBtn" type="button">Apply →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 2B: Edit Blueprint Review & Pixabay Search -->
+    <div class="win-backdrop" id="winPlanReview">
+      <div class="win-card" style="max-width:680px;max-height:86vh;overflow-y:auto;">
+        <div class="win-head">
+          <div class="win-title">Edit Blueprint &amp; B-Roll Review <span class="win-tag">Plan</span></div>
+          <button class="btn" data-close-win="winPlanReview" type="button">✕</button>
+        </div>
+        <div class="row-sub" id="planAnalysisMeta">Review proposed B-roll slots, search Pixabay or match local files, then execute approved edits.</div>
+        <div id="planAudioBox" class="row-card" style="display:none;flex-direction:column;align-items:stretch;gap:6px;"></div>
+        <div id="planSlotsList" style="display:flex;flex-direction:column;gap:8px;max-height:36vh;overflow-y:auto;"></div>
+        <div class="win-actions-bar">
+          <span class="row-sub" id="planSummaryLbl">0 slots</span>
+          <div class="win-actions-grp">
+            <button class="btn" id="planCopyMissingBtn" type="button" title="Copy prompts for unresolved B-roll slots only">Copy Missing Prompts</button>
+            <button class="btn" id="planApproveAllBtn" type="button">Approve All</button>
+            <button class="btn btn-accent" id="executePlanBtn" type="button">Execute Approved Plan →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 2C: Row-by-Row Material Upload Card -->
+    <div class="win-backdrop" id="winMaterialCard">
+      <div class="win-card" style="max-width:640px;max-height:84vh;overflow-y:auto;">
+        <div class="win-head">
+          <div class="win-title">Upload Needed Materials <span class="win-tag" id="matCardCountTag">0 items</span></div>
+          <button class="btn" data-close-win="winMaterialCard" type="button">✕</button>
+        </div>
+        <div class="row-sub" id="matCardSub">Har row par likha hai kya upload karna hai. Upload karte hi exact time aur size par timeline me lag jayega.</div>
+        <div id="matCardRows" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;"></div>
+        <div id="kitPickerBox" style="display:none;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:8px;">
+          <div class="cue-editor-row" style="justify-content:space-between;">
+            <span class="pro-section-lbl" id="kitPickerTitle">Pick from Local Asset Folder</span>
+            <button class="btn" id="kitPickerCloseBtn" type="button" style="height:24px;">Hide</button>
+          </div>
+          <input class="form-inp" id="kitPickerFilter" placeholder="Filter folder files..." />
+          <div class="px-grid" id="kitPickerGrid" style="max-height:200px;"></div>
+        </div>
+        <div class="win-actions-bar">
+          <button class="btn" id="matCopyAllBtn" type="button">Copy All Needed</button>
+          <button class="btn btn-accent" data-close-win="winMaterialCard" type="button">Done → Timeline</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 3: Manual Cue Inspector -->
+    <div class="win-backdrop" id="winCueEditor">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title" id="winCueEditorTitle">Edit Timeline Cue <span class="win-tag">Inspector</span></div>
+          <button class="btn" data-close-win="winCueEditor" type="button">✕</button>
+        </div>
+        <div class="cue-editor" id="cueEditor"></div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 5: Hormozi Captions (.srt) -->
+    <div class="win-backdrop" id="winCaptions">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">Hormozi Captions <span class="win-tag">.SRT</span></div>
+          <button class="btn" data-close-win="winCaptions" type="button">✕</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-field"><label>Upload .SRT</label><label class="btn" for="srtInput" style="justify-content:center;">Choose .srt</label><input type="file" id="srtInput" accept=".srt,.vtt,.txt" hidden /></div>
+          <div class="form-field"><label>Active Word Color</label><input class="form-inp" id="capHighlightClr" type="color" value="#00e5ff" style="padding:2px;" /></div>
+          <div class="form-field full"><label>Or Paste SRT / Timestamps</label><textarea id="srtTextarea" style="min-height:110px;font-size:11px;" placeholder="1&#10;00:00:01,000 --> 00:00:03,500&#10;Pregnancy mein skin dull ho rahi hai"></textarea></div>
+        </div>
+        <div class="step-footer">
+          <button class="btn btn-danger-soft" id="clearCapsBtn" type="button">Clear</button>
+          <button class="btn btn-accent" id="applySrtBtn" type="button">Generate Captions</button>
+        </div>
+      </div>
+    </div>
+
+    
+    <!-- POPUP WINDOW 6: 3-Style Picker (When Gemini returns 3 Creative Edit Styles) -->
+    <div class="win-backdrop" id="winStylePicker">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">Choose Your Edit Style <span class="win-tag">3 Styles</span></div>
+          <button class="btn" data-close-win="winStylePicker" type="button">✕</button>
+        </div>
+        <div class="step-desc">Gemini ne 3 alag editing styles banaye hain. Kisi bhi style par tap karke preview karein:</div>
+        <div id="stylePickerList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+
+    
+    <!-- POPUP WINDOW 7: Copy Style from Video & Long-Term Style Library -->
+    <div class="win-backdrop" id="winStyleLib">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">Style DNA Library <span class="win-tag">Local + KV</span></div>
+          <button class="btn" data-close-win="winStyleLib" type="button">✕</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-field"><label>Style Name</label><input class="form-inp" id="newStyleNameInp" placeholder="e.g. Viral Reels Look" /></div>
+        </div>
+        <div class="win-actions-bar">
+          <button class="btn" id="saveCurrentStyleLibBtn" type="button">+ Save Current Look</button>
+        </div>
+        <div id="styleLibList" style="display:flex;flex-direction:column;gap:6px;max-height:36vh;overflow-y:auto;"></div>
+      </div>
+    </div>
+
+
+    <!-- POPUP WINDOW 8: 100+ Pregnancy & Postpartum Graphics + Local Folder Picker -->
+    <div class="win-backdrop" id="winGraphicsLib">
+      <div class="win-card" style="max-width:640px;display:flex;flex-direction:column;overflow:hidden !important;">
+        <div class="win-head" style="flex-shrink:0;">
+          <div class="win-title">Graphics &amp; Stickers <span class="win-tag" id="gfxCountTag">100</span></div>
+          <button class="btn" data-close-win="winGraphicsLib" type="button">✕</button>
+        </div>
+        <div class="cc-tabs" id="gfxLibTabs" style="flex-shrink:0;">
+          <button class="cc-tab active" type="button" data-gfx-tab="builtin">100 Pregnancy &amp; Postpartum</button>
+          <button class="cc-tab" type="button" data-gfx-tab="local">Local Folder</button>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+          <input class="form-inp" id="gfxSearchInp" placeholder="Search pregnancy, baby, postpartum, tip..." style="flex:1;" />
+          <button class="btn" id="gfxPickFolderBtn" type="button">📁 Folder</button>
+        </div>
+        <div id="gfxCatBar" style="display:flex;gap:5px;overflow-x:auto;padding:2px 0;scrollbar-width:none;flex-shrink:0;">
+          <button class="cue-ed-btn active" data-gfx-cat="all" type="button">All (100)</button>
+          <button class="cue-ed-btn" data-gfx-cat="pregnancy" type="button">Pregnancy (20)</button>
+          <button class="cue-ed-btn" data-gfx-cat="postpartum" type="button">Postpartum (20)</button>
+          <button class="cue-ed-btn" data-gfx-cat="baby" type="button">Baby Care (20)</button>
+          <button class="cue-ed-btn" data-gfx-cat="nutrition" type="button">Nutrition &amp; Skin (20)</button>
+          <button class="cue-ed-btn" data-gfx-cat="badges" type="button">Badges &amp; Arrows (20)</button>
+        </div>
+        <div id="gfxGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px;flex:1 1 0;min-height:160px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.38) transparent;padding:2px;"></div>
+      </div>
+    </div>
+
+
+    <!-- POPUP WINDOW: Phone Storage Multi-Project Manager -->
+    <div class="win-backdrop" id="winProjects">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">Phone Projects <span class="win-tag">Local Storage</span></div>
+          <button class="btn" data-close-win="winProjects" type="button">✕</button>
+        </div>
+        <div class="row-sub" id="projStoragePathLbl">Saved in: App Local Storage (Export saves to Documents/ExecutorPro/)</div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input class="form-inp" id="newProjNameInp" placeholder="New project name..." style="flex:1;" />
+          <button class="btn btn-accent" id="createNewProjBtn" type="button">+ New Project</button>
+        </div>
+        <div id="projectsListBox" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW: Auto-Update from GitHub -->
+    <div class="win-backdrop" id="winAppUpdate">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">Update Available <span class="win-tag">GitHub OTA</span></div>
+          <button class="btn" data-close-win="winAppUpdate" type="button">✕</button>
+        </div>
+        <div class="row-card">
+          <div style="min-width:0;">
+            <div class="row-title" id="updCommitTitle">Naya update GitHub par available hai!</div>
+            <div class="row-sub" id="updCommitMeta">Commit check...</div>
+          </div>
+        </div>
+        <div class="win-actions-bar">
+          <button class="btn" data-close-win="winAppUpdate" type="button">Later</button>
+          <button class="btn btn-accent" id="installOtaUpdateBtn" type="button">Update Now →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 9: Studio Settings (Occasional Utilities, Project, Cache & Recovery) -->
+    <div class="win-backdrop" id="winSettings">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">Studio Settings <span class="win-tag">Tools</span></div>
+          <button class="btn" data-close-win="winSettings" type="button">✕</button>
+        </div>
+        <div class="pro-section-lbl">Timeline Controls</div>
+        <div class="form-grid">
+          <button class="btn" onclick="document.getElementById('snapToggleBtn').click()" type="button">🧲 Toggle Snap</button>
+          <button class="btn" onclick="document.getElementById('safeZoneBtn').click()" type="button">🛡 Safe Zone</button>
+          <button class="btn" onclick="document.getElementById('tlFitBtn').click()" type="button">⤢ Fit Timeline</button>
+          <button class="btn" onclick="document.getElementById('addTrackBtn').click()" type="button">+ Add Track</button>
+          <button class="btn" onclick="document.getElementById('tlSensBtn').click()" type="button">👆 Touch Sens</button>
+          <button class="btn btn-danger-soft" onclick="document.getElementById('clearTracksBtn').click()" type="button">Clear Tracks</button>
+        </div>
+        <div class="pro-section-lbl">Phone Projects &amp; Files</div>
+        <div class="form-grid">
+          <button class="btn btn-accent" id="openProjectsBtn" type="button" style="grid-column:1/-1;">📁 Phone Projects (Open / Rename / Delete)</button>
+          <button class="btn" id="saveProjBtn" type="button">💾 Save .exproj</button>
+          <label class="btn" for="loadProjInput">📂 Open .exproj</label>
+          <input type="file" id="loadProjInput" accept=".exproj,.json" hidden />
+          <button class="btn btn-danger-soft" id="clearStorageBtn" type="button" style="grid-column:1/-1;">🗑 Reset Workspace</button>
+        </div>
+        <div class="pro-section-lbl">GitHub Auto-Update</div>
+        <div class="form-grid">
+          <div class="form-field full"><label>GitHub Repo (owner/repo)</label><input class="form-inp" id="otaRepoInp" value="Execute-Editor-Pro/Executor" /></div>
+          <div class="form-field full"><label>GitHub Token (Only if Private Repo)</label><input class="form-inp" id="otaTokenInp" type="password" placeholder="Optional ghp_..." /></div>
+          <button class="btn btn-accent" id="checkUpdateBtn" type="button">🔄 Check Update</button>
+          <button class="btn" id="resetOtaBtn" type="button">↺ Reset OTA</button>
+        </div>
+        <div class="pro-section-lbl">Export Quality</div>
+        <div class="row-sub" id="gpuPluginStatusLbl" style="margin-bottom:4px;">Checking GPU Plugin...</div>
+        <div class="form-grid">
+          <div class="form-field"><label>Resolution</label><select class="form-sel" id="exportResSel"><option value="720">720p Fast</option><option value="1080" selected>1080p Full HD (Default)</option></select></div>
+          <div class="form-field"><label>Frame Rate</label><select class="form-sel" id="exportFpsSel"><option value="24">24 FPS (Fast)</option><option value="30" selected>30 FPS (Smooth Default)</option><option value="60">60 FPS</option></select></div>
+          <div class="form-field full"><label>AI Auto Color Grade</label><select class="form-sel" id="aiColorGradeSel"><option value="0" selected>Off (Keep Original Colors)</option><option value="1">On (AI Decides Color Grade)</option></select></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDER WINDOW 1: Media, Audio & Color (CapCut Tabbed Sheet) -->
+    <div class="slider-backdrop" id="drawerMedia">
+      <div class="slider-sheet">
+        <div class="slider-handle"></div>
+        <div class="win-head">
+          <div class="win-title" id="drawerMediaTitle">Media, Audio &amp; Adjust <span class="win-tag">Studio</span></div>
+          <button class="btn" data-close-win="drawerMedia" type="button">✓</button>
+        </div>
+        <div class="cc-tabs" id="mediaSheetTabs">
+          <button class="cc-tab active" type="button" data-cc-tab="ccTabMedia">Media</button>
+          <button class="cc-tab" type="button" data-cc-tab="ccTabAudio">Audio</button>
+          <button class="cc-tab" type="button" data-cc-tab="ccTabBrand">PIP &amp; Brand</button>
+        </div>
+
+        <div class="cc-tab-pane active" id="ccTabMedia">
+          <div class="row-card" style="border-color:var(--accent-line) !important;">
+            <div style="min-width:0;">
+              <div class="row-title" id="kitStatusTitle">Local Asset Folder (Optional)</div>
+              <div class="row-sub" id="kitStatusSub">Subfolders: sound effects, background music, fonts, graphics</div>
+            </div>
+            <div class="win-actions-grp">
+              <button class="btn btn-accent" id="pickKitFolderBtn" type="button">Select Folder</button>
+              <input type="file" id="kitFolderInput" webkitdirectory directory multiple hidden />
+            </div>
+          </div>
+          <div class="row-card">
+            <div>
+              <div class="row-title" id="brollCountLabel">Media (#1, #2...): 0 loaded</div>
+              <div class="row-sub">Videos, Images, Transparent PNG Graphics</div>
+            </div>
+            <div style="display:flex;gap:5px;"><button class="btn" id="openGfxFromMediaBtn" type="button">✨ 100+ GFX</button><label class="btn btn-accent" for="brollInput">+ Add Media</label></div>
+            <input type="file" id="brollInput" accept="video/*,image/*" multiple hidden />
+          </div>
+          <div class="media-chip-list" id="mediaChipList"></div>
+        </div>
+
+        <div class="cc-tab-pane" id="ccTabAudio">
+          <div class="cc-set-pills" data-pill-group="aud">
+            <button class="cc-set-pill active" type="button" data-pill="audP_music">Music File</button>
+            <button class="cc-set-pill" type="button" data-pill="audP_mvol">Music Vol</button>
+            <button class="cc-set-pill" type="button" data-pill="audP_vvol">Voice Vol</button>
+            <button class="cc-set-pill" type="button" data-pill="audP_svol">SFX Vol</button>
+            <button class="cc-set-pill" type="button" data-pill="audP_fade">Fade &amp; Offset</button>
+            <button class="cc-set-pill" type="button" data-pill="audP_duck">Ducking &amp; EQ</button>
+            <button class="cc-set-pill" type="button" data-pill="audP_sfx">Add SFX</button>
+          </div>
+          <div class="cc-set-stage">
+            <div class="cc-set-pane active" id="audP_music">
+              <div class="row-card" style="padding:8px 10px !important;flex-direction:column;align-items:stretch;gap:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div style="min-width:0;flex:1 1 140px;"><div class="row-title" id="musicLabel">Background Music: None</div><div class="row-sub">Play preview first, then Add to Timeline</div></div>
+                  <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+                    <label class="btn" for="musicPreviewInput" style="text-align:center;">🎧 Preview File</label>
+                    <input type="file" id="musicPreviewInput" accept="audio/*" hidden />
+                    <label class="btn btn-accent" for="musicInput" style="text-align:center;">Direct Add</label>
+                    <input type="file" id="musicInput" accept="audio/*" hidden />
+                  </div>
+                </div>
+                <div id="preAddMusicBox" style="display:none;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08);">
+                  <div id="preAddMusicName" style="font-size:11px;color:var(--accent);font-weight:700;"></div>
+                  <audio id="preAddMusicAudio" controls style="width:100%;height:32px;"></audio>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <label style="font-size:10px;color:var(--txt-3);">Cut From (s): <input class="cue-ed-inp" id="preMusicCutStart" type="number" min="0" step="0.5" value="0" style="width:54px;" /></label>
+                    <label style="font-size:10px;color:var(--txt-3);">To (s): <input class="cue-ed-inp" id="preMusicCutEnd" type="number" min="0" step="0.5" value="0" style="width:54px;" /></label>
+                    <button class="btn btn-accent" id="addPreviewMusicBtn" type="button" style="margin-left:auto;height:28px;">+ Add to Timeline</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="cc-set-pane" id="audP_mvol">
+              <div class="form-field"><label>Music Volume (<span id="musicVolLbl">10%</span>)</label><input type="range" id="musicVolSlider" min="0" max="2.0" step="0.05" value="0.10" /></div>
+            </div>
+            <div class="cc-set-pane" id="audP_vvol">
+              <div class="form-field"><label>Voice Volume (<span id="voiceVolLbl">1.0</span>x)</label><input id="voiceVolSlider" type="range" min="0" max="2.0" step="0.05" value="1.0" /></div>
+            </div>
+            <div class="cc-set-pane" id="audP_sfx">
+              <div class="form-grid">
+                <div class="form-field full"><label>Select Sound Effect (Play before adding)</label><select class="form-sel" id="quickSfxSel"><optgroup label="Whoosh / Slide"><option value="whoosh-fast">whoosh-fast</option><option value="whoosh-deep">whoosh-deep</option><option value="cinematic-whoosh">cinematic-whoosh</option><option value="swoosh-up">swoosh-up</option><option value="swoosh-down">swoosh-down</option><option value="whip-pan">whip-pan</option><option value="slide-sfx">slide-sfx</option><option value="transition-sweep">transition-sweep</option><option value="zoom-whoosh">zoom-whoosh</option></optgroup><optgroup label="Impact / Drop"><option value="subdrop">subdrop</option><option value="bass-drop">bass-drop</option><option value="boom-deep">boom-deep</option><option value="trailer-boom">trailer-boom</option><option value="cinematic-hit">cinematic-hit</option><option value="riser-short">riser-short</option><option value="riser-long">riser-long</option></optgroup><optgroup label="Pop / UI / Chime"><option value="pop-bubble">pop-bubble</option><option value="pop-soft">pop-soft</option><option value="click-ui">click-ui</option><option value="snap">snap</option><option value="ding-bright">ding-bright</option><option value="bell-soft">bell-soft</option><option value="sparkle">sparkle</option><option value="magic-chime">magic-chime</option></optgroup><optgroup label="Paper / Camera / Glitch"><option value="paper-flip">paper-flip</option><option value="paper-tear">paper-tear</option><option value="camera-snap">camera-snap</option><option value="shutter">shutter</option><option value="glitch-short">glitch-short</option><option value="zap">zap</option></optgroup></select></div>
+                <div class="form-field full" style="display:flex;flex-direction:row;gap:8px;">
+                  <button class="btn" id="quickSfxPlayBtn" type="button" style="flex:1;">🔊 Play Preview</button>
+                  <button class="btn btn-accent" id="quickSfxAddBtn" type="button" style="flex:1.4;">+ Add SFX at Playhead</button>
+                </div>
+              </div>
+            </div>
+            <div class="cc-set-pane" id="audP_svol">
+              <div class="form-field"><label>SFX Volume (<span id="sfxVolLbl">1.0</span>x)</label><input id="sfxVolSlider" type="range" min="0" max="2.0" step="0.05" value="1.0" /></div>
+            </div>
+            <div class="cc-set-pane" id="audP_fade">
+              <div class="form-grid">
+                <div class="form-field"><label>Fade-In (s)</label><input class="form-inp" id="musicFadeInInp" type="number" min="0" max="5" step="0.5" value="1.0" /></div>
+                <div class="form-field"><label>Fade-Out (s)</label><input class="form-inp" id="musicFadeOutInp" type="number" min="0" max="5" step="0.5" value="1.5" /></div>
+                <div class="form-field full"><label>Start Offset (s)</label><input class="form-inp" id="musicOffsetInp" type="number" min="0" max="600" step="1" value="0" /></div>
+              </div>
+            </div>
+            <div class="cc-set-pane" id="audP_duck">
+              <div class="form-grid">
+                <div class="form-field"><label>Auto-Ducking</label><select class="form-sel" id="duckStrengthSel"><option value="0.28">Medium</option><option value="0.12">Strong</option><option value="0.55">Light</option><option value="1.0">Off</option></select></div>
+                <div class="form-field"><label>Voice EQ</label><select class="form-sel" id="voiceEqSel"><option value="natural">Natural</option><option value="crisp">Crisp Podcast</option><option value="warm">Deep Warm</option></select></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+        <div class="cc-tab-pane" id="ccTabBrand">
+          <div class="cc-set-pills" data-pill-group="brd">
+            <button class="cc-set-pill active" type="button" data-pill="brdP_prog">Progress Bar</button>
+            <button class="cc-set-pill" type="button" data-pill="brdP_wm">Watermark &amp; Social</button>
+            <button class="cc-set-pill" type="button" data-pill="brdP_pre">Presets</button>
+          </div>
+          <div class="cc-set-stage">
+            <div class="cc-set-pane active" id="brdP_prog">
+              <div class="form-field"><label>Top Progress Bar</label><select class="form-sel" id="progBarSel"><option value="0">Off</option><option value="1">Cyan / Gold Retention Bar</option></select></div>
+            </div>
+            <div class="cc-set-pane" id="brdP_wm">
+              <div class="form-grid">
+                <div class="form-field"><label>Watermark (@handle)</label><input class="form-inp" id="watermarkInp" placeholder="@yourchannel" /></div>
+                <div class="form-field"><label>Instagram</label><input class="form-inp" id="socialIgInp" placeholder="@insta_id" /></div>
+                <div class="form-field"><label>Facebook</label><input class="form-inp" id="socialFbInp" placeholder="@fb_page" /></div>
+                <div class="form-field"><label>YouTube</label><input class="form-inp" id="socialYtInp" placeholder="@youtube_channel" /></div>
+              </div>
+            </div>
+            <div class="cc-set-pane" id="brdP_pre">
+              <div class="step-footer" style="margin:0;">
+                <button class="btn" id="savePresetBtn" type="button">Save My Preset</button>
+                <button class="btn btn-accent" id="applyPresetBtn" type="button">Apply My Preset</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step-footer cc-wizard-foot" style="border-top:1px solid rgba(255,255,255,.07);padding-top:10px;">
+          <button class="btn" data-go="2" type="button">← Recipe</button>
+          <button class="btn btn-accent" data-go="4" type="button">Next: Cues &amp; Export →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDER WINDOW 2: Cue List & Export Quality -->
+    <div class="slider-backdrop" id="drawerCues">
+      <div class="slider-sheet">
+        <div class="slider-handle"></div>
+        <div class="win-head">
+          <div class="win-title">4. Cues &amp; SFX <span class="win-tag">Timeline</span></div>
+          <button class="btn" data-close-win="drawerCues" type="button">✕</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn" id="addBrollCueBtn" disabled type="button">+ Media</button>
+          <button class="btn" id="addPopupCueBtn" disabled type="button">+ Text</button>
+          <button class="btn" id="addSfxCueBtn" disabled type="button">+ SFX</button>
+          <button class="btn" id="addCamCueBtn" disabled type="button">+ Zoom</button>
+          <label class="btn" for="customSfxInput" style="margin-left:auto;">Custom SFX</label>
+          <input type="file" id="customSfxInput" accept="audio/*" hidden />
+        </div>
+        <div class="cue-list" id="cueList">
+          <div class="row-sub">No cues loaded yet.</div>
+        </div>
+        <div class="step-footer">
+          <button class="btn" data-go="3" type="button">← Media</button>
+          <button class="btn btn-success-soft" id="step4ExportBtn" disabled type="button">Execute &amp; Export</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPORT MODAL -->
+    <div class="modal-backdrop" id="customColorPickerModal">
+      <div class="modal-card">
+        <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <strong style="font-size:14px;">🎨 Custom Color Picker</strong>
+          <button class="btn" id="ccpCloseBtn" type="button" style="padding:4px 10px;">✕</button>
+        </div>
+        <div class="ccp-sv-box" id="ccpSvBox">
+          <canvas id="ccpSvCanvas" width="300" height="150" style="width:100%;height:100%;display:block;"></canvas>
+          <div class="ccp-sv-cursor" id="ccpSvCursor"></div>
+        </div>
+        <input class="ccp-hue-bar no-step-wrap" id="ccpHueRange" type="range" min="0" max="360" step="1" value="190" />
+        <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+          <div id="ccpPreviewBox" style="width:34px;height:34px;border-radius:8px;border:1px solid var(--border);flex-shrink:0;"></div>
+          <input class="form-inp" id="ccpHexInp" type="text" maxlength="7" placeholder="#00E5FF" style="flex:1;font-family:monospace;text-transform:uppercase;" />
+          <button class="btn btn-accent" id="ccpSavePresetBtn" type="button" style="white-space:nowrap;">+ Save Preset</button>
+        </div>
+        <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:11px;color:var(--muted);">Saved Color Presets (Tap to use)</span>
+          <button class="btn" id="ccpEditSwatchesBtn" type="button" style="font-size:10px;padding:2px 7px;">Edit</button>
+        </div>
+        <div class="ccp-swatch-grid" id="ccpSwatchGrid"></div>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="exportModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-title">Execute &amp; Export</div>
+          <span class="brand-badge" id="exportBadge">Rendering</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="exportProgress"></div></div>
+        <div class="modal-meta" id="exportStatus">Preparing…</div>
+        <video id="exportPreviewVideo" controls playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs="></video>
+        <div class="modal-actions">
+          <button class="btn" id="closeExportBtn" type="button">Close</button>
+          <button class="btn btn-success-soft" id="downloadBtn" style="display:none;" type="button">Download</button>
+          <button class="btn btn-accent" id="shareSaveBtn" style="display:none;" type="button">Save / Share</button>
+          <button class="btn btn-danger-soft" id="clearExportWorkBtn" style="display:none;" type="button">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="./js/01_service_worker.js"></script>
+    <script src="./js/02_main_app_core.js"></script>
+
+
+    <!-- BATCH 1: AI GFX INSPECTOR (CLEAN FRAMING LOCK) -->
+    <div class="win-backdrop" id="winDynamicParams">
+      <div class="win-card" style="width:min(96vw,480px);max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;padding:12px;gap:10px;">
+        <div class="win-head" style="flex-shrink:0;margin-bottom:0;">
+          <div class="win-title">AI GFX Framing &amp; Params <span class="win-tag">v2</span></div>
+          <button class="btn" id="closeDynamicParamsBtn" type="button">✕</button>
+        </div>
+
+        <div style="flex-shrink:0;display:flex;flex-direction:column;gap:6px;">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;font-weight:600;">
+            <span>Active Layer</span>
+            <select id="dynGfxSelect" style="width:100%;padding:7px 8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);font-size:12px;"></select>
+          </label>
+          <div id="dynErrorBox" style="display:none;padding:6px 8px;border-radius:7px;background:rgba(239,68,68,.18);border:1px solid rgba(248,113,113,.55);color:#fecaca;font-size:10.5px;font-family:var(--mono);word-break:break-word;"></div>
+        </div>
+
+        <div style="flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:12px;padding:2px 4px 8px 2px;font-size:12px;">
+          <!-- Group 1: Text & Colors -->
+          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:10px;">
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#38bdf8;text-transform:uppercase;">Text &amp; Colors</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">Title / Label <input id="dynParamLabel" type="text" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">Subtitle <input id="dynParamSub" type="text" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;">
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">Accent <input id="dynParamAccent" type="color" value="#38bdf8" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">Text <input id="dynParamTextClr" type="color" value="#ffffff" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">BG <input id="dynParamBgClr" type="color" value="#111318" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
+              <label style="display:flex;align-items:center;gap:5px;padding-bottom:6px;white-space:nowrap;font-size:11px;color:#e2e8f0;">
+                <input id="dynParamTransBg" type="checkbox" style="width:15px;height:15px;accent-color:#38bdf8;" /> No BG
+              </label>
+            </div>
+            <div id="dynDynamicFieldsWrap" style="display:none;padding:8px;border-radius:8px;background:rgba(15,23,42,.72);border:1px solid rgba(148,163,184,.25);">
+              <div style="font-size:10.5px;font-weight:700;color:#fde047;margin-bottom:6px;">Individual Text / Values / Hardcoded Labels</div>
+              <div id="dynDynamicFields" style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;"></div>
+            </div>
+          </div>
+
+          <!-- Group 2: Transform & Framing (scroll-safe spacing + − / + / ↺ Gemini original reset) -->
+          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#4ade80;text-transform:uppercase;">Transform &amp; Framing</span>
+              <span style="font-size:9.5px;color:#94a3b8;">↺ = Gemini Original</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Size: <strong id="dynParamScaleLbl" style="color:#fde047;">1.00x</strong></span>
+                <button class="btn dyn-s-reset" data-target="dynParamScale" data-field="scale" type="button" title="Reset to Gemini original" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-s-step" data-target="dynParamScale" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynParamScale" type="range" min="0.3" max="2.5" step="0.05" value="1" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-s-step" data-target="dynParamScale" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Pos X: <strong id="dynParamXLbl" style="color:#38bdf8;">50%</strong></span>
+                <button class="btn dyn-s-reset" data-target="dynParamX" data-field="x" type="button" title="Reset to Gemini original" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-s-step" data-target="dynParamX" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynParamX" type="range" min="5" max="95" step="1" value="50" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-s-step" data-target="dynParamX" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Pos Y: <strong id="dynParamYLbl" style="color:#38bdf8;">50%</strong></span>
+                <button class="btn dyn-s-reset" data-target="dynParamY" data-field="y" type="button" title="Reset to Gemini original" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-s-step" data-target="dynParamY" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynParamY" type="range" min="5" max="95" step="1" value="50" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-s-step" data-target="dynParamY" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Opacity: <strong id="dynParamOpLbl" style="color:#c084fc;">100%</strong></span>
+                <button class="btn dyn-s-reset" data-target="dynParamOp" data-field="opacity" type="button" title="Reset to Gemini original" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-s-step" data-target="dynParamOp" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynParamOp" type="range" min="0" max="1" step="0.05" value="1" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-s-step" data-target="dynParamOp" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 2B: Per-Asset Precise Framing -->
+          <div id="dynAssetsFramingWrap" style="display:none;padding:10px;border-radius:10px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.32);flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#38bdf8;text-transform:uppercase;">Assets Framing (Individual)</span>
+              <span style="font-size:9.5px;color:#94a3b8;">↺ = Asset Original</span>
+            </div>
+            <select id="dynAssetSelect" style="width:100%;padding:6px 8px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(56,189,248,.4);font-size:11.5px;"></select>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Asset Scale: <strong id="dynAssetScaleLbl" style="color:#fde047;">1.00x</strong></span>
+                <button class="btn dyn-a-reset" data-target="dynAssetScale" data-field="scale" type="button" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-a-step" data-target="dynAssetScale" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynAssetScale" type="range" min="0.3" max="2.5" step="0.05" value="1" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-a-step" data-target="dynAssetScale" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Offset X (L/R): <strong id="dynAssetOxLbl" style="color:#38bdf8;">0%</strong></span>
+                <button class="btn dyn-a-reset" data-target="dynAssetOx" data-field="ox" type="button" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-a-step" data-target="dynAssetOx" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynAssetOx" type="range" min="-50" max="50" step="1" value="0" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-a-step" data-target="dynAssetOx" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Offset Y (U/D): <strong id="dynAssetOyLbl" style="color:#38bdf8;">0%</strong></span>
+                <button class="btn dyn-a-reset" data-target="dynAssetOy" data-field="oy" type="button" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-a-step" data-target="dynAssetOy" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynAssetOy" type="range" min="-50" max="50" step="1" value="0" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-a-step" data-target="dynAssetOy" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Asset Opacity: <strong id="dynAssetOpLbl" style="color:#c084fc;">100%</strong></span>
+                <button class="btn dyn-a-reset" data-target="dynAssetOp" data-field="opacity" type="button" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-a-step" data-target="dynAssetOp" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynAssetOp" type="range" min="0" max="1" step="0.05" value="1" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-a-step" data-target="dynAssetOp" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 3: Timing -->
+          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#fbbf24;text-transform:uppercase;">Timing</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">Start (s) <input id="dynParamStart" type="number" step="0.1" min="0" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">End (s) <input id="dynParamEnd" type="number" step="0.1" min="0.1" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
+            </div>
+          </div>
+
+          <!-- Group 4: Recreate with Gemini (collapsible) -->
+          <details style="padding:8px 10px;border-radius:10px;background:rgba(109,40,217,.16);border:1px solid rgba(167,139,250,.45);">
+            <summary style="cursor:pointer;font-size:11px;font-weight:700;color:#e9d5ff;">🔁 Recreate ONLY This Graphic with Gemini</summary>
+            <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px;">
+              <input id="dynRecreateNote" type="text" placeholder="Change note (e.g. modern neon chart, clear Hinglish labels...)" style="width:100%;padding:6px 7px;border-radius:7px;background:#020617;color:#f8fafc;border:1px solid rgba(167,139,250,.35);font-size:11px;" />
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <button class="btn" id="dynCopyRecreateBtn" type="button" style="padding:6px;font-size:10.5px;background:rgba(168,85,247,.25);border-color:rgba(192,132,252,.55);color:#fef9c3;">🔁 Copy Prompt</button>
+                <button class="btn" id="dynPasteReplaceBtn" type="button" style="padding:6px;font-size:10.5px;background:rgba(34,197,94,.22);border-color:rgba(74,222,128,.5);color:#dcfce7;">📥 Paste &amp; Replace</button>
+              </div>
+              <textarea id="dynReplaceJsonInput" rows="3" placeholder="Gemini se mila single dynamicGfx JSON yahan paste karein..." style="display:none;width:100%;padding:5px 6px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(74,222,128,.35);font-family:var(--mono);font-size:10px;"></textarea>
+            </div>
+          </details>
+
+          <!-- Group 5: Code (collapsible) -->
+          <details id="dynCodeDetails" style="background:rgba(15,23,42,.65);border:1px solid rgba(148,163,184,.22);border-radius:10px;padding:8px 10px;">
+            <summary style="cursor:pointer;font-size:11px;font-weight:700;color:#7dd3fc;">Edit Code (customCanvasJs)</summary>
+            <textarea id="dynCodeEdit" rows="6" style="width:100%;margin-top:6px;padding:6px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);font-family:var(--mono);font-size:10.5px;line-height:1.4;resize:vertical;"></textarea>
+            <button class="btn" id="dynApplyCodeBtn" type="button" style="margin-top:6px;width:100%;padding:6px;font-size:11px;background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.45);">Apply Code &amp; Re-Render</button>
+          </details>
+        </div>
+
+        <div class="win-actions-bar" style="flex-shrink:0;margin-top:2px;">
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:8px;padding:6px;border-radius:8px;background:rgba(15,23,42,0.7);border:1px solid rgba(56,189,248,0.22);width:100%;"><span style="font-size:10.5px;color:#94a3b8;margin-right:4px;">Sync Shift:</span><button class="btn" id="dynShiftM05" type="button" style="padding:3px 7px;font-size:10.5px;">-0.5s</button><button class="btn" id="dynShiftM01" type="button" style="padding:3px 7px;font-size:10.5px;">-0.1s</button><button class="btn" id="dynShiftP01" type="button" style="padding:3px 7px;font-size:10.5px;">+0.1s</button><button class="btn" id="dynShiftP05" type="button" style="padding:3px 7px;font-size:10.5px;">+0.5s</button><button class="btn" id="dynShiftRst" type="button" style="padding:3px 7px;font-size:10.5px;">↺</button><span id="dynShiftReadout" style="font-size:10.5px;color:#38bdf8;margin-left:auto;">0.00s</span></div><button class="btn" id="dynSwapArgsBtn" type="button" title="Toggle customCanvasJs arg order (w/h/t)">⇄ Fix Args</button><button class="btn" id="dynParamResetBtn" type="button">Reset Framing</button>
+          <button class="btn btn-accent" id="dynParamDoneBtn" type="button">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./js/03_dynamic_engine.js"></script>
+
+    <script src="./js/04_cinematic_fx_techniques.js"></script>
+
+    <script src="./js/05_global_sync_nudge.js"></script>
+
+    <script src="./js/06_sfx_analyzer.js"></script>
+  
+    <script src="./js/07_json_parts_queue.js"></script>
+
+    <script src="./js/08_script_chunker.js"></script>
+
+    <script src="./js/09_asset_db.js"></script>
+
+    <script src="./js/10_srt_parser.js"></script>
+
+    <script src="./js/11_whisper_bridge.js"></script>
+
+    <script src="./js/12_dynamic_inspector_ui.js"></script>
+    <script src="./js/13_whisper_timestamp_align.js"></script>
+    <script src="./js/14_editor_refs.js"></script>
+    <script src="./js/15_sfx_library.js"></script>
+    <script src="./js/16_audio_ducking_engine.js"></script>
+    <script src="./js/17_sound_design_presets.js"></script>
+    <script src="./js/18_jl_cut_engine.js"></script>
+    <script src="./js/19_gfx_asset_controls.js"></script>
+    <script src="./js/20_gfx_per_asset_framing.js"></script>
+</body>
+</html>
