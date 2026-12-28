@@ -8,9 +8,14 @@ import android.media.MediaCodecInfo;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.ContentValues;
+import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import androidx.activity.result.ActivityResult;
 import android.media.MediaMuxer;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -34,6 +39,7 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.json.JSONArray;
@@ -151,6 +157,25 @@ public class GpuExportPlugin extends Plugin {
         "uniform sampler2D uTex;\n" +
         "void main() {\n" +
         "  gl_FragColor = texture2D(uTex, vTex);\n" +
+        "}";
+
+    private static final String VS_BLEND =
+        "attribute vec2 aPos;\n" +
+        "attribute vec2 aTex;\n" +
+        "varying vec2 vTex;\n" +
+        "void main() {\n" +
+        "  gl_Position = vec4(aPos, 0.0, 1.0);\n" +
+        "  vTex = aTex;\n" +
+        "}";
+
+    private static final String FS_BLEND =
+        "precision mediump float;\n" +
+        "varying vec2 vTex;\n" +
+        "uniform sampler2D uTexA;\n" +
+        "uniform sampler2D uTexB;\n" +
+        "uniform float uAlpha;\n" +
+        "void main() {\n" +
+        "  gl_FragColor = mix(texture2D(uTexA, vTex), texture2D(uTexB, vTex), uAlpha);\n" +
         "}";
 
     private static final String VS_TRANS =
@@ -503,6 +528,75 @@ public class GpuExportPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void pickMedia(PluginCall call) {
+        String mimeType = call.getString("type", "video/*");
+        if (mimeType == null || mimeType.trim().isEmpty()) mimeType = "video/*";
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(mimeType);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(call, intent, "onMediaPicked");
+        } catch (Exception e) {
+            call.reject("Could not open native picker: " + e.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void onMediaPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            JSObject out = new JSObject();
+            out.put("cancelled", true);
+            call.resolve(out);
+            return;
+        }
+        Uri uri = result.getData().getData();
+        if (uri == null) {
+            JSObject out = new JSObject();
+            out.put("cancelled", true);
+            call.resolve(out);
+            return;
+        }
+        try {
+            int takeFlags = result.getData().getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if ((takeFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+                takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            }
+            getContext().getContentResolver().takePersistableUriPermission(uri, takeFlags);
+        } catch (Exception ignored) {
+            // Some document providers grant temporary read access only; still valid for current session
+        }
+        String displayName = uri.getLastPathSegment();
+        long fileSize = -1L;
+        String mime = null;
+        try {
+            ContentResolver cr = getContext().getContentResolver();
+            mime = cr.getType(uri);
+            Cursor c = cr.query(uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null);
+            if (c != null) {
+                try {
+                    if (c.moveToFirst()) {
+                        int nIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                        int sIdx = c.getColumnIndex(OpenableColumns.SIZE);
+                        if (nIdx >= 0 && !c.isNull(nIdx)) displayName = c.getString(nIdx);
+                        if (sIdx >= 0 && !c.isNull(sIdx)) fileSize = c.getLong(sIdx);
+                    }
+                } finally {
+                    c.close();
+                }
+            }
+        } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("cancelled", false);
+        ret.put("uri", uri.toString());
+        ret.put("name", displayName != null ? displayName : "Video.mp4");
+        ret.put("size", fileSize);
+        ret.put("mimeType", mime != null ? mime : "video/mp4");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void cancel(PluginCall call) {
         activeRunId.incrementAndGet();
         cancelled = true;
@@ -572,6 +666,8 @@ public class GpuExportPlugin extends Plugin {
             java.io.DataInputStream aacDis = null;
             int[] fboIds = new int[2];
         int[] freezeFboArr = new int[1];
+        int[] arBlendFbo = new int[2];
+        int[] arBlendTex = new int[2];
         int[] freezeTexArr = new int[1];
         boolean hasFreezeFrame = false;
             int[] fboTexIds = new int[2];
@@ -633,6 +729,7 @@ public class GpuExportPlugin extends Plugin {
 
                 int progOes = buildProgram(VS_OES, FS_OES);
                 int prog2d = buildProgram(VS_2D, FS_2D);
+                int progBlend = buildProgram(VS_BLEND, FS_BLEND);
                 int progImg = buildProgram(VS_IMG, FS_IMG);
                 int progTrans = buildProgram(VS_TRANS, FS_TRANS);
                 int progGlTrans = buildProgram(VS_GL_TRANS, FS_GL_TRANS);
@@ -658,6 +755,18 @@ public class GpuExportPlugin extends Plugin {
                 GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, freezeFboArr[0]);
                 GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, freezeTexArr[0], 0);
+                GLES20.glGenFramebuffers(2, arBlendFbo, 0);
+                GLES20.glGenTextures(2, arBlendTex, 0);
+                for (int bi = 0; bi < 2; bi++) {
+                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, arBlendTex[bi]);
+                    GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, arBlendFbo[bi]);
+                    GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, arBlendTex[bi], 0);
+                }
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
                 int[] brImgTexArr = new int[1];
                 GLES20.glGenTextures(1, brImgTexArr, 0);
@@ -885,6 +994,11 @@ public class GpuExportPlugin extends Plugin {
                 for (ClipSeg csCheck : clips) {
                     if (csCheck != null && csCheck.isGap && csCheck.holdFrame) { hasAnyHoldGap = true; break; }
                 }
+                int ovHintIdx = 0;
+                int arCurrSlot = 0;
+                long arPrevPtsUs = -1L;
+                long arCurrPtsUs = -1L;
+                ClipSeg arLastBlendClip = null;
                 stage[0] = "gpu-frame-loop";
                 for (int fIdx = 0; fIdx < totalFrames && !cancelled && activeRunId.get() == myRunId; fIdx++) {
                     double outT = fIdx / (double) fps;
@@ -893,10 +1007,34 @@ public class GpuExportPlugin extends Plugin {
                     float camSc = getCameraScaleAt(camCues, srcT);
 
                     boolean inGapSeg = (activeClip != null && activeClip.isGap);
+                    long arTargetUs = (long) Math.round(srcT * 1_000_000.0);
                     if (activeClip != null && (!inGapSeg || (activeClip.holdFrame && !hasFreezeFrame))) {
                         arDec.runGuard = activeRunId; arDec.boundRunId = myRunId;
                         arDec.frameUs = Math.max(8_000L, Math.round(1_000_000.0 / Math.max(1, fps)));
-                        arDec.decodeTo((long) (srcT * 1_000_000.0));
+                        arDec.decodeTo(arTargetUs);
+                        if (!inGapSeg && arDec.lastPtsUs >= 0 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
+                            if (activeClip != arLastBlendClip) {
+                                arPrevPtsUs = -1L;
+                                arCurrPtsUs = -1L;
+                                arLastBlendClip = activeClip;
+                            }
+                            if (arDec.lastPtsUs != arCurrPtsUs) {
+                                boolean isCont = (arCurrPtsUs >= 0 && arDec.lastPtsUs > arCurrPtsUs && (arDec.lastPtsUs - arCurrPtsUs) <= 120_000L);
+                                if (isCont) {
+                                    arPrevPtsUs = arCurrPtsUs;
+                                    arCurrSlot = 1 - arCurrSlot;
+                                } else {
+                                    arPrevPtsUs = -1L;
+                                }
+                                arCurrPtsUs = arDec.lastPtsUs;
+                                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, arBlendFbo[arCurrSlot]);
+                                GLES20.glViewport(0, 0, w, h);
+                                GLES20.glClearColor(0f, 0f, 0f, 1f);
+                                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+                                drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+                            }
+                        }
                     }
 
                     BrollImgSeg activeBrImg = findBrollImgAt(brollImgs, outT);
@@ -926,7 +1064,9 @@ public class GpuExportPlugin extends Plugin {
                         brDec.decodeTo((long) (bt * 1_000_000.0));
                     }
 
-                    OverlaySeg activeOv = findOverlayAt(overlays, outT);
+                    int nextOvIdx = findOverlayIdxAt(overlays, outT, ovHintIdx);
+                    OverlaySeg activeOv = (nextOvIdx >= 0) ? overlays.get(nextOvIdx) : null;
+                    if (nextOvIdx >= 0) ovHintIdx = nextOvIdx;
                     if (activeOv != null && !activeOv.path.equals(loadedOvPath)) {
                         Bitmap bmp = BitmapFactory.decodeFile(activeOv.path);
                         if (bmp != null) {
@@ -1501,9 +1641,19 @@ public class GpuExportPlugin extends Plugin {
                                     draw2dOverlay(prog2d, fb, freezeTexArr[0]);
                                 }
                             } else if (activeClip != null) {
-                                float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
-                                float[] trAr = new float[]{baseAr[0] + arInDx, baseAr[1] + arInDy, baseAr[2] + arInDx, baseAr[3] + arInDy};
-                                drawOesQuad(progOes, fb, arDec, trAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arInSc, false, arInAl);
+                                boolean canBlendAr = (arPrevPtsUs >= 0 && arCurrPtsUs > arPrevPtsUs
+                                    && (arCurrPtsUs - arPrevPtsUs) <= 120_000L
+                                    && Math.abs(arInDx) < 0.001f && Math.abs(arInDy) < 0.001f
+                                    && Math.abs(arInSc - 1f) < 0.001f && arInAl >= 0.99f
+                                    && arBlendTex[0] != 0 && arBlendTex[1] != 0);
+                                double bAlpha = canBlendAr ? ((arTargetUs - arPrevPtsUs) / (double) (arCurrPtsUs - arPrevPtsUs)) : 1.0;
+                                if (canBlendAr && bAlpha > 0.06 && bAlpha < 0.94) {
+                                    drawBlendOverlay(progBlend, fb, arBlendTex[1 - arCurrSlot], arBlendTex[arCurrSlot], (float) bAlpha);
+                                } else {
+                                    float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
+                                    float[] trAr = new float[]{baseAr[0] + arInDx, baseAr[1] + arInDy, baseAr[2] + arInDx, baseAr[3] + arInDy};
+                                    drawOesQuad(progOes, fb, arDec, trAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arInSc, false, arInAl);
+                                }
                             }
                         }
                     }
@@ -1723,6 +1873,8 @@ public class GpuExportPlugin extends Plugin {
                 if (fboIds[0] != 0 || fboIds[1] != 0) { try { GLES20.glDeleteFramebuffers(2, fboIds, 0); } catch (Exception ignored) {} }
                 if (freezeFboArr[0] != 0) { try { GLES20.glDeleteFramebuffers(1, freezeFboArr, 0); } catch (Exception ignored) {} }
                 if (freezeTexArr[0] != 0) { try { GLES20.glDeleteTextures(1, freezeTexArr, 0); } catch (Exception ignored) {} }
+                if (arBlendFbo[0] != 0 || arBlendFbo[1] != 0) { try { GLES20.glDeleteFramebuffers(2, arBlendFbo, 0); } catch (Exception ignored) {} }
+                if (arBlendTex[0] != 0 || arBlendTex[1] != 0) { try { GLES20.glDeleteTextures(2, arBlendTex, 0); } catch (Exception ignored) {} }
                 if (vEnc != null) { try { vEnc.stop(); vEnc.release(); } catch (Exception ignored) {} }
                 if (aEnc != null) { try { aEnc.stop(); aEnc.release(); } catch (Exception ignored) {} }
                 if (muxer != null) { try { muxer.stop(); muxer.release(); } catch (Exception ignored) {} }
@@ -1880,6 +2032,29 @@ public class GpuExportPlugin extends Plugin {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTex"), 0);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    private void drawBlendOverlay(int prog, FloatBuffer fb, int texA, int texB, float alpha) {
+        GLES20.glUseProgram(prog);
+        int aPos = GLES20.glGetAttribLocation(prog, "aPos");
+        int aTex = GLES20.glGetAttribLocation(prog, "aTex");
+        fb.position(0);
+        GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, fb);
+        GLES20.glEnableVertexAttribArray(aPos);
+        fb.position(2);
+        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, fb);
+        GLES20.glEnableVertexAttribArray(aTex);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texA);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTexA"), 0);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texB);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTexB"), 1);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uAlpha"), Math.max(0f, Math.min(1f, alpha)));
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glDisableVertexAttribArray(aPos);
+        GLES20.glDisableVertexAttribArray(aTex);
     }
 
     private void draw2dOverlay(int prog, FloatBuffer fb, int texId) {
@@ -2223,9 +2398,27 @@ public class GpuExportPlugin extends Plugin {
         return null;
     }
 
+    private int findOverlayIdxAt(List<OverlaySeg> list, double t, int hintIdx) {
+        int n = list.size();
+        if (n == 0) return -1;
+        int start = Math.max(0, Math.min(hintIdx, n - 1));
+        for (int i = start; i < n; i++) {
+            OverlaySeg o = list.get(i);
+            boolean hit = (i == n - 1) ? (t >= o.start && t <= o.end) : (t >= o.start && t < o.end);
+            if (hit) return i;
+            if (o.start > t) break;
+        }
+        for (int i = start - 1; i >= 0; i--) {
+            OverlaySeg o = list.get(i);
+            if (t >= o.start && t < o.end) return i;
+            if (o.end < t) break;
+        }
+        return -1;
+    }
+
     private OverlaySeg findOverlayAt(List<OverlaySeg> list, double t) {
-        for (OverlaySeg o : list) if (t >= o.start - 0.002 && t <= o.end + 0.002) return o;
-        return null;
+        int idx = findOverlayIdxAt(list, t, 0);
+        return idx >= 0 ? list.get(idx) : null;
     }
 
     private BrollVidSeg findBrollVidAt(List<BrollVidSeg> list, double t) {
