@@ -1,0 +1,2 @@
+-keep class com.executor.** { *; }
+-keep class com.getcapacitor.** { *; }
