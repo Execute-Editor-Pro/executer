@@ -9,7 +9,14 @@ import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
 import android.app.Activity;
+import android.Manifest;
 import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.pm.PackageManager;
+import android.util.Base64;
+import android.util.Size;
+import androidx.core.content.ContextCompat;
+import java.io.ByteArrayOutputStream;
 import android.content.Context;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -527,18 +534,196 @@ public class GpuExportPlugin extends Plugin {
         }
     }
 
+    private void emitExportStage(String stageName, int pct, int frame, int total) {
+        try {
+            JSObject prog = new JSObject();
+            prog.put("stage", stageName);
+            prog.put("pct", Math.max(0, Math.min(99, pct)));
+            prog.put("frame", frame);
+            prog.put("total", total);
+            notifyListeners("exportProgress", prog);
+        } catch (Exception ignored) {}
+    }
+
+    private boolean hasMediaPermission(String kind) {
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= 33) {
+            if ("audio".equals(kind)) {
+                return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            }
+            if ("image".equals(kind)) {
+                return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED;
+            }
+            return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED;
+        }
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @PluginMethod
+    public void listDeviceMedia(PluginCall call) {
+        final String kind = call.getString("kind", "video").toLowerCase();
+        final int limit = Math.max(10, Math.min(500, call.getInt("limit", 180)));
+        if (!hasMediaPermission(kind)) {
+            JSObject out = new JSObject();
+            out.put("needsPermission", true);
+            out.put("items", new JSArray());
+            call.resolve(out);
+            return;
+        }
+        executor.execute(() -> {
+            JSArray items = new JSArray();
+            Cursor c = null;
+            try {
+                ContentResolver cr = getContext().getContentResolver();
+                Uri colUri;
+                String[] proj;
+                String sortOrder = MediaStore.MediaColumns.DATE_ADDED + " DESC";
+                if ("audio".equals(kind)) {
+                    colUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+                    proj = new String[]{
+                        MediaStore.Audio.Media._ID,
+                        MediaStore.Audio.Media.DISPLAY_NAME,
+                        MediaStore.Audio.Media.SIZE,
+                        MediaStore.Audio.Media.MIME_TYPE,
+                        MediaStore.Audio.Media.DURATION,
+                        MediaStore.Audio.Media.DATE_ADDED
+                    };
+                } else if ("image".equals(kind)) {
+                    colUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                    proj = new String[]{
+                        MediaStore.Images.Media._ID,
+                        MediaStore.Images.Media.DISPLAY_NAME,
+                        MediaStore.Images.Media.SIZE,
+                        MediaStore.Images.Media.MIME_TYPE,
+                        MediaStore.Images.Media.DATE_ADDED
+                    };
+                } else {
+                    colUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+                    proj = new String[]{
+                        MediaStore.Video.Media._ID,
+                        MediaStore.Video.Media.DISPLAY_NAME,
+                        MediaStore.Video.Media.SIZE,
+                        MediaStore.Video.Media.MIME_TYPE,
+                        MediaStore.Video.Media.DURATION,
+                        MediaStore.Video.Media.WIDTH,
+                        MediaStore.Video.Media.HEIGHT,
+                        MediaStore.Video.Media.DATE_ADDED
+                    };
+                }
+                c = cr.query(colUri, proj, null, null, sortOrder);
+                int count = 0;
+                if (c != null) {
+                    int idIdx = c.getColumnIndex(MediaStore.MediaColumns._ID);
+                    int nameIdx = c.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
+                    int sizeIdx = c.getColumnIndex(MediaStore.MediaColumns.SIZE);
+                    int mimeIdx = c.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE);
+                    int dateIdx = c.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED);
+                    int durIdx = c.getColumnIndex("duration");
+                    int wIdx = c.getColumnIndex("width");
+                    int hIdx = c.getColumnIndex("height");
+                    while (c.moveToNext() && count < limit) {
+                        if (idIdx < 0) continue;
+                        long id = c.getLong(idIdx);
+                        long sz = (sizeIdx >= 0 && !c.isNull(sizeIdx)) ? c.getLong(sizeIdx) : 0L;
+                        if (sz <= 0L) continue;
+                        Uri itemUri = ContentUris.withAppendedId(colUri, id);
+                        JSObject obj = new JSObject();
+                        obj.put("id", String.valueOf(id));
+                        obj.put("kind", kind);
+                        obj.put("uri", itemUri.toString());
+                        obj.put("name", (nameIdx >= 0 && !c.isNull(nameIdx)) ? c.getString(nameIdx) : (kind + "_" + id));
+                        obj.put("size", sz);
+                        obj.put("mimeType", (mimeIdx >= 0 && !c.isNull(mimeIdx)) ? c.getString(mimeIdx) : (kind + "/*"));
+                        obj.put("dateAdded", (dateIdx >= 0 && !c.isNull(dateIdx)) ? c.getLong(dateIdx) : 0L);
+                        obj.put("durationMs", (durIdx >= 0 && !c.isNull(durIdx)) ? c.getLong(durIdx) : 0L);
+                        if (wIdx >= 0 && !c.isNull(wIdx)) obj.put("width", c.getInt(wIdx));
+                        if (hIdx >= 0 && !c.isNull(hIdx)) obj.put("height", c.getInt(hIdx));
+                        items.put(obj);
+                        count++;
+                    }
+                }
+                JSObject ret = new JSObject();
+                ret.put("needsPermission", false);
+                ret.put("items", items);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("listDeviceMedia failed: " + e.getMessage());
+            } finally {
+                if (c != null) { try { c.close(); } catch (Exception ignored) {} }
+            }
+        });
+    }
+
+    @PluginMethod
+    public void getMediaThumbnail(PluginCall call) {
+        final String uriStr = call.getString("uri", "");
+        if (uriStr == null || uriStr.isEmpty()) {
+            JSObject out = new JSObject(); out.put("dataUrl", ""); call.resolve(out); return;
+        }
+        executor.execute(() -> {
+            Bitmap bmp = null;
+            try {
+                Uri uri = Uri.parse(uriStr);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    bmp = getContext().getContentResolver().loadThumbnail(uri, new Size(240, 240), null);
+                }
+                if (bmp == null) {
+                    long id = ContentUris.parseId(uri);
+                    if (uriStr.contains("/video/")) {
+                        bmp = MediaStore.Video.Thumbnails.getThumbnail(getContext().getContentResolver(), id, MediaStore.Video.Thumbnails.MINI_KIND, null);
+                    } else if (uriStr.contains("/images/")) {
+                        bmp = MediaStore.Images.Thumbnails.getThumbnail(getContext().getContentResolver(), id, MediaStore.Images.Thumbnails.MINI_KIND, null);
+                    }
+                }
+                String dataUrl = "";
+                if (bmp != null) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 72, bos);
+                    dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                }
+                JSObject out = new JSObject();
+                out.put("dataUrl", dataUrl);
+                call.resolve(out);
+            } catch (Exception e) {
+                JSObject out = new JSObject(); out.put("dataUrl", ""); call.resolve(out);
+            } finally {
+                if (bmp != null && !bmp.isRecycled()) bmp.recycle();
+            }
+        });
+    }
+
     @PluginMethod
     public void pickMedia(PluginCall call) {
         String mimeType = call.getString("type", "video/*");
         if (mimeType == null || mimeType.trim().isEmpty()) mimeType = "video/*";
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(mimeType);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        Intent intent;
+        if (mimeType.startsWith("video/")) {
+            intent = new Intent(Intent.ACTION_PICK, MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
+            intent.setType(mimeType);
+        } else if (mimeType.startsWith("image/")) {
+            intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            intent.setType(mimeType);
+        } else if (mimeType.startsWith("audio/")) {
+            intent = new Intent(Intent.ACTION_PICK, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI);
+            intent.setType(mimeType);
+        } else {
+            intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mimeType);
+        }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             startActivityForResult(call, intent, "onMediaPicked");
         } catch (Exception e) {
-            call.reject("Could not open native picker: " + e.getMessage());
+            try {
+                Intent fallback = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                fallback.addCategory(Intent.CATEGORY_OPENABLE);
+                fallback.setType(mimeType);
+                fallback.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                startActivityForResult(call, fallback, "onMediaPicked");
+            } catch (Exception e2) {
+                call.reject("Could not open native picker: " + e2.getMessage());
+            }
         }
     }
 
@@ -767,6 +952,13 @@ public class GpuExportPlugin extends Plugin {
                     GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, arBlendFbo[bi]);
                     GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, arBlendTex[bi], 0);
                 }
+                for (int bi = 0; bi < 2; bi++) {
+                    GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, arBlendFbo[bi]);
+                    if (GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) {
+                        arBlendFbo[0] = 0; arBlendFbo[1] = 0;
+                        break;
+                    }
+                }
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
                 int[] brImgTexArr = new int[1];
                 GLES20.glGenTextures(1, brImgTexArr, 0);
@@ -797,6 +989,7 @@ public class GpuExportPlugin extends Plugin {
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
 
                 stage[0] = "aroll-open";
+                emitExportStage("aroll-open", 0, 0, totalFrames);
                 arDec.open(getContext(), arollPath);
 
                 int wavSr = 48000;
@@ -811,6 +1004,7 @@ public class GpuExportPlugin extends Plugin {
                 }
                 if (mixArollAudio && voiceVol > 0.001) {
                     stage[0] = "aroll-audio-extract";
+                    emitExportStage("aroll-audio-extract", 1, 0, totalFrames);
                     arPcmTmp = extractArollPcm(getContext(), arollPath, clips, voiceVol, wavSr);
                 }
                 boolean hasArPcm = arPcmTmp != null && arPcmTmp.exists() && arPcmTmp.length() > 0;
@@ -844,6 +1038,7 @@ public class GpuExportPlugin extends Plugin {
                 boolean hasNextAac = false;
                 byte[] aacScratch = new byte[16384];
                 stage[0] = "audio-encode";
+                emitExportStage("audio-encode", 2, 0, totalFrames);
                 if (hasAudio && aEnc != null) {
                     aacDos = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(aacTmpFile), 32768));
                     FileInputStream wavFis = hasWavAudio ? new FileInputStream(audioWavPath) : null;
@@ -861,7 +1056,8 @@ public class GpuExportPlugin extends Plugin {
                         final double lpAlpha = 1.0 - Math.exp(-2.0 * Math.PI * 480.0 / wavSr);
                         double duckEnv = 1.0, lpL = 0.0, lpR = 0.0, voicePeakEnv = 0.0;
                         MediaCodec.BufferInfo aInfo = new MediaCodec.BufferInfo();
-                        while (!aOutDone && !cancelled && activeRunId.get() == myRunId) {
+                        int aTryAgain = 0;
+                        while (!aOutDone && !cancelled && activeRunId.get() == myRunId && aTryAgain < 600) {
                             if (!aInDone) {
                                 int inIdx = aEnc.dequeueInputBuffer(5000);
                                 if (inIdx >= 0) {
@@ -946,7 +1142,9 @@ public class GpuExportPlugin extends Plugin {
                             int outIdx = aEnc.dequeueOutputBuffer(aInfo, 5000);
                             if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                                 aOutFmt = aEnc.getOutputFormat();
+                                aTryAgain = 0;
                             } else if (outIdx >= 0) {
+                                aTryAgain = 0;
                                 if ((aInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) aOutDone = true;
                                 if ((aInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && aInfo.size > 0) {
                                     ByteBuffer ob = aEnc.getOutputBuffer(outIdx);
@@ -960,6 +1158,8 @@ public class GpuExportPlugin extends Plugin {
                                     aacTotalPkts++;
                                 }
                                 aEnc.releaseOutputBuffer(outIdx, false);
+                            } else {
+                                aTryAgain++;
                             }
                         }
                     } finally {
@@ -1000,6 +1200,7 @@ public class GpuExportPlugin extends Plugin {
                 long arCurrPtsUs = -1L;
                 ClipSeg arLastBlendClip = null;
                 stage[0] = "gpu-frame-loop";
+                emitExportStage("gpu-frame-loop", 3, 0, totalFrames);
                 for (int fIdx = 0; fIdx < totalFrames && !cancelled && activeRunId.get() == myRunId; fIdx++) {
                     double outT = fIdx / (double) fps;
                     ClipSeg activeClip = findClipAt(clips, outT);
@@ -1791,6 +1992,7 @@ public class GpuExportPlugin extends Plugin {
 
                     if (fIdx % 8 == 0 || fIdx == totalFrames - 1) {
                         JSObject prog = new JSObject();
+                        prog.put("stage", "gpu-frame-loop");
                         prog.put("frame", fIdx + 1);
                         prog.put("total", totalFrames);
                         prog.put("pct", Math.min(99, (int) Math.round(((fIdx + 1) * 100.0) / totalFrames)));
@@ -2592,6 +2794,7 @@ public class GpuExportPlugin extends Plugin {
                     }
                     int outIdx = dec.dequeueOutputBuffer(info, 5000);
                     if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        extTryAgain = 0;
                         MediaFormat of = dec.getOutputFormat();
                         if (of.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
                             srcSr = of.getInteger(MediaFormat.KEY_SAMPLE_RATE);
@@ -2601,6 +2804,7 @@ public class GpuExportPlugin extends Plugin {
                             srcCh = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
                         }
                     } else if (outIdx >= 0) {
+                        extTryAgain = 0;
                         if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outDone = true;
                         if (info.size > 0) {
                             ByteBuffer ob = dec.getOutputBuffer(outIdx);
@@ -2623,6 +2827,8 @@ public class GpuExportPlugin extends Plugin {
                             }
                         }
                         dec.releaseOutputBuffer(outIdx, false);
+                    } else {
+                        extTryAgain++;
                     }
                 }
                 if (winCnt > 0) {
@@ -2738,7 +2944,8 @@ public class GpuExportPlugin extends Plugin {
                 double srcPos = 0.0;
                 double stride = spd * (double) srcSr / (double) targetSr;
 
-                while (!outDone && !cancelled) {
+                int extTryAgain = 0;
+                while (!outDone && !cancelled && extTryAgain < 600) {
                     if (!inDone) {
                         int inIdx = dec.dequeueInputBuffer(5000);
                         if (inIdx >= 0) {
