@@ -1,1 +1,8 @@
-
+{
+  "appId": "com.executor.videostudio",
+  "appName": "Executor PRO",
+  "webDir": "android/app/src/main/assets/public",
+  "server": {
+    "androidScheme": "https"
+  }
+}
