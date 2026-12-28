@@ -1,0 +1,12817 @@
+
+      (function () {
+        const $ = (id) => document.getElementById(id);
+
+        const mainVideo = $("mainVideo");
+        const overlayCanvas = $("overlayCanvas");
+        const oCtx = overlayCanvas.getContext("2d");
+        const emptyState = $("emptyState");
+        const videoInput = $("videoInput");
+        const brollInput = $("brollInput");
+        const musicInput = $("musicInput");
+        const customSfxInput = $("customSfxInput");
+        const copyPromptBtn = $("copyPromptBtn");
+        const exportBtn = $("exportBtn");
+        const step4ExportBtn = $("step4ExportBtn");
+        const playBtn = $("playBtn");
+        const timeLabel = $("timeLabel");
+        const ratioLabel = $("ratioLabel");
+        const step1VideoStatus = $("step1VideoStatus");
+        const recipeInput = $("recipeInput");
+        const loadSampleBtn = $("loadSampleBtn");
+        const applyRecipeBtn = $("applyRecipeBtn");
+        const brollCountLabel = $("brollCountLabel");
+        const musicLabel = $("musicLabel");
+        const musicVolSlider = $("musicVolSlider");
+        const colorGradeSelect = $("colorGradeSelect");
+        const snapToggleBtn = $("snapToggleBtn");
+        const safeZoneBtn = $("safeZoneBtn");
+        const tlRuler = $("tlRuler");
+        const ctxDupBtn = $("ctxDupBtn");
+        const voiceVolSlider = $("voiceVolSlider");
+        const voiceVolLbl = $("voiceVolLbl");
+        const sfxVolSlider = $("sfxVolSlider");
+        const sfxVolLbl = $("sfxVolLbl");
+        const musicFadeInInp = $("musicFadeInInp");
+        const musicFadeOutInp = $("musicFadeOutInp");
+        const musicOffsetInp = $("musicOffsetInp");
+        const duckStrengthSel = $("duckStrengthSel");
+        const clrBright = $("clrBright");
+        const clrContrast = $("clrContrast");
+        const clrSat = $("clrSat");
+        const clrWarm = $("clrWarm");
+        const exportResSel = $("exportResSel");
+        const exportFpsSel = $("exportFpsSel");
+        const voiceEqSel = $("voiceEqSel");
+        const vignetteSlider = $("vignetteSlider");
+        const progBarSel = $("progBarSel");
+        const watermarkInp = $("watermarkInp");
+        const promptStyleCountSel = $("promptStyleCountSel");
+        const editModeSel = $("editModeSel");
+        const mvTypeSel = $("mvTypeSel");
+        const mvDescInp = $("mvDescInp");
+        const aiColorGradeSel = $("aiColorGradeSel");
+        if (aiColorGradeSel) {
+          aiColorGradeSel.value = localStorage.getItem("executorAiColorGrade") === "1" ? "1" : "0";
+          aiColorGradeSel.addEventListener("change", () => {
+            state.aiColorGradeEnabled = aiColorGradeSel.value === "1";
+            localStorage.setItem("executorAiColorGrade", state.aiColorGradeEnabled ? "1" : "0");
+            showToast(state.aiColorGradeEnabled ? "AI Auto Color Grade ON" : "AI Auto Color Grade OFF");
+          });
+        }
+        if (editModeSel) {
+          editModeSel.addEventListener("change", () => {
+            const isMv = editModeSel.value === "music_video";
+            if ($("mvTypeWrap")) $("mvTypeWrap").style.display = isMv ? "flex" : "none";
+            if ($("mvDescWrap")) $("mvDescWrap").style.display = isMv ? "flex" : "none";
+            if ($("userScriptWrap")) $("userScriptWrap").style.display = isMv ? "none" : "flex";
+            if ($("promptBrollWrap")) $("promptBrollWrap").style.display = isMv ? "none" : "flex";
+          });
+        }
+        const userScriptInp = $("userScriptInp");
+        const newStyleNameInp = $("newStyleNameInp");
+        const saveCurrentStyleLibBtn = $("saveCurrentStyleLibBtn");
+        const styleLibList = $("styleLibList");
+        const socialIgInp = $("socialIgInp");
+        const socialFbInp = $("socialFbInp");
+        const socialYtInp = $("socialYtInp");
+        const savePresetBtn = $("savePresetBtn");
+        const applyPresetBtn = $("applyPresetBtn");
+        const openCaptionsTile = $("openCaptionsTile");
+        const presetMenuTile = $("presetMenuTile");
+        const srtInput = $("srtInput");
+        const srtTextarea = $("srtTextarea");
+        const capHighlightClr = $("capHighlightClr");
+        const applySrtBtn = $("applySrtBtn");
+        const clearCapsBtn = $("clearCapsBtn");
+        const addBrollCueBtn = $("addBrollCueBtn");
+        const addPopupCueBtn = $("addPopupCueBtn");
+        const addSfxCueBtn = $("addSfxCueBtn");
+        const cueList = $("cueList");
+
+        const exportModal = $("exportModal");
+        const exportBadge = $("exportBadge");
+        const exportProgress = $("exportProgress");
+        const exportStatus = $("exportStatus");
+        const exportPreviewVideo = $("exportPreviewVideo");
+        const closeExportBtn = $("closeExportBtn");
+        const downloadBtn = $("downloadBtn");
+        const shareSaveBtn = $("shareSaveBtn");
+        const tlScroll = $("tlScroll");
+        const tlInner = $("tlInner");
+        const tlPlayhead = $("tlPlayhead");
+        const tlZoomInBtn = $("tlZoomInBtn");
+        const tlZoomOutBtn = $("tlZoomOutBtn");
+        const tlZoomLbl = $("tlZoomLbl");
+        const tlTracksWrap = $("tlTracksWrap");
+        const openStudioMenuBtn = $("openStudioMenuBtn");
+        const tlDefaultGrp = $("tlDefaultGrp");
+        const tlSelectGrp = $("tlSelectGrp");
+        const tlDynamicTracks = $("tlDynamicTracks");
+        const tlCutBtn = $("tlCutBtn");
+        const tlDelBtn = $("tlDelBtn");
+        const addTrackBtn = $("addTrackBtn");
+        const cueEditor = $("cueEditor");
+        const undoBtn = $("undoBtn");
+        const redoBtn = $("redoBtn");
+        const editSelCueBtn = $("editSelCueBtn");
+        let tlWaveform = null;
+        const saveProjBtn = $("saveProjBtn");
+        const loadProjInput = $("loadProjInput");
+        const mediaChipList = $("mediaChipList");
+        const addCamCueBtn = $("addCamCueBtn");
+        const addCueFormBody = $("addCueFormBody");
+        const toastEl = $("toast");
+
+        const state = {
+          videoUrl: null,
+          duration: 0,
+          decodedVoice: null,
+          audioExtracted: false,
+          decodedMusic: null,
+          decodedCustomSfx: null,
+          brollFiles: [],
+          brollCues: [],
+          popupCues: [],
+          sfxCues: [],
+          cameraCues: [],
+          arollClips: [],
+          arollName: "A-Roll Video",
+          projectId: localStorage.getItem("executorActiveProjectId") || ("proj_" + Date.now().toString(36)),
+          projectName: "Untitled Edit",
+          arollRelPath: "",
+          arollNativeUri: "",
+          musicRelPath: "",
+          musicName: "",
+          mediaTracks: 1,
+          textTracks: 1,
+          isBusy: false,
+          abortFlag: false,
+          exportUrl: null,
+          exportExt: "mp4",
+          exportBlob: null,
+          tlZoom: 5,
+          selectedCue: null,
+          colorGrade: "none",
+          manualColorGrade: false,
+          aiColorGradeEnabled: localStorage.getItem("executorAiColorGrade") === "1",
+          snapEnabled: true,
+          dragThreshold: 14,
+          trackFlags: {},
+          editPlan: null,
+          activePartIdx: 0,
+          partStyleLock: null,
+          assetKit: { sfx: [], music: [], fonts: [], graphics: [] },
+          decodedSfxMap: {},
+          loadedFontNames: [],
+          showSafeZone: false,
+          voiceVol: 1.0,
+          sfxVol: 1.0,
+          musicFadeIn: 1.0,
+          musicFadeOut: 1.5,
+          musicClips: [],
+          musicOffset: 0,
+          duckRatio: 0.28,
+          clrBright: 1.0,
+          clrContrast: 1.0,
+          clrSat: 1.0,
+          clrWarm: 0,
+          voiceEq: "natural",
+          vignette: 0,
+          topProgBar: false,
+          watermark: "",
+          exactTranscript: "",
+          whisperWords: [],
+          includeWhisperInPrompt: false,
+          tsSourceMode: "gemini",
+          selectedEditorRef: "",
+          activeStyleDna: null,
+          styleLibrary: (() => {
+            const arr = JSON.parse(localStorage.getItem("executorStyleLibrary") || "[]");
+            if (!arr.some((x) => x && x.id === "preset_reel_mint_hero")) {
+              arr.unshift({
+                id: "preset_reel_mint_hero",
+                name: "Reel Mint Hero (Doctor Pro)",
+                colorGrade: "punchy",
+                vignette: 0.08,
+                textColor: "#ffffff",
+                bgColor: "#0f1016",
+                font: "Montserrat",
+                anim: "pop",
+                brollTransition: "film-roll",
+              });
+            }
+            return arr;
+          })(),
+          socialIg: "",
+          socialFb: "",
+          socialYt: "",
+          captionCues: [],
+          capHighlight: "#e5c17b",
+          musicBeats: [],
+          pipBorderColor: "#ffffff",
+          pipBorderWidth: 2.5,
+          copiedTypographyStyle: null,
+          undoStack: [],
+          redoStack: [],
+        };
+
+        
+        
+        // === Keep Screen Awake While Editing / Playing / Exporting ===
+        let appWakeLock = null;
+        async function keepScreenAwake() {
+          if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+          if (appWakeLock && !appWakeLock.released) return;
+          try { appWakeLock = await navigator.wakeLock.request("screen"); } catch {}
+        }
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible" && state.videoUrl) keepScreenAwake();
+        });
+        window.addEventListener("pointerdown", () => { if (state.videoUrl) keepScreenAwake(); }, { passive: true });
+
+        let toastTimer = 0;
+        function showToast(msg) {
+          toastEl.textContent = msg;
+          toastEl.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+        }
+
+        
+        function escapeHtml(s) {
+          return String(s == null ? "" : s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+        }
+        function makeUid() {
+          return (typeof crypto !== "undefined" && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : ("m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8));
+        }
+        function resolveMediaForCue(bCue) {
+          if (!bCue) return null;
+          if (bCue.brollId) {
+            return state.brollFiles.find((f) => f.id === bCue.brollId) || null;
+          }
+          const f = state.brollFiles[(bCue.brollIndex || 1) - 1] || null;
+          if (f && f.assignedCueId && bCue.cueId && f.assignedCueId !== bCue.cueId) return null;
+          return f;
+        }
+
+        function fmt(sec) {
+          if (!isFinite(sec) || sec < 0) sec = 0;
+          const m = Math.floor(sec / 60);
+          const s = (sec % 60).toFixed(1).padStart(4, "0");
+          return `${String(m).padStart(2, "0")}:${s}`;
+        }
+
+        const WIN_MAP = { "1": "winPrompt", "2": "winRecipe", "3": "drawerMedia", "4": "drawerCues" };
+        function closeAllStudioWindows() { window._previewCropMode = false;
+          ["winPrompt", "winPromptViewer", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
+            const el = $(id);
+            if (el) el.classList.remove("open");
+          });
+        }
+        function goToStep(stepNum) {
+          closeAllStudioWindows();
+          const winId = WIN_MAP[String(stepNum)];
+          if (winId && $(winId)) $(winId).classList.add("open");
+        }
+        if (openStudioMenuBtn) openStudioMenuBtn.addEventListener("click", () => { closeAllStudioWindows(); $("drawerMenu").classList.add("open"); });
+        document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => goToStep(b.dataset.go)));
+        document.querySelectorAll("[data-close-win]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const el = $(b.dataset.closeWin);
+            if (el) el.classList.remove("open");
+            });
+        });
+        ["winPrompt", "winPromptViewer", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
+          const el = $(id);
+          if (el) el.addEventListener("click", (e) => { if (e.target === el) closeAllStudioWindows(); });
+        });
+
+        function getVideoAspectLabel() {
+          const sel = $("previewRatioSel") ? $("previewRatioSel").value : "auto";
+          if (sel === "9:16") return "9:16 Vertical";
+          if (sel === "16:9") return "16:9 Landscape";
+          if (sel === "1:1") return "1:1 Square";
+          if (sel === "4:5") return "4:5 Portrait";
+          const vw = mainVideo.videoWidth || 1080;
+          const vh = mainVideo.videoHeight || 1920;
+          if (vh > vw * 1.15) return `9:16 Vertical (${vw}x${vh})`;
+          if (vw > vh * 1.15) return `16:9 Landscape (${vw}x${vh})`;
+          return `1:1 Square (${vw}x${vh})`;
+        }
+
+        function getActualVideoDuration() {
+          const d1 = Number(state.duration);
+          if (Number.isFinite(d1) && d1 > 0) return d1;
+          const d2 = Number(mainVideo && mainVideo.duration);
+          if (Number.isFinite(d2) && d2 > 0) { state.duration = d2; return d2; }
+          if (Array.isArray(state.arollClips) && state.arollClips.length) {
+            const maxAr = Math.max(...state.arollClips.map((c) => Number(c.end) || 0));
+            if (maxAr > 0) return maxAr;
+          }
+          return 0;
+        }
+        function getPromptParts() {
+          const total = getActualVideoDuration() || 60;
+          if (Array.isArray(state.actualPartBounds) && state.actualPartBounds.length >= 2) {
+            const lastEnd = Number(state.actualPartBounds[state.actualPartBounds.length - 1].end) || 0;
+            if (Math.abs(lastEnd - total) <= 8) {
+              return state.actualPartBounds.map((b, i) => ({
+                idx: i,
+                start: Math.max(0, Number(b.start) || 0),
+                end: Math.min(total, Number(b.end) || total),
+                totalParts: state.actualPartBounds.length,
+              }));
+            }
+          }
+          const maxPart = 295; // Safe < 5-minute chunks for Gemini App free tier
+          const count = Math.max(1, Math.ceil(total / maxPart));
+          const parts = [];
+          for (let i = 0; i < count; i++) {
+            const start = i * maxPart;
+            const end = Math.min(total, (i + 1) * maxPart);
+            parts.push({ idx: i, start, end, totalParts: count });
+          }
+          return parts;
+        }
+
+        function renderPromptPartsBar() {
+          const bar = $("promptPartsBar");
+          if (!bar) return;
+          const parts = getPromptParts();
+          if (parts.length <= 1) { bar.style.display = "none"; return; }
+          if (state.activePartIdx >= parts.length) state.activePartIdx = 0;
+          bar.style.display = "flex";
+          bar.replaceChildren();
+          const lbl = document.createElement("span");
+          lbl.className = "row-sub";
+          lbl.textContent = `>5m Video (${parts.length} Parts):`;
+          bar.appendChild(lbl);
+          parts.forEach((pt) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn" + (pt.idx === state.activePartIdx ? " btn-accent" : "");
+            b.style.height = "24px";
+            b.textContent = `Part ${pt.idx + 1} (${fmt(pt.start)}-${fmt(pt.end)})`;
+            b.onclick = () => { state.activePartIdx = pt.idx; if (typeof saveUiPrefs === "function") saveUiPrefs(); renderPromptPartsBar(); };
+            bar.appendChild(b);
+          });
+          const splitBtn = document.createElement("button");
+          splitBtn.type = "button";
+          splitBtn.className = "btn";
+          splitBtn.style.cssText = "height:24px;margin-left:auto;color:#34d399;border-color:rgba(52,211,153,.45);";
+          splitBtn.textContent = "✂️ Split Video";
+          splitBtn.onclick = async () => {
+            const gp = (typeof getGpuExportPlugin === "function") ? getGpuExportPlugin() : null;
+            if (!gp || typeof gp.splitVideoForUpload !== "function" || !isCapNative()) {
+              showToast("Split Video native Android APK mein available hai.");
+              return;
+            }
+            try {
+              const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+              if (!state.arollRelPath || !fs) { showToast("Pehle A-Roll video save hone do."); return; }
+              const u = await fs.getUri({ path: state.arollRelPath, directory: "DATA" });
+              const arollPath = (u && u.uri ? u.uri : "").replace(/^file:\/\//, "");
+              showToast("Splitting video into <5m parts...");
+              const res = await gp.splitVideoForUpload({ videoUri: arollPath, inputPath: arollPath, maxPartSec: 295 });
+              if (res && Array.isArray(res.parts) && res.parts.length) {
+                state.actualPartBounds = res.parts.map((p) => ({
+                  start: Number(p.startSec != null ? p.startSec : p.start) || 0,
+                  end: Number(p.endSec != null ? p.endSec : p.end) || 0
+                }));
+                renderPromptPartsBar();
+                showToast(`Split complete: ${res.parts.length} parts ready for Gemini ✓ (main A-Roll untouched)`);
+              } else {
+                showToast("Split returned no parts.");
+              }
+            } catch (e) {
+              console.warn("splitVideoForUpload:", e);
+              showToast("Split failed: " + (e && e.message ? e.message : "unknown error"));
+            }
+          };
+          bar.appendChild(splitBtn);
+        }
+
+                function _appendV2Contract(basePrompt) {
+          const ratioStr = (typeof getVideoAspectLabel === "function") ? getVideoAspectLabel() : "9:16 Vertical";
+          const isLand = /16:9/.test(ratioStr);
+          const splitRule = isLand
+            ? `split-left/split-right = STRICTLY 1:1 (1024x1024) | split-top/split-bottom = 16:5 (1920x600)`
+            : `split-top/split-bottom = STRICTLY 1:1 (1024x1024) — NEVER 16:9 in a 9:16 video!`;
+          let _whisperBlock = "";
+          if (typeof state !== "undefined" && state.includeWhisperInPrompt === true && Array.isArray(state.whisperWords) && state.whisperWords.length > 0) {
+            const _lines = state.whisperWords.slice(0, 600).map((w) => `[${Number(w.start || 0).toFixed(1)}s–${Number(w.end || 0).toFixed(1)}s] "${String(w.word || "").trim()}"`);
+            const _hasScriptForW = (typeof userScriptInp !== "undefined" && userScriptInp && userScriptInp.value.trim().length > 0);
+            _whisperBlock = `\n\n### GROUND TRUTH ON-DEVICE WHISPER WORD TIMESTAMPS (LOCKED — USE EXACTLY, DO NOT GUESS!)\n`
+              + (_hasScriptForW
+                ? `- **HINGLISH/HINDI SCRIPT SPELLING CORRECTION:** Keep Whisper's exact **[start–end]** timestamps LOCKED as ground-truth audio clock, and align/correct any misheard Whisper words against the **USER SCRIPT** spellings below so captions, \`anchorWord\`, and animation titles stay 100% accurate!\n`
+                : `- Keep Whisper's exact **[start–end]** timestamps LOCKED as ground-truth audio clock.\n`)
+              + _lines.join("\n");
+          }
+          let _editorRefBlock = "";
+          if (typeof state !== "undefined" && state.selectedEditorRef && String(state.selectedEditorRef).trim()) {
+            const _refName = String(state.selectedEditorRef).trim();
+            _editorRefBlock = `\n\n### EDITING & SOUND DESIGN REFERENCE: "${_refName}" (MANDATORY — FULL STRUCTURAL DNA, NOT JUST COLORS!)\n`
+              + `- **NEVER only change accent colors!** Switching to **${_refName}** MUST visibly change **structure, pacing, layouts, camera work, AND animations**:\n`
+              + `  - **Pacing & Cut Rhythm:** Match **${_refName}**'s shot duration, hook energy, and cut density (fast punchy cuts vs breathable long holds).\n`
+              + `  - **Layout Mix & B-Roll Density:** Choose the B-Roll / split-screen / transparent-overlay / fullscreen-scene ratio iconic to **${_refName}**.\n`
+              + `  - **Signature Animation Language:** Build fresh **\`customCanvasJs\`** motion scenes in **${_refName}**'s visual grammar (minimalist Swiss type, hand-drawn diagrams/annotations, kinetic editorial callouts, layered document pans, or crisp data storytelling) — do NOT recycle the same built-in templates with a new color!\n`
+              + `  - **Camera & Transition Family:** Match **${_refName}**'s zooms, pans, wipes, and transition restraint (hard cuts/punch-ins vs smooth dissolves).\n`
+              + `  - **Typography & Color Mood:** Pair fonts, casing, framing, and grade authentically to **${_refName}**.\n`
+              + `- **Sound Design (EQUALLY MANDATORY):** Match **${_refName}**'s signature **sound design** as closely as possible! Plan every audio layer carefully:\n`
+              + `  1. **SFX Layering (\`sfx[]\`):** Choose the right style of whooshes, risers, subtle UI clicks/pops, bass hits/sub-impacts, paper/tape flips, camera shutters, or soft ambient textures — placed precisely at visual cuts, reveal starts, and spoken accent hits (with matching \`anchorWord\`).\n`
+              + `  2. **Music Mood & Dynamics (\`musicTracks[]\` / \`musicEffects[]\`):** Match the music energy, tempo, tension builds, ducking/swells, and emotional shifts characteristic of **${_refName}**.\n`
+              + `  3. **Silence & Breath Pauses:** Use brief strategic drops/pauses in music & SFX before big hooks or punchlines for maximum cinematic impact.\n`
+              + `  4. Keep all descriptions original, topic-matched, and copyright-safe.`;
+          }
+          let _sfxLibBlock = "";
+          if (window.ExecutorSfxLib && typeof window.ExecutorSfxLib.buildPromptBlock === "function") {
+            _sfxLibBlock = window.ExecutorSfxLib.buildPromptBlock();
+          }
+          return String(basePrompt || "") + _editorRefBlock + _sfxLibBlock + _whisperBlock + `
+
+### EXECUTOR PRO v2 CREATIVE & TECHNICAL CONTRACT (MANDATORY)
+- **200–250 LINE CHUNKED JSON OUTPUT (MOBILE COPY RULE — MANDATORY):** Do NOT output one giant JSON block longer than **~200–250 lines** (impossible to copy cleanly on a phone!). If the edit needs more lines, split it into compact, valid JSON parts of **200–250 lines each** (\`"partIndex"\` stays the **video upload segment**, while JSON splits use \`"chunkIndex": 1\`, \`"chunkIndex": 2\`, ... unlimited chunks as needed). End each non-final chunk with a brief \`"nextPartCue"\` (exact timestamp + spoken line + active mood where this part ended) and wait/output the next part so the user can save Part 1, Part 2, Part 3 one by one in the app.
+- **CONTINUOUS A-ROLL MODE:** Do NOT emit \`isGap: true\` or \`holdFrame: true\`. Keep spoken dialogue \`arollClips[].speed = 1.0\`.
+- **STRICT SPLIT-SCREEN RATIO & MASK LOCK:** ${splitRule}. NEVER emit \`"aspectRatio": "16:9"\` for split panels. Always set \`"mask": "none"\` on split-screen panels (no rounded/circle/pill corners that clip to black).
+- **8-PART STORY-MATCHED B-ROLL PROMPT ANATOMY (35–65 words each):** NO generic stock prompts! Every \`broll[].description\` MUST cover: (1) exact subject & action from that spoken second, (2) setting, (3) camera shot/lens, (4) lighting/mood, (5) \`styleLock\` color palette, (6) composition/negative space, (7) visual style, (8) \`no baked-in text, no watermarks, no black borders, no rounded frame corners\`. Image-only B-Roll (\`"mediaType": "image"\` or \`"png"\`, ZERO \`"video"\`).
+- **NO PILL SPAM — VISUAL-FIRST STORYTELLING (MANDATORY):** Do NOT build the video out of text pills! Keep \`popups[]\` pills/badges RARE (only brief hero hooks, numbers, or short 2–3 word accents). Explain EVERY concept, process, comparison, or turning point visually using **story-matched B-Roll** and **\`dynamicGfx[]\` animations**!
+- **TWO ANIMATION MODES (USE BOTH NATURALLY):**
+  1. **Full-Screen Animations WITH Background:** Use \`"isFullScreen": true\`, \`"transparentBg": false\` when a concept deserves its own rich animated scene (timelines, clean 2D charts via \`2d_bar_chart\`, maps, tabletop \`camera_table_pan\` boards, process flows).
+  2. **Transparent Animations WITHOUT Background (Directly Over Live A-Roll):** Wherever the speaker is explaining on camera, prefer \`"isFullScreen": false\`, \`"transparentBg": true\` floating animations (diagrams, animated counters, pointers, glowing callouts, motion arrows, side-by-side visuals) directly **over the live A-Roll** so the speaker stays visible and engaging!
+- **STORY-MATCHED B-ROLL EXAMPLE (FOLLOW THIS DEPTH):**
+  - BAD (banned): \`"pregnant woman resting on sofa"\`
+  - GOOD (required): \`"Close-up of a young Indian pregnant woman in her second trimester wearing a soft sage cotton kurta, gently resting one hand on her belly on a warm linen sofa in a sunlit Delhi bedroom, 50mm f/1.8 shallow depth of field, soft golden morning window light, warm cream & teal styleLock palette, clean negative space on top third, photorealistic editorial photography, no baked-in text, no watermarks, no black borders, no rounded frame corners"\`
+- **CUSTOM AI GRAPHICS FIRST (\`customCanvasJs\`) — ANTI-TEMPLATE RULE:** Do NOT keep recycling the same built-in presets with different colors! For key concepts, comparisons, timelines, anatomy/processes, and editorial explainers, prefer **fresh, topic-specific & reference-creator-matched \`customCanvasJs\`** animations (drawing clean vectors, progress arcs, split comparisons, counters, animated diagrams, pointer callouts, and kinetic layouts reading ALL text from \`params.*\` in relative \`(0..w, 0..h)\` coords).
+- **OPTIONAL BUILT-IN FALLBACKS (\`"technique": "<id>"\`):** Use only when a quick standard visual truly fits best: \`2d_bar_chart\` (flat 2D editorial charts — NO fake-3D boxes!), \`camera_table_pan\` (keyframe tabletop camera pan with staggered wipe/dissolve reveals + asset cutouts), \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_card_flip\`, \`3d_sphere_globe\` (ONLY for geography/global/world topics), \`3d_floating_card\`. Set \`"isFullScreen": true\` for full-frame scenes. Declare any needed image cutouts/illustrations in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` and link via \`items[].assetKey\`.
+- **WORD-SYNCED ANIMATION REVEAL (NO DUMP-AT-START — MANDATORY):** Do NOT reveal all elements, bars, cards, or cutouts at \`0.0s\`! Inside every \`dynamicGfx[]\` item (\`camera_table_pan\`, \`2d_bar_chart\`, multi-step diagrams), set an explicit \`"enterAt"\` timestamp (seconds **relative to \`gfx.start\`**, e.g. \`0.0\`, \`2.3\`, \`5.1\`) plus optional \`"word": "<trigger word>"\` on **every** \`items[]\` / \`values[]\` object (or pass \`"enterTimes": [0.0, 2.3, 5.1]\`). Each bar/card/cutout MUST stay hidden until that exact spoken word arrives, and in \`camera_table_pan\` the camera will hold on the current station and smoothly pan to the next station right as its \`enterAt\` spoken word hits. Put all graphic content fields (\`title\`, \`subtitle\`, \`labels\`, \`values\`, \`items\`, \`unit\`, \`yPct\`, \`transparentBg\`) cleanly inside \`"params": { ... }\` on each \`dynamicGfx[]\` object.
+- **FACE-SAFE OVERLAYS & ANTI-MICRO-SLICE PACING:** Never place \`hero_brush_word\`, banners, or underlines at \`yPct: 0.50\` over a talking head's mouth/face — use \`yPct: 0.78–0.84\` (lower-third). Keep A-Roll clips **>= 1.2s** (no rapid micro-slices!) and max **2 simultaneous B-Roll slots** at the same timestamp (never stack 3–4 B-Rolls at once).
+- **2.5D KEYFRAME WIPE & ANIMATION ASSET SLOTS:** On \`keyframes[]\`, use \`"wipe": 0..1\` with \`"wipeDir": "right"|"left"|"up"|"down"\` for directional reveals. When a \`dynamicGfx[]\` scene uses custom image cutouts/overlays, declare them in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` so Material Box creates upload slots automatically.
+- **3-TIER TRANSITION RULE (WORD-LOCKED):** (1) **Routine / back-to-back word-locked cuts (\`b1.end == b2.start\`):** use clean \`cut\`, crisp \`fade\`, or short \`dissolve\` (<= 0.25s) / subtle audio-lead \`j-cut\` (0.20–0.35s) so the incoming visual is already sharp right on \`anchorWord\`. (2) **Inside \`dynamicGfx[]\`:** NO scene transitions between internal items — only internal reveals (\`wipe\`/\`rise\`/\`dissolve\` or \`camera_table_pan\` pan); scene transition ONLY at \`gfx.start\` / \`gfx.end\`. (3) **Dramatic transitions** (\`whip-pan\`, \`zoom\`, \`glitch\`, \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`): ONLY on natural pause/silence gaps (>= 0.8s) or major topic shifts — NEVER back-to-back or mid-rapid-speech.
+- **CINEMATIC FX (\`cinematicFx[]\`):** Selective \`letterbox\`, \`spotlight\`, \`grain\`, or hand-drawn \`annotation\` (\`circle\` | \`underline\` | \`arrow\` | \`highlight\`).
+- **FACE-SAFE OUTRO & NO LONG STATIC PILLS:** Never place large subscribe/outro cards directly over the speaker's fullscreen face. Never hold one static pill unchanged for >8s.
+- **MANDATORY 2-PASS WORD-BY-WORD AUDIO SYNC (NO SENTENCE GROUPING, NO WHOLE-SECOND ROUNDING!):**
+  - **PASS 1 (Inline Word-by-Word Transcript — Current Part Only):** Listen carefully to the active part/chunk ONLY and output **EVERY single spoken word** with its own timestamp in exact inline format: \`[0.00] Welcome [0.45] to [0.62] Mothers [1.05] Inside. [1.90] Aaj [2.12] hum ...\` — **NO sentence grouping, NO \`[start–end]\` phrase ranges, and NO whole-second rounding!** If Ground-Truth Whisper timestamps are supplied below, **SKIP rewriting STEP 1** and copy those timestamps verbatim.
+  - **PASS 2 (Start/End Anchor + Same-Layer Handoff + Animation Continuity — NO Fixed Hold Numbers!):**
+    - **Start:** Every \`broll[]\`, \`popups[]\`, \`dynamicGfx[]\`, \`cinematicFx[]\`, and \`sfx[]\` cue MUST copy the **exact \`[SS.SS]\` timestamp of its \`anchorWord\`** (±0.1s) — NOT the sentence start!
+    - **Simple B-Roll / Text End:** If alone in its spoken clause/idea, hold until the clause/idea finishes (\`endAnchorWord\`). If **multiple cues share the SAME layer** (e.g. 2 B-Rolls or 2 Text popups), hand off cleanly so the first ends right at the next cue's \`anchorWord\` (only the last cue holds to clause end). Cues on **different layers** (e.g. B-Roll + Text) may overlap until clause end.
+    - **Continuous \`dynamicGfx[]\` Animation Rule:** \`gfx.start\` = exact \`anchorWord\` of the FIRST revealed item; every inner item reveals at **strictly relative \`enterAt\` (\`itemWordTime - gfx.start\`, starting at \`0.0\`)** and stays visible until the animation ends; \`gfx.end\` = full spoken clause/thought end of the **LAST** revealed item (\`endAnchorWord\`). Do NOT start another overlapping \`dynamicGfx[]\` or fullscreen B-Roll mid-animation.
+  - **ANTI-DRIFT FULL-VIDEO 0.1s PRECISION (START TO END):** Keep the **exact same 0.1s word-level sync accuracy from 0.0s through the middle all the way to the very last second** (and across every JSON chunk). Do NOT loosen timing, guess, or round timestamps after the midpoint of a long video — re-anchor to the actual spoken audio clock before every section/chunk.
+  - Place **\`sfx[].time\`** at the exact **visual start / spoken accent hit** (not lazily at clip end or rounded seconds).
+- **NO HARDCODED TEXT + EXACT \`customCanvasJs\` SIGNATURE (MANDATORY):** Write the drawing **body directly** (do NOT wrap in an uncalled \`function draw(...){}\`!) — available vars are exact \`(ctx, t, dur, w, h, params)\`. NEVER hardcode visible words/titles/labels/numbers: ALWAYS put main text in \`params.title\` (not only \`heading\`), read everything from \`params.*\`, and draw using relative \`(0..w, 0..h)\` coords so graphics render cleanly and stay 100% editable!
+- **NO A-ROLL PIP DURING ANIMATIONS (B-ROLL ALLOWED):** Whenever a \`dynamicGfx[]\` animation is active, you **MAY** use story-matched B-Roll images/cutouts/assets inside the animation — **however, NEVER place A-Roll PiP (\`"pip"\` square OR \`"pip-circle"\` circle) on top of an animation!** Keep the animation clean without any floating speaker box/circle.
+- **USE NATURAL SILENCE GAPS FOR BIG REVEALS (TIMESTAMP-GAP RULE):** Read the gap between consecutive spoken timestamps (\`nextStart - prevEnd\`). **Short natural breath pauses (\`< 0.8s\`)** = ignore, keep normal A-Roll flow. **Long natural silence gaps (\`>= 0.8s\`, e.g. \`1.0s–3.0s+\`)** = utilize intentionally as dramatic **reveal beats** using a **fullscreen B-Roll** or **fullscreen \`dynamicGfx[]\` animation** paired with a subtle riser/sub-hit SFX (zero talking-head dead air!).
+- **J-CUT & L-CUT PACING (NO JUMP-CUT-ONLY EDITS):** Mix **J-Cuts** (\`"cutType": "j-cut"\`, \`"jCutSec": 0.25..0.55\` — next spoken audio leads the B-Roll/visual cut) and **L-Cuts** (\`"cutType": "l-cut"\`, \`"lCutSec": 0.25..0.55\` — previous audio trails past the visual cut) naturally on B-Roll entries and topic shifts instead of only hard jump cuts.
+- **ZERO FIXED PATTERN:** Vary layouts, transitions, animations, and SFX naturally for this specific topic & story arc.`;
+        }
+        window.getGeminiMasterPrompt = getGeminiMasterPrompt;
+        window.__applyRestoredSfxBuffer = function (key, buf) {
+          if (!key || !buf) return;
+          state.sfxAssetMap = state.sfxAssetMap || {};
+          state.sfxAssetMap[key] = buf;
+          if (typeof window.analyzeSfxBuffer === "function") {
+            state.sfxMetaMap = state.sfxMetaMap || {};
+            state.sfxMetaMap[key] = window.analyzeSfxBuffer(buf);
+          }
+          if (typeof scheduleMaterialCardRefresh === "function") scheduleMaterialCardRefresh();
+        };
+        window.__whisperStateBridge = {
+          get() {
+            return {
+              words: Array.isArray(state.whisperWords) ? state.whisperWords : [],
+              includeInPrompt: Boolean(state.includeWhisperInPrompt),
+              mode: state.tsSourceMode || "gemini",
+              arollPath: String(state.arollPath || state.arollNativeUri || "").replace(/^file:\/\//, "")
+            };
+          },
+          async resolveArollPath() {
+            try {
+              if (state._arollSavingPromise) await state._arollSavingPromise;
+            } catch {}
+            const direct = String(state.arollPath || state.arollNativeUri || "").replace(/^file:\/\//, "");
+            if (direct) return direct;
+            const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+            if (state.arollRelPath && fs && typeof fs.getUri === "function") {
+              for (const dir of ["DOCUMENTS", "DATA"]) {
+                try {
+                  const u = await fs.getUri({ path: state.arollRelPath, directory: dir });
+                  const resolved = String((u && u.uri) || "").replace(/^file:\/\//, "");
+                  if (resolved) {
+                    state.arollNativeUri = u.uri;
+                    return resolved;
+                  }
+                } catch {}
+              }
+            }
+            return "";
+          },
+          setWords(words) {
+            state.whisperWords = Array.isArray(words) ? words : [];
+            return state.whisperWords.length;
+          },
+          setInclude(flag) {
+            state.includeWhisperInPrompt = Boolean(flag);
+            return state.includeWhisperInPrompt;
+          },
+          setMode(mode) {
+            if (mode === "gemini" || mode === "whisper" || mode === "auto") {
+              state.tsSourceMode = mode;
+            }
+            return state.tsSourceMode;
+          },
+          getAudioState() {
+            return {
+              musicEffects: Array.isArray(state.musicEffects) ? state.musicEffects : [],
+              sfxCues: Array.isArray(state.sfxCues) ? state.sfxCues : [],
+              sfxAssetKeys: state.sfxAssetMap ? Object.keys(state.sfxAssetMap).filter((k) => Boolean(state.sfxAssetMap[k])) : [],
+              sfxVol: (typeof state.sfxVol === "number" ? state.sfxVol : 0.85),
+              musicVolSlider: (typeof musicVolSlider !== "undefined" && musicVolSlider) ? Number(musicVolSlider.value) : 0.25
+            };
+          },
+          getCueLists() {
+            return {
+              broll: Array.isArray(state.brollCues) ? state.brollCues : [],
+              popups: Array.isArray(state.popupCues) ? state.popupCues : [],
+              sfx: Array.isArray(state.sfxCues) ? state.sfxCues : [],
+              dynamicGfx: (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) ? window.DynamicEngine.state.gfxList : [],
+              cinematicFx: (window.CinematicFX && Array.isArray(window.CinematicFX.list)) ? window.CinematicFX.list : []
+            };
+          },
+          refresh() {
+            try { if (typeof renderTimeline === "function") renderTimeline(); } catch {}
+            try { if (typeof renderOverlayAt === "function" && typeof mainVideo !== "undefined" && mainVideo) renderOverlayAt(mainVideo.currentTime || 0); } catch {}
+          },
+          notify(msg, type) {
+            try { if (typeof showToast === "function") showToast(msg, type || "info"); } catch {}
+          }
+        };
+        window.__editorRefBridge = {
+          getSelected() { return String(state.selectedEditorRef || ""); },
+          setSelected(name) { state.selectedEditorRef = String(name || "").trim(); return state.selectedEditorRef; },
+          notify(msg, type) { try { if (typeof showToast === "function") showToast(msg, type || "info"); } catch {} }
+        };
+
+        function getGeminiMasterPrompt() {
+          return _appendV2Contract(_getGeminiMasterPromptBase());
+        }
+        window.getGeminiMasterPrompt = getGeminiMasterPrompt;
+        function _getGeminiMasterPromptBase() {
+          const ratio = getVideoAspectLabel();
+          const ratioShort = ratio.split(" ")[0];
+          const isLandscape = ratioShort === "16:9";
+          const fullRes = isLandscape ? "1920x1080" : ratioShort === "1:1" ? "1080x1080" : ratioShort === "4:5" ? "1080x1350" : "1080x1920";
+          const splitExamples = isLandscape ? '"split-left"/"split-right" (preferred for 16:9) or "split-top"/"split-bottom"' : '"split-top"/"split-bottom"';
+          const splitSizeRule = isLandscape
+            ? '"split-left"/"split-right" -> **1:1 Square (1024x1024)** (preferred side-by-side in 16:9) or "split-top"/"split-bottom" -> **16:5 Wide (1920x600)**'
+            : '"split-top"/"split-bottom" -> **1:1 Square (1024x1024)** so the half-frame fits cleanly without cropping subjects';
+          const safeAreaRule = isLandscape
+            ? `2A. **YouTube / Widescreen Safe Area & Face Safety (16:9):** Use the full **16:9 widescreen safe area** (vertical 4%–96%, horizontal 3%–97% — 16:9 has NO Reels/Shorts overlay icons, so use big, bold, spacious typography) and NEVER cover the speaker's face!`
+            : `2A. **Reels/Shorts Safe Area & Face Safety (${ratioShort}):** Use a generous **Reels/Shorts safe area** (vertical 8%–84%, horizontal 4%–86% — ONLY avoiding the right-edge Like/Comment/Share icons and bottom caption strip) so text stays large & bold without platform UI overlap, and NEVER cover the speaker's face!`;
+          const faceSafePlacement = isLandscape
+            ? `3B. **Dynamic Face-Safe Text Placement (16:9):** NEVER hardcode one spot blindly — check where the speaker's face is in that exact shot (fullscreen, left/right split, or top/bottom split) and NEVER cover the speaker's face! When A-Roll is fullscreen, lower-third ("bottom") or the open side opposite the speaker is ideal; when split-screen moves the speaker to left/right or top/bottom, place the text on the non-face zone.`
+            : `3B. **Dynamic Face-Safe Text Placement (${ratioShort}):** NEVER hardcode one spot blindly — check where the speaker's face is in that exact shot (whether A-Roll is fullscreen, top half, or bottom half) and NEVER cover the speaker's face! When A-Roll is fullscreen, "bottom" is ideal; when split-screen moves the speaker to top or bottom, place the text on the non-face zone.`;
+          const brollLayoutList = isLandscape
+            ? '"fullscreen" | "split-left" | "split-right" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"'
+            : '"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"';
+          const verticalOverlapRule = (!isLandscape
+            ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single PNG/card overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.35–0.45) — compact and NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
+            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a compact floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}) — NEVER fullscreen. (2) **Multi-Item Coin-Sized Mini-Cards (2–6 Items):** When speaker lists items one by one, use **coin-sized mini-card images ("mediaType": "png", "layout": "overlay") on a clean, subject-matched background (bright, pastel, warm, or dark studio suited to the item — NOT forced dark and NOT transparent cutouts)**, stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly: 2 per row in 9:16, 3 per row in 16:9). **Uniform Ratio & Mask Lock:** Generate ALL cards in ONE uniform **4:5** aspect ratio (NEVER 1:1 and NEVER mixed ratios). **Shape Choice & Same-Frame Lock:** Freely choose "circle" OR "rounded" / "card-square" per card/beat based on editing mood (consecutive repeats like multiple squares or multiple circles in a row are totally fine). However, ANY cards whose [start, end] timestamps overlap on screen MUST use the exact same shape (NEVER show a circle card and a square card together in the same frame). **NO Inner Frame & Sharp 90° Corners:** NEVER draw an inner white frame, polaroid border, margin, or rounded corners inside the generated image — keep sharp 90-degree square corners and subject & background full-bleed edge-to-edge (the editor adds the mask & 2px outer border). For "mask": "circle", keep the main subject centered and compact (55–65% of the frame with generous clean margin around it so nothing gets cropped by the circle). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
+          const totalDur = getActualVideoDuration() || 60;
+          const parts = getPromptParts();
+          const pt = parts[state.activePartIdx] || parts[0];
+          const pStart = pt.start.toFixed(1);
+          const pEnd = pt.end.toFixed(1);
+          const isMultiPart = parts.length > 1;
+          const styleCnt = parseInt(promptStyleCountSel && promptStyleCountSel.value, 10) || 1;
+
+          const consistencyLock = (isMultiPart && pt.idx > 0 && state.partStyleLock)
+            ? `\nCONSISTENCY LOCK FROM PART 1 (MUST MATCH THIS EXACT STYLE, COLORS, FONT & PACING):
+${JSON.stringify(state.partStyleLock)}\n`
+            : "";
+
+          const dnaNote = consistencyLock + (state.activeStyleDna
+            ? `\nREFERENCE STYLE DNA TO FOLLOW ("${state.activeStyleDna.name || "Saved Style"}"):\n${JSON.stringify(state.activeStyleDna)}\n`
+            : "");
+
+          const partsSchedule = isMultiPart
+            ? parts.map((p) => `Part ${p.idx + 1}: ${p.start.toFixed(1)}s→${p.end.toFixed(1)}s`).join(" | ")
+            : "";
+          const prevEndSec = (isMultiPart && pt.idx > 0 && state.partStyleLock && Number(state.partStyleLock.lastPartEndSec) > 0)
+            ? Number(state.partStyleLock.lastPartEndSec).toFixed(1)
+            : pStart;
+          const partHeader = isMultiPart
+            ? (pt.idx === 0
+                ? `MULTI-PART MODE (UPFRONT ROADMAP): Full video is **${totalDur.toFixed(1)}s** and the user will upload it in **${pt.totalParts} parts**: ${partsSchedule}. You are currently editing **Part 1/${pt.totalParts} (${pStart}s → ${pEnd}s)**.\n• FIRST read the ENTIRE script below to understand the complete story arc, pacing, climax, and final CTA.\n• Do NOT add a premature outro, wrap-up, or final CTA at ${pEnd}s — the story continues in Part 2!\n• Output ONLY Part 1 JSON (${pStart}s → ${pEnd}s) with "partIndex": 1, "totalParts": ${pt.totalParts}, "styleLock": {...}, and a brief "nextPartCue" so Part 2 continues seamlessly.\n• **SAME-CHAT AUTO-CONTINUATION (MANDATORY):** If the user simply uploads Part 2, Part 3, ... Part ${pt.totalParts} in this **SAME chat** without re-pasting this prompt, you MUST remember ALL rules above, the locked \`styleLock\`, editor/sound reference, and this exact roadmap — automatically add each part\'s timestamp offset (never reset to \`0.0s\`!), continue from \`nextPartCue\`, and reserve the true climax/outro/CTA ONLY for **Part ${pt.totalParts}/${pt.totalParts}**. (The user only needs to re-paste a prompt if opening a brand-new chat.)\n`
+                : `MULTI-PART CONTINUATION (CRITICAL): This uploaded clip IS **Part ${pt.idx + 1}/${pt.totalParts}** of the SAME previous video (**${totalDur.toFixed(1)}s** total: ${partsSchedule}).\n• **TIMESTAMP OFFSET RULE (MANDATORY)**: Even though the uploaded clip's player starts at \`0:00\`, ALL JSON timestamps (\`start\`, \`end\`, \`time\`, keyframe \`t\`) MUST start from the previous part's end time (**${prevEndSec}s**) and run to **${pEnd}s** — i.e., **add +${pStart}s to every clip time**! Do NOT reset timestamps to \`0.0s\`.\n• Stay locked to where Part ${pt.idx} ended and deliver the true climax/outro/CTA only in the final part (Part ${pt.totalParts}).\n• Set "partIndex": ${pt.idx + 1}, "totalParts": ${pt.totalParts}.\n`)
+            : `Full A-Roll duration: **0.0s to ${totalDur.toFixed(1)}s**.\n`;
+
+          const aiGradeOn = Boolean(state.aiColorGradeEnabled);
+          const gradeRule = aiGradeOn
+            ? `Choose the best matching "colorGrade" ("cinematic" | "punchy" | "warm" | "bw" | "none") for the mood.`
+            : `**Color Grade Rule (OFF):** Set "colorGrade": "none" everywhere (keep original natural camera colors; do NOT alter brightness/contrast/grade).`;
+          const mvGrade1 = aiGradeOn ? "cinematic" : "none";
+          const mvGrade2 = aiGradeOn ? "punchy" : "none";
+          const mvGrade3 = aiGradeOn ? "warm" : "none";
+          const thGrade1 = aiGradeOn ? "punchy" : "none";
+          const thGrade2 = aiGradeOn ? "cinematic" : "none";
+          const thGrade3 = aiGradeOn ? "warm" : "none";
+
+          const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
+          if (isMusicVideoMode) {
+            const mvType = mvTypeSel ? mvTypeSel.value : "Cinematic Montage";
+            const mvDesc = mvDescInp && mvDescInp.value.trim() ? mvDescInp.value.trim() : mvType;
+            return `You are a Top Music Video Director & Beat-Sync Editor. Visually watch and analyze EVERY frame & scene of this video (${ratio}).
+VIDEO METADATA:
+- **Aspect Ratio:** ${ratioShort} (${fullRes}) — keep ALL edits, framing, and typography strictly locked to ${ratioShort}.
+- **Exact Duration:** ${totalDur.toFixed(1)}s total (Active Segment: ${pStart}s to ${pEnd}s). Your cuts and cues MUST cover the ENTIRE ${pStart}s–${pEnd}s range!
+- **Video Type / User Note:** ${mvType} — "${mvDesc}"
+${partHeader}${dnaNote}
+MUSIC VIDEO EDITING RULES (ZERO B-ROLLS — CUTS, TRANSITIONS, CAMERA & TEXT ONLY):
+1. **Visual Frame-by-Frame & Energy Curve Analysis:** There is NO spoken dialogue or script. Inspect the actual video frames for scene changes, motion peaks, lighting, and subjects, and structure an **Intro (2–3s hold) → Build-up → Beat Drop (fast 0.6s–1.2s cuts) → Bridge → Climax → Outro** rhythm.
+2. **NO B-Rolls ("broll": []):** Do NOT add or invent any external B-Roll images/videos — leave "broll": [] empty! Build the entire edit using **A-Roll cuts (arollClips), smooth speed ramps (0.75–1.35x, "volume": 0), cameraZoom, aesthetic popups, and SFX**.
+3. **Smooth Seamless Transitions + 100+ SFX:** Use ONLY smooth, rhythmic transitions on cuts/text ("dissolve", "zoom", "spin-zoom", "whip-pan", "slide", "slide-left", "slide-up", "slide-down", "blur-in", "light-leak", "film-roll", "paper-roll", "bw-fade") paired with matching SFX from the full 100+ SFX library ("cinematic-whoosh", "whoosh-fast", "swoosh-up", "subdrop", "bass-drop", "riser-short", "riser-long", "sparkle", "shutter", "boom-deep", "camera-snap", "glitch-whoosh", etc.).
+4. **Dynamic Camera & Editorial Typography:** Add smooth "cameraZoom" ("push-in", "punch-in", "pull-out") on beat drops and clean title/lyric cards ONLY where visually impactful (never cluttering frames). Use **"style": "editorial-stack"** with a *HERO* word (e.g. "Feel the *ENERGY* now") to show the highlighted word large & colored in the middle with smaller words above/below.
+5. **Color Grade:** ${gradeRule}
+
+STEP 1 — Visual Scene & Beat Breakdown (${pStart}s–${pEnd}s):
+List each visual scene/cut timestamp, what is happening in the frame, and its beat energy (Intro / Build / Drop / Outro).
+
+STEP 2 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT music video style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
+${styleCnt > 1 ? `{
+  "partIndex": ${pt.idx + 1},
+  "aspectRatio": "${ratioShort}",
+  "duration": ${totalDur.toFixed(1)},
+  "styles": [
+    {
+      "styleName": "Style 1: Beat-Drop High Energy",
+      "vibe": "Fast drop cuts, punch-ins, speed ramps",
+      "colorGrade": "${mvGrade2}",
+      "musicMood": "${mvType} energetic beat",
+      "musicTracks": [{ "name": "Upbeat Modern Beat", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/upbeat%20modern%20beat/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.45 }],
+      "musicVolume": 0.45,
+      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "whip-pan" }, { "start": ${(pt.start + 2.2).toFixed(1)}, "end": ${(pt.start + 3.4).toFixed(1)}, "speed": 1.25, "volume": 0, "transition": "zoom" }],
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "effect": "punch-in", "intensity": 1.16 }],
+      "broll": [],
+      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.0).toFixed(1)}, "style": "hero", "font": "Anton", "anim": "blur-fade", "title": "${mvType.toUpperCase()}", "position": "bottom", "sfx": "subdrop" }],
+      "sfx": [{ "time": ${pStart}, "type": "riser-short" }]
+    },
+    {
+      "styleName": "Style 2: Cinematic Film Montage",
+      "vibe": "Smooth slow-mo holds, film-roll & dissolve transitions, serif titles",
+      "colorGrade": "${mvGrade1}",
+      "musicMood": "${mvType} atmospheric",
+      "musicTracks": [{ "name": "Cinematic Atmospheric Underscore", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/cinematic%20atmospheric/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.45 }],
+      "musicVolume": 0.45,
+      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "speed": 0.85, "volume": 0, "transition": "dissolve" }],
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.10 }],
+      "broll": [],
+      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 3.0).toFixed(1)}, "style": "minimal", "font": "Cinzel", "anim": "fade", "title": "PURE *MOTION*", "position": "bottom", "sfx": "cinematic-whoosh" }],
+      "sfx": [{ "time": ${pStart}, "type": "boom-deep" }]
+    }${styleCnt >= 3 ? `,
+    {
+      "styleName": "Style 3: Warm Aesthetic / Slideshow",
+      "vibe": "Light-leak & slide glides, gentle glow typography",
+      "colorGrade": "${mvGrade3}",
+      "musicMood": "${mvType} chill groove",
+      "musicTracks": [{ "name": "Chill Aesthetic Groove", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/chill%20groove/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.45 }],
+      "musicVolume": 0.45,
+      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.8).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "light-leak" }],
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.8).toFixed(1)}, "effect": "pull-out", "intensity": 1.08 }],
+      "broll": [],
+      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "style": "editorial", "font": "Playfair Display", "anim": "slide-up", "title": "Golden *Moments*", "position": "bottom", "sfx": "sparkle" }],
+      "sfx": [{ "time": ${pStart}, "type": "bell-soft" }]
+    }` : ""}
+  ]
+}` : `{
+  "partIndex": ${pt.idx + 1},
+  "aspectRatio": "${ratioShort}",
+  "duration": ${totalDur.toFixed(1)},
+  "styleLock": { "colorGrade": "${mvGrade1}", "font": "Cinzel", "textColor": "#ffffff", "highlightColor": "#fde047", "musicMood": "${mvType}", "pacing": "beat-synced" },
+  "colorGrade": "${mvGrade1}",
+  "musicMood": "${mvType} beat",
+  "musicTracks": [{ "name": "Modern Cinematic Beat", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/modern%20cinematic%20beat/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.45 }],
+  "musicVolume": 0.45,
+  "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "zoom" }, { "start": ${(pt.start + 2.4).toFixed(1)}, "end": ${(pt.start + 4.8).toFixed(1)}, "speed": 1.15, "volume": 0, "transition": "dissolve" }],
+  "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "effect": "push-in", "intensity": 1.12 }],
+  "broll": [],
+  "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "style": "minimal", "font": "Cinzel", "anim": "blur-fade", "title": "${mvType.toUpperCase()}", "position": "bottom", "sfx": "riser-short" }],
+  "sfx": [{ "time": ${pStart}, "type": "subdrop" }]
+}`}`;
+          }
+
+          const _customRefLabel = (state.selectedEditorRef && String(state.selectedEditorRef).trim())
+            ? `**${String(state.selectedEditorRef).trim()}** (see EDITING & SOUND DESIGN REFERENCE below)`
+            : (isLandscape ? `an elite documentary/deep-dive creator (**Vox / Johnny Harris / Iman Gadzhi / Ali Abdaal**)` : `an elite short-form creator (**Hormozi / Devin Jatho / Iman Gadzhi**)`);
+          const pacingBlock = isLandscape
+            ? `1. **16:9 YouTube / Deep-Dive Director Style & Breathable Pacing:** Edit like ${_customRefLabel}. Use intentional **3.5s–6.0s** breathable pacing (**Hook 0–4s → Context → Deep-Dive Proof → Climax → CTA**). Do NOT clutter every 1.5s with popups — let visuals breathe!`
+            : `1. **9:16 Reels / Shorts Viral Retention Style & Fast Pacing:** Edit like ${_customRefLabel}. Use tight **1.5s–2.5s** pattern interrupts, an explosive **0–3s Hook**, rapid "punch-in" zooms, and snappy kinetic text/visual beats.`;
+          const allowBroll = !$("promptBrollSel") || $("promptBrollSel").value !== "0";
+          const layoutDirectorRule = allowBroll
+            ? (isLandscape
+              ? `2. **16:9 Layout & Speaker Framing Rules:** Inspect each frame for speaker position. Use **"split-left" / "split-right"** for side-by-side comparisons/charts/proof (paired with "slide" / "slide-left" / "dissolve"), **"pip" / "pip-circle"** when speaker reaction/storytelling matters over visuals, and **"fullscreen"** for cinematic emphasis. Output "arollFraming" only if A-Roll needs reframing.`
+              : `2. **9:16 Layout & Speaker Framing Rules:** Inspect each frame for speaker position. Use **"split-top" / "split-bottom"** for visual comparisons ("slide-up" / "slide-down" / "zoom"), **"pip" / "pip-circle"** for reactions/tutorials over visuals, **"overlay"** PNGs strictly at **"bottom"** (0.65–0.75 scale), and **"fullscreen"** for impact. Output "arollFraming" only if A-Roll needs reframing.`)
+            : `2. **NO B-Rolls ("broll": []):** B-Roll is turned OFF. Keep "broll": [] empty and skip STEP 2 image generation — build the entire edit using **A-Roll cuts (arollClips), smooth transitions, cameraZoom, typography popups, and SFX** only!`;
+
+          return `You are a Top ${isLandscape ? "YouTube Deep-Dive Director" : "Viral Reels/Shorts Retention Director"} & Creative Video Editor. Watch and listen to this A-Roll video (${ratio}).
+VIDEO METADATA:
+- **Aspect Ratio:** ${ratioShort} (${fullRes}) | **Exact Duration:** ${totalDur.toFixed(1)}s (Segment: ${pStart}s to ${pEnd}s)
+${partHeader}${dnaNote}
+CREATIVE & RETENTION RULES:
+${pacingBlock}
+${layoutDirectorRule}
+${safeAreaRule}
+- **100% Free & Copyright-Free Music + Direct Link (musicTracks):** Do NOT give only musicMood — always output musicTracks: [{ "name": "Exact Royalty-Free Track Name", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/<url-encoded-track-name>/", "start": 0, "end": 60, "clipStart": 0, "clipEnd": 60, "volume": 0.12 }]. Use ONLY 100% FREE, zero-copyright, non-watermarked sources ("Pixabay Music", "Mixkit", "YouTube Audio Library", "FreePD", "Incompetech") — NEVER paid/subscription sites like Epidemic Sound, Artlist, or AudioJungle. Always include a working direct track/search "sourceUrl" so user can download free with 1 tap. (Use 1 track for whole video, OR multiple tracks when mood shifts.)
+2B. **60-30-10 Color Palette, Typography & Color Grade:**
+   - **Color Grade:** ${gradeRule}
+   - Lock ONE cohesive **60-30-10 Palette** in "styleLock" (60% crisp primary text "#ffffff"/"#f8fafc", 30% dark card surface "#0f1016" or cardless, 10% single accent "highlightColor" e.g. "#fde047"/"#38bdf8"). Pair 1 clean Sans ("Montserrat", "Inter", "Plus Jakarta Sans") + 2–3 expressive display fonts ("Anton", "Bebas Neue", "Playfair Display", "Caveat", "Cinzel").
+   - **Compact JSON Rule (NO Token Bloat):** Put global defaults ("font", "textColor", "bgColor", "highlightColor", "letterSpacing", "shadowBlur", "strokeWidth") ONCE inside "styleLock", and on individual "popups" cues ONLY include fields that override the default so each ~200–250 line JSON chunk completes cleanly without truncation!
+3. **Script-Matched B-Roll Intelligence & Sharp ${ratioShort} Corners:**
+   - **Exact Script-to-Visual Match:** Deeply understand the **exact meaning, metaphor, emotion, and subject** of the spoken line/script at each timestamp, and write hyper-specific, photorealistic/editorial B-Roll prompts in STEP 2 & "broll[].description" that visually illustrate that exact line (NEVER generic filler!).
+   - **Sharp Edge-to-Edge Corners:** For "split-top", "split-bottom", "split-left", "split-right", and "fullscreen" images, specify **"sharp 90-degree corners, full-bleed edge-to-edge, NO rounded corners"** and "mask": "none". Sizes: "fullscreen" -> ${ratioShort} (${fullRes}); ${splitSizeRule}; "overlay" PNG -> 1:1 (512x512 transparent).
+${faceSafePlacement}${verticalOverlapRule}
+4. **Exact Word-by-Word Audio Sync & A-Roll Continuity:**
+   - **0.1s Spoken Sync (Full Video, Start & End):** Keep 0.1s accuracy intact from start to midpoint to the very end (zero drift!). Lock every visual's \`start\` to the exact \`[SS.SS]\` \`anchorWord\` (NOT sentence start). Simple same-layer cues hand off at the next \`anchorWord\`; single cues & \`dynamicGfx[]\` last-reveal hold until the clause/thought finishes (\`endAnchorWord\`).
+   - **Explicit "arollClips":** Output "arollClips": [{ "start": ..., "end": ... }, ...] covering ${pStart}s–${pEnd}s cleanly with cuts at B-Roll/split boundaries, keeping volume & speed consistent. Align back-to-back B-Rolls ("b1.end == b2.start") for gapless transitions.
+5. **Layout-Matched Transitions & Exact SFX Rules (NEVER Repeat):** Only attach SFX to **PNG cards**, **Popups/Text**, and **Strong Transitions** (slide, whip-pan, zoom, spin-zoom, glitch, flash, paper-roll, paper-cut, curtain, film-roll, iris-circle — set "sfx": "none" on plain fade/dissolve/cut B-Rolls and NEVER put transition SFX on short clips < 1.0s).
+   - **Split-Screen:** "slide", "slide-left", "slide-up", "slide-down", "whip-pan", "zoom", "dissolve" + SFX ("whoosh-fast", "whoosh-air", "swoosh-up", "swoosh-down", "slide-sfx", "transition-sweep", "card-slide", "paper-flip", "snap").
+   - **Fullscreen:** "whip-pan", "zoom", "spin-zoom", "glitch", "flash", "light-leak", "iris-circle", "curtain", "film-roll", "blur-in", "paper-roll", "paper-cut", "bw-fade" + SFX ("cinematic-whoosh", "zoom-whoosh", "subdrop", "bass-drop", "trailer-boom", "boom-deep", "riser-short", "glitch-short", "zap", "camera-snap", "shutter", "paper-tear").
+   - **PiP / PNG / Popups:** "zoom", "blur-in", "dissolve", "fade" + SFX ("pop-bubble", "bloop", "click-ui", "ding-bright", "sparkle", "bell-soft", "chime", "glass-ting", "marimba", "finger-snap").
+   - Highlight keywords with *word* + "highlightColor" ONLY (no single-word boxes; leave "socialPlatform" empty unless it's a real social handle).
+
+${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Understand every line deeply for exact B-Roll visual match & word sync):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Inline Word-by-Word Spoken Timestamps (${pStart}s → ${pEnd}s ONLY, NO Sentence Grouping):
+${(typeof state !== "undefined" && state.includeWhisperInPrompt === true && Array.isArray(state.whisperWords) && state.whisperWords.length > 0) ? "SKIP rewriting STEP 1 — Ground-Truth Whisper timestamps are already supplied above; use them verbatim." : `Listen closely to the audio from ${pStart}s to ${pEnd}s and output EVERY single spoken word inline with its exact timestamp (NO sentence blocks, NO [start–end] phrase ranges!), e.g.:
+[0.00] Welcome [0.45] to [0.62] Mothers [1.05] Inside. [1.90] Aaj [2.12] hum ...
+Use the exact [SS.SS] timestamp of each trigger word (NOT the sentence start!) for every B-Roll, popup, dynamicGfx, enterAt (strictly relative to gfx.start starting at 0.0), and SFX in STEP 3.`}
+
+${allowBroll ? `STEP 2 — Extra Materials Needed (Exact Ratio & Shape per Layout — ${ratioShort} Video):
+Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the exact script line & layout:
+- "fullscreen" -> ${ratioShort} (${fullRes}), edge-to-edge
+- ${splitSizeRule}
+- "card-square" or single/multi "overlay" mini-cards (2–6 cards) -> ALL cards MUST use ONE uniform **4:5** aspect ratio (NEVER 1:1) on a clean, subject-matched background (bright, pastel, warm, or dark studio — NOT always dark and NOT transparent cutouts), full-bleed edge-to-edge with **sharp 90-degree square corners and NO rounded corners or inner white frame/border** inside the image (the app draws the mask & outer 2px border); if "mask": "circle" keep the subject centered and compact (55–65% of the frame with clean margin so edges never clip), if "mask": "rounded" compose a clean full-bleed square-corner card.` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
+
+STEP 3 — Output valid JSON${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`} (keep each response chunk to ~200–250 lines using "chunkIndex"/"totalChunks" if longer — NEVER truncate!):
+${styleCnt > 1 ? `{
+  "partIndex": ${pt.idx + 1},
+  "aspectRatio": "${ratioShort}",
+  "styles": [
+    {
+      "styleName": "Style 1: ${isLandscape ? "High-Retention Editorial" : "Viral High-Retention"}",
+      "vibe": "Punchy framing, bold display highlights, dynamic B-Roll",
+      "colorGrade": "${thGrade1}",
+      "styleLock": { "font": "Bebas Neue", "textColor": "#ffffff", "bgColor": "#0f1016", "highlightColor": "#00e5ff", "letterSpacing": 1.2, "shadowBlur": 12, "strokeWidth": 2 },
+      "musicMood": "energetic modern beat",
+      "musicTracks": [{ "name": "Corporate Motivation Beat", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/corporate%20motivation/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 15, "clipEnd": ${(15 + totalDur).toFixed(1)}, "volume": 0.10 }],
+      "musicVolume": 0.10,
+      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
+      "broll": ${allowBroll ? `[{ "cueId": "s1_br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${isLandscape ? "1:1" : ratioShort}] Exact visual matching spoken line", "transition": "${isLandscape ? "slide" : "zoom"}", "sfx": "whoosh-fast" }]` : `[]`},
+      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.4).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop-bubble" }],
+      "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "subdrop" }]
+    },
+    {
+      "styleName": "Style 2: Documentary Storytelling",
+      "vibe": "Editorial split-screens, serif headlines, smooth paper transitions",
+      "colorGrade": "${thGrade2}",
+      "styleLock": { "font": "Playfair Display", "textColor": "#f8fafc", "bgColor": "#0f1016", "highlightColor": "#e5c17b", "shadowBlur": 10 },
+      "musicMood": "minimal documentary underscore",
+      "musicTracks": [{ "name": "Minimal Documentary Underscore", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/minimal%20documentary/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.09 }],
+      "musicVolume": 0.09,
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.10 }],
+      "broll": [],
+      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 3.0).toFixed(1)}, "style": "editorial", "anim": "paper-roll", "title": "The Real *Truth*", "position": "bottom", "sfx": "paper-flip" }],
+      "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "bell-soft" }]
+    }${styleCnt >= 3 ? `,
+    {
+      "styleName": "Style 3: Clean Minimal Aesthetic",
+      "vibe": "Warm clean look, modern geometric fonts, subtle chimes",
+      "colorGrade": "${thGrade3}",
+      "styleLock": { "font": "Space Grotesk", "textColor": "#ffffff", "highlightColor": "#38bdf8", "shadowBlur": 8 },
+      "musicMood": "chill lo-fi acoustic",
+      "musicTracks": [{ "name": "Chill Lo-Fi Acoustic", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/chill%20lofi%20acoustic/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.10 }],
+      "musicVolume": 0.10,
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.08 }],
+      "broll": [],
+      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "style": "minimal", "anim": "slide-up", "title": "Watch *Carefully*", "position": "bottom", "sfx": "sparkle" }],
+      "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "ding-bright" }]
+    }` : ""}
+  ]
+}` : `{
+  "partIndex": ${pt.idx + 1},
+  "aspectRatio": "${ratioShort}",
+  "styleLock": { "colorGrade": "${thGrade2}", "font": "Bebas Neue", "textColor": "#ffffff", "bgColor": "#0f1016", "highlightColor": "#fde047", "letterSpacing": 1.2, "shadowBlur": 10, "strokeWidth": 2, "musicMood": "modern", "pacing": "${isLandscape ? "breathable" : "fast"}" },
+  "musicMood": "upbeat modern underscore",
+  "musicTracks": [{ "name": "Clean Documentary Underscore", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/clean%20documentary/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.10 }],
+  "musicVolume": 0.10,
+  "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
+  "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
+  "broll": ${allowBroll ? `[{ "cueId": "br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${isLandscape ? "1:1" : ratioShort}] Exact visual matching spoken line in ${isLandscape ? "1:1" : ratioShort}", "transition": "${isLandscape ? "slide" : "paper-roll"}", "sfx": "paper-flip" }]` : `[]`},
+  "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop-bubble" }],
+  "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "subdrop" }]
+}`}`;
+        }
+
+        async function copyTextReliable(text) {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            try {
+              await navigator.clipboard.writeText(text);
+              return true;
+            } catch {}
+          }
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.left = "-9999px";
+            ta.style.top = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            ta.setSelectionRange(0, text.length);
+            const ok = document.execCommand("copy");
+            ta.remove();
+            return ok;
+          } catch {
+            return false;
+          }
+        }
+
+        copyPromptBtn.addEventListener("click", () => {
+          const actualDur = getActualVideoDuration();
+          if (!state.videoUrl && !actualDur) {
+            showToast("Pehle A-Roll video load karein (tabhi exact duration aayegi)!");
+            return;
+          }
+          if (state.videoUrl && !actualDur) {
+            showToast("Video duration load ho rahi hai — 1 second baad try karein");
+            return;
+          }
+          const pTxt = getGeminiMasterPrompt();
+          if (typeof window.openPromptViewerWithParts === "function") {
+            window.openPromptViewerWithParts(pTxt);
+          } else if ($("promptViewerText")) {
+            $("promptViewerText").value = pTxt;
+          }
+          closeAllStudioWindows();
+          if ($("winPromptViewer")) $("winPromptViewer").classList.add("open");
+        });
+        if ($("promptViewerCopyBtn")) {
+          $("promptViewerCopyBtn").addEventListener("click", async () => {
+            const pTxt = ($("promptViewerText") && $("promptViewerText").value) || getGeminiMasterPrompt();
+            const ok = await copyTextReliable(pTxt);
+            const activeLbl = (window._pvState && window._pvState.parts && window._pvState.parts.length > 1)
+              ? `Part ${window._pvState.idx + 1}/${window._pvState.parts.length}`
+              : "Prompt";
+            if (ok) {
+              const copyBtn = $("promptViewerCopyBtn");
+              copyBtn.textContent = `Copied ${activeLbl} ✓`;
+              setTimeout(() => {
+                if ($("promptViewerCopyBtn")) {
+                  $("promptViewerCopyBtn").textContent = (window._pvState && window._pvState.parts && window._pvState.parts.length > 1)
+                    ? `Copy Part ${window._pvState.idx + 1}`
+                    : "Copy Prompt";
+                }
+              }, 1500);
+              showToast(`${activeLbl} copied ✓`);
+            } else {
+              if ($("promptViewerText")) { $("promptViewerText").focus(); $("promptViewerText").select(); }
+              showToast("Long-press karke Select All & Copy karein");
+            }
+          });
+        }
+
+        // Reliable Video Loader (handles Android content:// URIs & re-selections cleanly)
+        function onMainVideoReady() {
+          const vw0 = mainVideo.videoWidth || 0;
+          const vh0 = mainVideo.videoHeight || 0;
+          if (vw0 > 0 && vh0 > 0 && (Math.min(vw0, vh0) > 1200 || Math.max(vw0, vh0) > 2160)) {
+            window._reject4kVideo = true;
+            showToast(`4K (${vw0}x${vh0}) supported nahi hai — sirf 1080p ya 720p video upload karein`);
+            if (state.videoUrl && state.videoUrl.startsWith("blob:")) { try { URL.revokeObjectURL(state.videoUrl); } catch {} }
+            state.videoUrl = ""; state.arollFile = null; state.duration = 0;
+            try { mainVideo.pause(); mainVideo.removeAttribute("src"); mainVideo.load(); } catch {}
+            if (emptyState) emptyState.classList.remove("hidden");
+            return;
+          }
+          window._reject4kVideo = false;
+          state.duration = mainVideo.duration || 0;
+          if (!state.duration) return;
+          playBtn.disabled = false;
+          exportBtn.disabled = false;
+          step4ExportBtn.disabled = false;
+          addBrollCueBtn.disabled = false;
+          addPopupCueBtn.disabled = false;
+          addSfxCueBtn.disabled = false;
+          addCamCueBtn.disabled = false;
+          tlCutBtn.disabled = false;
+          if (!state.arollClips.length && state.duration > 0) state.arollClips = [{ start: 0, end: state.duration }];
+          if (state.arollClips.length <= 1 && (state.brollCues.length || state.cameraCues.length)) autoSegmentArollAtCues();
+          const ratio = getVideoAspectLabel();
+          timeLabel.textContent = `00:00.0 / ${fmt(state.duration)}`;
+          ratioLabel.textContent = ratio.split(" ")[0];
+          step1VideoStatus.textContent = `Loaded: ${ratio} · ${fmt(state.duration)}`;
+          resizeOverlay();
+          renderOverlayAt(mainVideo.currentTime || 0);
+          setTimeout(() => { resizeOverlay(); renderOverlayAt(mainVideo.currentTime || 0); }, 120);
+          renderTimeline();
+          generateArollThumbs();
+          renderPromptPartsBar();
+          keepScreenAwake();
+        }
+
+        mainVideo.addEventListener("loadedmetadata", onMainVideoReady);
+        mainVideo.addEventListener("durationchange", () => { if (mainVideo.duration && isFinite(mainVideo.duration) && mainVideo.duration !== state.duration) onMainVideoReady(); });
+        mainVideo.addEventListener("loadeddata", () => {
+          if (!state.duration && mainVideo.duration) onMainVideoReady();
+          else { resizeOverlay(); renderOverlayAt(mainVideo.currentTime || 0); }
+        });
+        mainVideo.addEventListener("canplay", () => {
+          resizeOverlay();
+          renderOverlayAt(mainVideo.currentTime || 0);
+        });
+        mainVideo.addEventListener("error", () => {
+          if (!state.duration && mainVideo.error && mainVideo.error.code === 4) {
+            showToast("Video format not supported by browser");
+          }
+        });
+
+        videoInput.addEventListener("change", async () => {
+          const file = videoInput.files && videoInput.files[0];
+          if (!file || window._arollPickBusy) return;
+          window._arollPickBusy = true;
+          try {
+          if (state.videoUrl || state.brollCues.length || state.popupCues.length) {
+            await flushAutosaveNow();
+          }
+          if (state.videoUrl && state.videoUrl.startsWith("blob:")) URL.revokeObjectURL(state.videoUrl);
+          (state.brollFiles || []).forEach((bf) => { if (bf && bf.url && bf.url.startsWith("blob:")) { try { URL.revokeObjectURL(bf.url); } catch {} } });
+
+          const baseName = (file.name || "Video").replace(/\.[^.]+$/, "").trim() || "Video";
+          let newPid = safeFsName(baseName, "proj");
+          if (isCapNative()) {
+            const fs = window.Capacitor.Plugins.Filesystem;
+            try {
+              await fs.stat({ path: `ExecutorPro/Projects/${newPid}/project.json`, directory: "DATA" });
+              newPid = `${newPid}_${Date.now().toString(36).slice(-4)}`;
+            } catch {}
+          } else {
+            newPid = `${newPid}_${Date.now().toString(36).slice(-4)}`;
+          }
+          state.projectId = newPid;
+          state.projectName = baseName;
+          localStorage.setItem("executorActiveProjectId", state.projectId);
+          if ($("projNameInp")) $("projNameInp").value = baseName;
+
+          state.arollClips = [];
+          state.brollCues = [];
+          state.popupCues = [];
+          state.sfxCues = [];
+          state.cameraCues = [];
+          state.captionCues = [];
+          state.editPlan = null;
+          state.brollFiles = [];
+          state.selectedCue = null;
+          state.decodedMusic = null;
+          state.musicRelPath = "";
+          state.musicName = "";
+          state.arollRelPath = "";
+          state.arollNativeUri = "";
+          state.undoStack = [];
+          state.redoStack = [];
+          if (recipeInput) recipeInput.value = "";
+          if (srtTextarea) srtTextarea.value = "";
+          if (brollCountLabel) brollCountLabel.textContent = "Media (#1, #2...): 0 loaded";
+          if (musicLabel) musicLabel.textContent = "Background Music: None";
+          if ($("previewRatioSel")) $("previewRatioSel").value = "auto";
+
+          state.videoUrl = URL.createObjectURL(file);
+          state.arollName = file.name || "A-Roll";
+          state.arollFile = file;
+          state.duration = 0;
+          state.decodedVoice = null;
+          state._nativeDuckEnv = null;
+          state.waveformPeaks = null;
+          state.arollThumbUrl = null;
+          window._generatingArThumb = false;
+
+          emptyState.classList.add("hidden");
+          mainVideo.src = state.videoUrl;
+          mainVideo.load();
+          videoInput.value = "";
+          renderMediaChipList();
+          renderCueList();
+          renderTimeline();
+          updateContextBar();
+          window._reject4kVideo = false;
+          await new Promise((res) => {
+            if (mainVideo.readyState >= 1) { res(); return; }
+            const done = () => { mainVideo.removeEventListener("loadedmetadata", done); mainVideo.removeEventListener("error", done); res(); };
+            mainVideo.addEventListener("loadedmetadata", done, { once: true });
+            mainVideo.addEventListener("error", done, { once: true });
+            setTimeout(done, 1500);
+          });
+          if (window._reject4kVideo) return;
+
+          showToast("Video loaded — saving to phone storage in background...");
+          state._arollSavingPromise = saveArollPersistent(file).catch((e) => { console.warn("Background A-Roll save:", e); }).finally(() => { state._arollSavingPromise = null; });
+          scheduleAutosave();
+
+          // Decode audio asynchronously from local storage/file with safe memory guard
+          setTimeout(async () => {
+            if (window._reject4kVideo) return;
+            let ctx = null;
+            try {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return;
+              const maxBytes = 180 * 1024 * 1024;
+              if (file.size > maxBytes) {
+                showToast("Large file (>180MB): GPU export & streaming voice peaks active");
+                try {
+                  if (state._arollSavingPromise) await state._arollSavingPromise;
+                  const gp = getGpuExportPlugin();
+                  if (gp && typeof gp.extractVoicePeaks === "function" && isCapNative()) {
+                    const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+                    let arFsPath = "";
+                    if (state.arollRelPath && fs) {
+                      for (const _dir of ["DATA", "DOCUMENTS"]) {
+                        try {
+                          const u = await fs.getUri({ path: state.arollRelPath, directory: _dir });
+                          const _p = (u && u.uri ? u.uri : "").replace(/^file:\/\//, "");
+                          if (_p) { arFsPath = _p; break; }
+                        } catch {}
+                      }
+                    }
+                    if (arFsPath) {
+                      const pkRes = await gp.extractVoicePeaks({ arollPath: arFsPath });
+                      if (pkRes && Array.isArray(pkRes.rms) && pkRes.rms.length) {
+                        const rmsArr = new Float32Array(pkRes.rms);
+                        state._nativeDuckEnv = {
+                          winSec: Number(pkRes.winSec || 0.05),
+                          rmsArr,
+                          onThresh: Number(pkRes.onThresh || 0.015),
+                          offThresh: Number(pkRes.offThresh || 0.010),
+                        };
+                        state.waveformPeaks = rmsArr;
+                        state.waveformPeakMax = Number(pkRes.peakMax || 0.25);
+                        drawWaveform();
+                      }
+                    }
+                  }
+                } catch (pkErr) { console.warn("Native voice peaks:", pkErr); }
+                return;
+              }
+              let buf = await file.arrayBuffer();
+              ctx = new AC();
+              state.decodedVoice = await ctx.decodeAudioData(buf);
+              buf = null;
+              computeWaveformPeaks();
+              drawWaveform();
+            } catch (err) {
+              console.warn("A-roll decodeAudioData failed:", err);
+            } finally {
+              if (ctx && ctx.close) await ctx.close().catch(() => {});
+            }
+          }, 150);
+          } finally {
+            window._arollPickBusy = false;
+          }
+        });
+
+        // Load Media (#1, #2, #3...)
+        brollInput.addEventListener("change", () => {
+          const files = Array.from(brollInput.files || []);
+          files.forEach((f) => {
+            if (state.brollFiles.some((ex) => ex.name === f.name && ((ex.blob && ex.blob.size === f.size) || ex.size === f.size))) return;
+            const url = URL.createObjectURL(f);
+            const isImg = f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(f.name);
+            if (isImg) {
+              const img = new Image();
+              const entry = { id: makeUid(), name: f.name, size: f.size, url, blob: f, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: false };
+              img.onload = () => {
+                try {
+                  const ac = document.createElement("canvas");
+                  ac.width = 48; ac.height = 48;
+                  const ax = ac.getContext("2d");
+                  ax.drawImage(img, 0, 0, 48, 48);
+                  const d = ax.getImageData(0, 0, 48, 48).data;
+                  for (let i = 3; i < d.length; i += 4) {
+                    if (d[i] < 240) { entry.hasAlpha = true; break; }
+                  }
+                } catch {}
+              };
+              img.src = url;
+              if (typeof createImageBitmap === "function") {
+                createImageBitmap(f).then((bmp) => {
+                  const maxDim = 1280;
+                  if (Math.max(bmp.width, bmp.height) > maxDim) {
+                    const sc = maxDim / Math.max(bmp.width, bmp.height);
+                    const c = document.createElement("canvas");
+                    c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+                    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+                    bmp.close();
+                    createImageBitmap(c).then((sb) => { entry.bitmap = sb; }).catch(() => {});
+                  } else {
+                    entry.bitmap = bmp;
+                  }
+                }).catch(() => {});
+              }
+              state.brollFiles.push(entry);
+            } else {
+              const v = document.createElement("video");
+              v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata"; v.src = url;
+              state.brollFiles.push({ id: makeUid(), name: f.name, size: f.size, url, blob: f, isImage: false, videoEl: v, imgEl: null });
+            }
+          });
+          brollInput.value = "";
+          brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
+          state.brollCues.forEach((c) => {
+            if (!c.brollId && c.brollIndex) {
+              const fMatch = state.brollFiles[c.brollIndex - 1];
+              if (fMatch) c.brollId = fMatch.id;
+            }
+          });
+          renderMediaChipList();
+          saveBrollFilesToDB();
+          scheduleAutosave();
+          showToast(`Loaded ${files.length} media file(s)`);
+        });
+
+        const MUSIC_LIB_KEY = "executor_music_lib_v1";
+        function normMusicKey(s) {
+          return String(s || "").toLowerCase().replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[^a-z0-9]+/g, " ").trim();
+        }
+        function loadMusicLibIndex() {
+          try {
+            const obj = JSON.parse(localStorage.getItem(MUSIC_LIB_KEY) || "{}");
+            return obj && typeof obj === "object" ? obj : {};
+          } catch { return {}; }
+        }
+        function saveMusicLibIndex(obj) {
+          try { localStorage.setItem(MUSIC_LIB_KEY, JSON.stringify(obj || {})); } catch {}
+        }
+        function openMusicIdb() {
+          return new Promise((res, rej) => {
+            const req = indexedDB.open("ExecutorMusicDB", 1);
+            req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("tracks")) req.result.createObjectStore("tracks"); };
+            req.onsuccess = () => res(req.result);
+            req.onerror = () => rej(req.error);
+          });
+        }
+        async function saveMusicToGlobalLibrary(trackName, file) {
+          const key = normMusicKey(trackName || (file && file.name));
+          if (!key || !file) return;
+          try {
+            if (isCapNative()) {
+              const rel = `ExecutorPro/Music/${safeFsName(trackName || file.name, "track.mp3")}`;
+              await writeNativeDocFile(rel, file, false);
+              const idx = loadMusicLibIndex();
+              idx[key] = { rel, name: trackName || file.name, fileName: file.name };
+              saveMusicLibIndex(idx);
+            } else if (typeof indexedDB !== "undefined") {
+              const buf = await file.arrayBuffer();
+              const db = await openMusicIdb();
+              await new Promise((res, rej) => {
+                const tx = db.transaction("tracks", "readwrite");
+                tx.objectStore("tracks").put({ buf, name: trackName || file.name, type: file.type || "audio/mpeg" }, key);
+                tx.oncomplete = () => res();
+                tx.onerror = () => rej(tx.error);
+              });
+              const idx = loadMusicLibIndex();
+              idx[key] = { idbKey: key, name: trackName || file.name, fileName: file.name };
+              saveMusicLibIndex(idx);
+            }
+          } catch (e) { console.warn("Global music save:", e); }
+        }
+        async function loadSavedTrackBuffer(q) {
+          const qKey = normMusicKey(q);
+          if (!qKey) return null;
+          const idx = loadMusicLibIndex();
+          let entry = idx[qKey];
+          if (!entry) {
+            const keys = Object.keys(idx);
+            let matchKey = keys.find((k) => k.includes(qKey) || qKey.includes(k));
+            if (!matchKey) {
+              const words = qKey.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+              matchKey = keys.find((k) => words.some((w) => k.includes(w)));
+            }
+            if (!matchKey && keys.length) matchKey = keys[keys.length - 1];
+            if (matchKey) entry = idx[matchKey];
+          }
+          if (!entry) return null;
+          let buf = null;
+          if (isCapNative() && entry.rel) {
+            const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+            if (fs) {
+              const r = await fs.readFile({ path: entry.rel, directory: "DOCUMENTS" });
+              if (r && r.data) {
+                const bin = atob(r.data);
+                const u8 = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+                buf = u8.buffer;
+              }
+            }
+          } else if (entry.idbKey && typeof indexedDB !== "undefined") {
+            const db = await openMusicIdb();
+            const rec = await new Promise((res) => {
+              const tx = db.transaction("tracks", "readonly");
+              const rq = tx.objectStore("tracks").get(entry.idbKey);
+              rq.onsuccess = () => res(rq.result || null);
+              rq.onerror = () => res(null);
+            });
+            if (rec && rec.buf) buf = rec.buf;
+          }
+          return buf ? { buf, entry } : null;
+        }
+        async function autoAttachSavedMusicForRecipe(data) {
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            const ctx = new AC();
+            let loadedAny = false;
+            if (Array.isArray(data && data.musicTracks) && data.musicTracks.length) {
+              const clips = [];
+              for (const mt of data.musicTracks) {
+                const hit = await loadSavedTrackBuffer(mt && mt.name);
+                const dec = hit ? await ctx.decodeAudioData(hit.buf.slice(0)) : null;
+                if (dec) {
+                  loadedAny = true;
+                  if (!state.decodedMusic) {
+                    state.decodedMusic = dec;
+                    state.musicName = hit.entry.name || hit.entry.fileName || mt.name;
+                    if (hit.entry.rel) state.musicRelPath = hit.entry.rel;
+                  }
+                }
+                clips.push({
+                  start: Number(mt.start || 0),
+                  end: Number(mt.end || state.duration || 30),
+                  offset: Number(mt.clipStart || 0),
+                  clipStart: mt.clipStart != null ? Number(mt.clipStart) : 0,
+                  clipEnd: mt.clipEnd != null ? Number(mt.clipEnd) : Number(mt.end || state.duration || 30),
+                  volume: mt.volume != null ? Number(mt.volume) : 0.10,
+                  trackName: mt.name,
+                  source: mt.source || "Pixabay Music / YouTube Audio Library",
+                  sourceUrl: mt.sourceUrl || "",
+                  decodedAudio: dec || null,
+                });
+              }
+              if (loadedAny) state.musicClips = clips;
+            }
+            if (!loadedAny) {
+              const q = String((data && data.musicTracks && data.musicTracks[0] && data.musicTracks[0].name) || (data && data.musicTrack) || (data && data.musicMood) || "").trim();
+              const hit = await loadSavedTrackBuffer(q);
+              if (hit) {
+                state.decodedMusic = await ctx.decodeAudioData(hit.buf.slice(0));
+                state.musicName = hit.entry.name || hit.entry.fileName || q;
+                if (hit.entry.rel) state.musicRelPath = hit.entry.rel;
+                const mEnd = Math.max(1, state.duration || state.decodedMusic.duration || 30);
+                if (!state.musicClips || !state.musicClips.length) {
+                  state.musicClips = [{ start: 0, end: mEnd, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10 }];
+                }
+                loadedAny = true;
+              }
+            }
+            if (ctx.close) await ctx.close().catch(() => {});
+            if (!loadedAny) return false;
+            musicLabel.textContent = `Music (Saved): ${state.musicName}`;
+            detectMusicBeats();
+            renderTimeline();
+            scheduleAutosave();
+            showToast(`Auto-loaded saved music: ${state.musicName} ✓`);
+            return true;
+          } catch (e) { console.warn("Auto-attach music:", e); return false; }
+        }
+        const STREAM_MUSIC_THRESHOLD = 1.5 * 1024 * 1024;
+        const NATIVE_MUSIC_COPY_MAX = 10 * 1024 * 1024;
+        window._filePickerOpen = false;
+        let _audioUploadChain = Promise.resolve();
+        function enqueueAudioUpload(fn) {
+          const next = _audioUploadChain.then(fn, fn);
+          _audioUploadChain = next.catch(() => {});
+          return next;
+        }
+        function markFilePickerOpen() {
+          window._filePickerOpen = true;
+          clearTimeout(window._filePickerResetTimer);
+          window._filePickerResetTimer = setTimeout(() => { window._filePickerOpen = false; }, 12000);
+        }
+        function markFilePickerClosedSoon() {
+          clearTimeout(window._filePickerResetTimer);
+          window._filePickerResetTimer = setTimeout(() => { window._filePickerOpen = false; }, 1500);
+        }
+        window.addEventListener("focus", () => { if (window._filePickerOpen) markFilePickerClosedSoon(); });
+        let _matRefreshTimer = null;
+        function scheduleMaterialCardRefresh() {
+          clearTimeout(_matRefreshTimer);
+          _matRefreshTimer = setTimeout(() => {
+            try { if (typeof openMaterialUploadCard === "function") openMaterialUploadCard(); } catch {}
+          }, 120);
+        }
+        function createStreamMusicEntry(fileOrBlob, name) {
+          const url = URL.createObjectURL(fileOrBlob);
+          const el = new Audio();
+          el.preload = "auto";
+          el.src = url;
+          return { el, url, name: name || "stream-music", isStream: true };
+        }
+        function disposeStreamMusic(entry) {
+          if (!entry) return;
+          try { if (entry.el) { entry.el.pause(); entry.el.removeAttribute("src"); entry.el.load(); } } catch {}
+          try { if (entry.url) URL.revokeObjectURL(entry.url); } catch {}
+        }
+        musicInput.addEventListener("click", markFilePickerOpen);
+        musicInput.addEventListener("cancel", markFilePickerClosedSoon);
+        musicInput.addEventListener("change", () => {
+          markFilePickerClosedSoon();
+          const file = musicInput.files && musicInput.files[0];
+          musicInput.value = "";
+          if (!file) return;
+          enqueueAudioUpload(async () => {
+            musicLabel.textContent = `Music: ${file.name}`;
+            try {
+              const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+              if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+              disposeStreamMusic(state._streamMusic);
+              state._streamMusic = null;
+              state.decodedMusic = null;
+              const useStream = file.size > STREAM_MUSIC_THRESHOLD;
+              let _streamEntry = null;
+              if (useStream) {
+                _streamEntry = createStreamMusicEntry(file, file.name);
+                state._streamMusic = _streamEntry;
+                showToast("Music (>1.5MB) → Streaming mode (low RAM, zero reload).");
+              } else {
+                let ab = await file.arrayBuffer();
+                state.decodedMusic = await ctx.decodeAudioData(ab);
+                ab = null;
+                await new Promise((r) => setTimeout(r, 80));
+              }
+              state.musicName = file.name;
+              const mEnd = Math.max(1, state.duration || (state.decodedMusic ? state.decodedMusic.duration : 30));
+              state.musicClips = [{ start: 0, end: mEnd, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10, isStream: useStream, streamObj: _streamEntry }];
+              const recTrackName = (state.musicTracks && state.musicTracks[0] && state.musicTracks[0].name) || state.musicMood || "";
+              if (isCapNative() && file.size <= NATIVE_MUSIC_COPY_MAX) {
+                const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(file.name, "audio.mp3")}`;
+                try {
+                  await new Promise((r) => setTimeout(r, 120));
+                  await writeNativeDocFile(rel, file, false);
+                  state.musicRelPath = rel;
+                } catch (e) { console.warn("Native music save:", e); }
+              } else if (!isCapNative()) {
+                try { await saveMusicToGlobalLibrary(recTrackName || file.name, file); } catch {}
+              }
+              await new Promise((r) => setTimeout(r, 40));
+              scheduleAutosave();
+              if (!useStream) setTimeout(() => { try { detectMusicBeats(); } catch {} }, 120);
+              renderTimeline();
+              showToast(recTrackName ? `Music saved as "${recTrackName}" ✓` : "Music ready");
+            } catch { showToast("Music decode failed"); }
+          });
+        });
+
+        let _stagedPreviewMusicFile = null;
+        let _stagedPreviewMusicUrl = "";
+        if ($("musicPreviewInput")) $("musicPreviewInput").addEventListener("change", (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          ev.target.value = "";
+          if (!file) return;
+          _stagedPreviewMusicFile = file;
+          if (_stagedPreviewMusicUrl) { try { URL.revokeObjectURL(_stagedPreviewMusicUrl); } catch {} }
+          _stagedPreviewMusicUrl = URL.createObjectURL(file);
+          const aud = $("preAddMusicAudio");
+          const box = $("preAddMusicBox");
+          const nm = $("preAddMusicName");
+          if (nm) nm.textContent = `Previewing: ${file.name} (not on timeline yet)`;
+          if (aud) {
+            aud.src = _stagedPreviewMusicUrl;
+            aud.onloadedmetadata = () => {
+              if ($("preMusicCutEnd") && Number.isFinite(aud.duration)) {
+                $("preMusicCutEnd").value = Number(aud.duration).toFixed(1);
+              }
+            };
+          }
+          if (box) box.style.display = "flex";
+        });
+
+        if ($("addPreviewMusicBtn")) $("addPreviewMusicBtn").addEventListener("click", async () => {
+          if (!_stagedPreviewMusicFile) { showToast("Pick a music file first"); return; }
+          try {
+            const aud = $("preAddMusicAudio");
+            if (aud && !aud.paused) aud.pause();
+            const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+            const buf = await ctx.decodeAudioData(await _stagedPreviewMusicFile.arrayBuffer());
+            const cutS = Math.max(0, parseFloat($("preMusicCutStart") && $("preMusicCutStart").value) || 0);
+            const rawCutE = parseFloat($("preMusicCutEnd") && $("preMusicCutEnd").value) || 0;
+            const cutE = rawCutE > cutS ? rawCutE : buf.duration;
+            const clipDur = Math.max(0.5, cutE - cutS);
+            const playT = getPlayheadTime();
+            const maxVid = state.duration || 60;
+            const endT = Math.min(maxVid, playT + clipDur);
+            if (!state.decodedMusic) {
+              state.decodedMusic = buf;
+              state.musicName = _stagedPreviewMusicFile.name;
+              if (musicLabel) musicLabel.textContent = `Music: ${_stagedPreviewMusicFile.name}`;
+            }
+            if (!Array.isArray(state.musicClips)) state.musicClips = [];
+            state.musicClips.push({
+              start: playT,
+              end: endT,
+              offset: cutS,
+              clipStart: cutS,
+              clipEnd: cutE,
+              trackName: _stagedPreviewMusicFile.name,
+              decodedAudio: buf,
+              volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10,
+            });
+            scheduleAutosave(); renderTimeline();
+            showToast(`Added music (${fmt(cutS)} → ${fmt(cutE)}) at ${fmt(playT)}`);
+          } catch { showToast("Music decode failed"); }
+        });
+
+        customSfxInput.addEventListener("change", async () => {
+          const file = customSfxInput.files && customSfxInput.files[0];
+          if (!file) return;
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AC();
+            state.decodedCustomSfx = await ctx.decodeAudioData(await file.arrayBuffer());
+            if (ctx.close) await ctx.close().catch(() => {});
+            showToast(`Custom SFX ready: ${file.name}`);
+          } catch { showToast("Custom SFX decode failed"); }
+          customSfxInput.value = "";
+        });
+
+        // Step 2: Sample & Apply Recipe
+        loadSampleBtn.addEventListener("click", () => {
+          const dur = state.duration || 15;
+          recipeInput.value = JSON.stringify({
+            musicVolume: 0.10,
+            broll: [{ start: 2.0, end: Math.min(dur, 5.0), duration: 3.0, brollIndex: 1, mediaType: "video", layout: "fullscreen", transition: "zoom", sfx: "whoosh" }],
+            popups: [{ start: 0.5, end: Math.min(dur, 2.5), duration: 2.0, title: "WATCH THIS", position: "bottom", sfx: "pop" }],
+            sfx: [{ time: Math.min(dur, 5.0), type: "ding" }]
+          }, null, 2);
+        });
+
+        applyRecipeBtn.addEventListener("click", async () => {
+          try {
+            const match = recipeInput.value.trim().match(/\{[\s\S]*\}/);
+            if (!match) throw new Error("No JSON object found");
+            const rawData = JSON.parse(match[0]);
+
+            const applyStyleObj = async (data) => {
+              if (!data || typeof data !== "object") throw new Error("Recipe must be a JSON object");
+              const hasAnyArray = Array.isArray(data.broll) || Array.isArray(data.popups) || Array.isArray(data.sfx) || Array.isArray(data.cameraZoom);
+              if (!hasAnyArray) throw new Error("Recipe missing broll, popups, sfx, or cameraZoom arrays");
+              const partNum = Number(data.partIndex) || 1;
+              if (partNum === 1 && data.styleLock && typeof data.styleLock === "object") {
+                state.partStyleLock = data.styleLock;
+              }
+              const _rawStarts = []
+                .concat(Array.isArray(data.broll) ? data.broll.map((x) => Number(x && x.start)) : [])
+                .concat(Array.isArray(data.popups) ? data.popups.map((x) => Number(x && x.start)) : [])
+                .concat(Array.isArray(data.arollClips) ? data.arollClips.map((x) => Number(x && x.start)) : [])
+                .filter((n) => Number.isFinite(n) && n >= 0);
+              const _minInStart = _rawStarts.length ? Math.min(..._rawStarts) : 0;
+              const _looksLikeLaterPart = partNum > 1 || (_minInStart >= 200 && state.brollCues.length > 0);
+              const isAppendPart = _looksLikeLaterPart && state.brollCues.length > 0 && confirm(`Merge Part ${partNum > 1 ? partNum : "Next"} into existing timeline? (Cancel replaces timeline)`);
+              if (isAppendPart && partNum >= 2) {
+                const _timeKeys = ["arollClips", "broll", "popups", "sfx", "cameraZoom", "dynamicGfx", "cinematicFx", "musicClips", "musicTracks", "musicEffects"];
+                const _totalVidD = Number(state.duration || (mainVideo && mainVideo.duration) || 0);
+                const _ppList = (typeof getPromptParts === "function") ? getPromptParts() : [];
+                const _ppCur = _ppList[partNum - 1] || null;
+                let _existingEnd = 0;
+                [state.brollCues, state.popupCues, state.cameraCues].forEach((arr) => {
+                  (arr || []).forEach((it) => { const ev = Number(it && (it.end != null ? it.end : it.start)); if (Number.isFinite(ev) && ev > _existingEnd) _existingEnd = ev; });
+                });
+                const _inEnds = []
+                  .concat(Array.isArray(data.broll) ? data.broll.map((x) => Number(x && x.end)) : [])
+                  .concat(Array.isArray(data.popups) ? data.popups.map((x) => Number(x && x.end)) : [])
+                  .concat(Array.isArray(data.dynamicGfx) ? data.dynamicGfx.map((x) => Number(x && x.end)) : [])
+                  .filter((n) => Number.isFinite(n) && n > 0);
+                const _maxInEnd = _inEnds.length ? Math.max(..._inEnds) : 0;
+                const _offSec = Number((_ppCur && _ppCur.start > 0 ? _ppCur.start : _existingEnd).toFixed(2));
+                const _partSpan = _ppCur ? Math.max(5, _ppCur.end - _ppCur.start) : 0;
+                const _fitsTot = _totalVidD <= 0 || (_maxInEnd + _offSec) <= (_totalVidD + 5);
+                if (_existingEnd >= 120 && _minInStart < 25 && _maxInEnd > 1 && _partSpan > 0 && _maxInEnd <= (_partSpan + 20) && _fitsTot && typeof window.shiftPartTimestamps === "function") {
+                  if (confirm(`Part ${partNum} timestamps 0s se start dikh rahe hain (relative). Sabko +${_offSec}s shift karein?`)) {
+                    data = window.shiftPartTimestamps(data, _timeKeys, _offSec);
+                  }
+                }
+              }
+              const validLayouts = new Set(["fullscreen", "overlay", "card-square", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"]);
+              pushHistory();
+              const newBrolls = (Array.isArray(data.broll) ? data.broll : []).map((b, i) => {
+                const st = Number(b.start);
+                const en = Number(b.end);
+                const dur = Number(b.duration);
+                const safeStart = Number.isFinite(st) && st >= 0 ? st : 0;
+                const safeEnd = Number.isFinite(en) && en > safeStart ? en : (safeStart + (Number.isFinite(dur) && dur > 0 ? dur : 3));
+                const lay = validLayouts.has(b.layout) ? b.layout : "fullscreen";
+                const idx = Number(b.brollIndex) || (i + 1);
+                const fMatch = (!isAppendPart && !b.assetName) ? state.brollFiles[idx - 1] : null;
+                const isStrongTrans = Boolean(b.transition && b.transition !== "cut" && b.transition !== "fade" && b.transition !== "dissolve" && b.transition !== "none");
+                const keepAutoSfx = b.mediaType === "png" || isStrongTrans;
+                return {
+                  ...b,
+                  cueId: b.cueId || makeUid(),
+                  layout: lay,
+                  sfx: keepAutoSfx ? (b.sfx || "none") : "none",
+                  brollIndex: idx,
+                  brollId: b.brollId || (fMatch ? fMatch.id : null),
+                  start: safeStart,
+                  end: safeEnd,
+                };
+              });
+              enforceSameFrameCardShape(newBrolls);
+              const newPopups = (Array.isArray(data.popups) ? data.popups : []).map((p) => {
+                const st = Number(p.start);
+                const en = Number(p.end);
+                const dur = Number(p.duration);
+                const safeStart = Number.isFinite(st) && st >= 0 ? st : 0;
+                const safeEnd = Number.isFinite(en) && en > safeStart ? en : (safeStart + (Number.isFinite(dur) && dur > 0 ? dur : 2.5));
+                return { ...p, start: safeStart, end: safeEnd };
+              });
+              const rawSfx = (Array.isArray(data.sfx) ? data.sfx : []).map((sx) => ({
+                ...sx,
+                time: Math.max(0, Number(sx.time) || 0),
+                type: String(sx.type || "pop"),
+              }));
+              const cueSfxEntries = [
+                ...newBrolls.filter((b) => b.sfx && b.sfx !== "none").map((b) => ({ time: Number(b.start || 0), type: String(b.sfx) })),
+                ...newPopups.filter((p) => p.sfx && p.sfx !== "none").map((p) => ({ time: Number(p.start || 0), type: String(p.sfx) })),
+              ];
+              const newSfx = rawSfx.filter((sx) => !cueSfxEntries.some((cs) => Math.abs(cs.time - sx.time) < 0.18 && cs.type === sx.type));
+              const newCams = (Array.isArray(data.cameraZoom) ? data.cameraZoom : []).map((z) => {
+                const st = Math.max(0, Number(z.start) || 0);
+                const en = Number(z.end) > st ? Number(z.end) : (st + 3);
+                return { ...z, start: st, end: en, intensity: Math.max(1.0, Math.min(1.35, Number(z.intensity) || 1.12)) };
+              });
+              const _projRatioStr = (typeof getVideoAspectLabel === "function" ? getVideoAspectLabel() : "") || "";
+              const _isVertProj = /9:16/.test(_projRatioStr) || (mainVideo && mainVideo.videoHeight > mainVideo.videoWidth * 1.15);
+              const _isLandProj = !_isVertProj && (/16:9/.test(_projRatioStr) || (mainVideo && mainVideo.videoWidth > mainVideo.videoHeight * 1.15));
+              let _ratioFixedCount = 0;
+              newBrolls.forEach((b) => {
+                if (!b || !b.layout) return;
+                const layB = String(b.layout).trim();
+                const ar = String(b.aspectRatio || "").trim();
+                const isSplitB = layB === "split-top" || layB === "split-bottom" || layB === "split-left" || layB === "split-right";
+                if (isSplitB) {
+                  if (b.mask === "rounded" || b.mask === "circle" || b.mask === "pill" || b.mask === "rounded-rect") b.mask = "none";
+                  if (_isVertProj && (!ar || ar === "16:9" || ar === "9:16")) { b.aspectRatio = "1:1"; _ratioFixedCount++; }
+                  else if (_isLandProj && (layB === "split-left" || layB === "split-right") && (!ar || ar === "16:9" || ar === "9:16")) { b.aspectRatio = "1:1"; _ratioFixedCount++; }
+                  else if (_isLandProj && (layB === "split-top" || layB === "split-bottom") && (!ar || ar === "16:9" || ar === "9:16")) { b.aspectRatio = "16:5"; _ratioFixedCount++; }
+                } else if (_isVertProj && layB === "fullscreen" && ar === "16:9") {
+                  b.aspectRatio = "9:16"; _ratioFixedCount++;
+                }
+              });
+              if (_ratioFixedCount > 0 && typeof showToast === "function") showToast(`⚠️ Auto-fixed ${_ratioFixedCount} B-Roll split/ratio mismatch`);
+              if (isAppendPart) {
+                state.brollCues.push(...newBrolls);
+                state.popupCues.push(...newPopups);
+                if (window.DynamicEngine && typeof window.DynamicEngine.ingestGfx === "function") {
+                  window.DynamicEngine.ingestGfx(data.dynamicGfx || rawData.dynamicGfx || [], true);
+                }
+                if (window.CinematicFX && typeof window.CinematicFX.ingest === "function") {
+                  window.CinematicFX.ingest(data.cinematicFx || rawData.cinematicFx || [], true);
+                }
+                state.sfxCues.push(...newSfx);
+                state.cameraCues.push(...newCams);
+              } else {
+                state.brollCues = newBrolls;
+                state.popupCues = newPopups;
+                if (window.DynamicEngine && typeof window.DynamicEngine.ingestGfx === "function") {
+                  window.DynamicEngine.ingestGfx(data.dynamicGfx || rawData.dynamicGfx || [], false);
+                }
+                if (window.CinematicFX && typeof window.CinematicFX.ingest === "function") {
+                  window.CinematicFX.ingest(data.cinematicFx || rawData.cinematicFx || [], false);
+                }
+                state.sfxCues = newSfx;
+                state.cameraCues = newCams;
+              }
+              if (Array.isArray(data.musicEffects)) {
+                const newMfx = data.musicEffects
+                  .filter((fx) => fx && Number.isFinite(Number(fx.start)) && Number(fx.end) > Number(fx.start))
+                  .map((fx) => ({
+                    start: Math.max(0, Number(fx.start)),
+                    end: Number(fx.end),
+                    type: String(fx.type || "drop").toLowerCase(),
+                    freq: Number.isFinite(Number(fx.freq)) ? Math.max(120, Math.min(18000, Number(fx.freq))) : 420,
+                    gain: Number.isFinite(Number(fx.gain)) ? Math.max(0, Math.min(2.0, Number(fx.gain))) : (String(fx.type || "").toLowerCase() === "mute" ? 0.0 : String(fx.type || "").toLowerCase() === "swell" ? 1.32 : 0.06),
+                    fade: Number.isFinite(Number(fx.fade)) ? Math.max(0.02, Math.min(1.5, Number(fx.fade))) : 0.16
+                  }));
+                if (isAppendPart) state.musicEffects.push(...newMfx);
+                else state.musicEffects = newMfx;
+              } else if (!isAppendPart) {
+                state.musicEffects = [];
+              }
+              if (Array.isArray(data.arollClips) && data.arollClips.length) {
+                const _inAr = data.arollClips
+                  .filter((c) => Number(c.end) > Number(c.start))
+                  .map((c) => ({ ...c, start: Number(c.start), end: Number(c.end), speed: Number(c.speed) || 1, volume: c.volume != null ? Number(c.volume) : 1 }));
+                if (isAppendPart && Array.isArray(state.arollClips) && state.arollClips.length) {
+                  state.arollClips = [...state.arollClips, ..._inAr].sort((a, b) => a.start - b.start);
+                } else {
+                  state.arollClips = _inAr.sort((a, b) => a.start - b.start);
+                }
+                const _totD = Number(state.duration) || 0;
+                if (state.arollClips.length && _totD > 0) {
+                  if (state.arollClips[0].start > 5.0) {
+                    state.arollClips.unshift({ start: 0, end: state.arollClips[0].start, speed: 1, volume: 1 });
+                  }
+                  const _lastE = state.arollClips[state.arollClips.length - 1].end;
+                  if (_totD - _lastE > 0.5) {
+                    state.arollClips.push({ start: _lastE, end: _totD, speed: 1, volume: 1 });
+                  }
+                }
+              } else if (!isAppendPart || !state.arollClips.length) {
+                autoSegmentArollAtCues();
+              }
+              if (state.arollClips.length && state.brollCues.length) {
+                const filledGaps = [];
+                const sortedAr = [...state.arollClips].sort((a, b) => a.start - b.start);
+                state.brollCues.forEach((bc) => {
+                  const bs = Number(bc.start || 0), be = Number(bc.end || 0);
+                  if (be - bs <= 0.08) return;
+                  let cursor = bs;
+                  for (const ac of sortedAr) {
+                    if (ac.end <= cursor + 0.04) continue;
+                    if (ac.start >= be - 0.04) break;
+                    if (ac.start > cursor + 0.08) {
+                      filledGaps.push({ start: Number(cursor.toFixed(2)), end: Number(Math.min(be, ac.start).toFixed(2)), speed: 1, volume: 1 });
+                    }
+                    cursor = Math.max(cursor, ac.end);
+                  }
+                  if (be > cursor + 0.08) {
+                    filledGaps.push({ start: Number(cursor.toFixed(2)), end: Number(be.toFixed(2)), speed: 1, volume: 1 });
+                  }
+                });
+                if (filledGaps.length) {
+                  state.arollClips = [...state.arollClips, ...filledGaps].sort((a, b) => a.start - b.start);
+                }
+                const splitPts = [];
+                state.brollCues.forEach((bc) => {
+                  splitPts.push(Number(bc.start || 0), Number(bc.end || 0));
+                });
+                const nextAr = [];
+                state.arollClips.forEach((ac) => {
+                  const cs = Number(ac.start || 0), ce = Number(ac.end || 0);
+                  const pts = [cs, ...splitPts.filter((pt) => pt > cs + 0.05 && pt < ce - 0.05), ce].sort((a, b) => a - b);
+                  const uniq = [pts[0]];
+                  for (let pi = 1; pi < pts.length; pi++) {
+                    if (pts[pi] - uniq[uniq.length - 1] >= 0.05) uniq.push(pts[pi]);
+                  }
+                  if (uniq[uniq.length - 1] < ce - 0.02) uniq[uniq.length - 1] = ce;
+                  for (let pi = 0; pi < uniq.length - 1; pi++) {
+                    if (uniq[pi + 1] - uniq[pi] >= 0.05) {
+                      nextAr.push({ ...ac, start: Number(uniq[pi].toFixed(2)), end: Number(uniq[pi + 1].toFixed(2)) });
+                    }
+                  }
+                });
+                if (nextAr.length) state.arollClips = nextAr;
+              }
+              if (data.arollFraming && typeof data.arollFraming === "object" && state.arollClips.length) {
+                const af = data.arollFraming;
+                const afSc = typeof af.scale === "number" ? Math.max(1.0, Math.min(1.8, af.scale)) : 1.0;
+                state.arollClips.forEach((c) => {
+                  if (afSc > 1.02) {
+                    if (!c.scale) c.scale = afSc;
+                    if (typeof af.xPct === "number" && typeof c.xPct !== "number") c.xPct = Math.max(0.2, Math.min(0.8, af.xPct));
+                    if (typeof af.yPct === "number" && typeof c.yPct !== "number") c.yPct = Math.max(0.2, Math.min(0.8, af.yPct));
+                  }
+                });
+              }
+              if (Array.isArray(data.captions)) state.captionCues = data.captions;
+              if (state.aiColorGradeEnabled && !state.manualColorGrade) {
+                const rawCg = data.colorGrade || (data.styleLock && data.styleLock.colorGrade);
+                const cg = rawCg ? normalizeColorGrade(rawCg) : null;
+                if (cg) { state.colorGrade = cg; if (colorGradeSelect) colorGradeSelect.value = cg; }
+              }
+              if (typeof data.musicVolume === "number") musicVolSlider.value = String(data.musicVolume);
+              const rawMTracks = (Array.isArray(data.musicTracks) && data.musicTracks.length)
+                ? data.musicTracks
+                : ((data.musicTrack || data.musicMood) ? [{
+                    name: data.musicTrack || data.musicMood || "Background Underscore",
+                    source: data.musicSource || "Pixabay Music / YouTube Audio Library",
+                    sourceUrl: data.musicSourceUrl || "",
+                    start: 0,
+                    end: Math.max(1, state.duration || 30),
+                    clipStart: Number(data.musicClipStart || 0),
+                    clipEnd: Number(data.musicClipEnd || state.duration || 30),
+                    volume: typeof data.musicVolume === "number" ? data.musicVolume : 0.10,
+                  }] : []);
+              if (rawMTracks.length && !isAppendPart) {
+                state.musicClips = rawMTracks.map((mt, mi) => {
+                  const st = Math.max(0, Number(mt.start || 0));
+                  const en = Math.max(st + 0.5, Number(mt.end || state.duration || (st + 10)));
+                  const cs = Math.max(0, Number(mt.clipStart != null ? mt.clipStart : (mt.offset || 0)));
+                  const ce = Math.max(cs + 0.5, Number(mt.clipEnd != null ? mt.clipEnd : (cs + (en - st))));
+                  return {
+                    start: Number(st.toFixed(2)),
+                    end: Number(en.toFixed(2)),
+                    offset: Number(cs.toFixed(2)),
+                    clipStart: Number(cs.toFixed(2)),
+                    clipEnd: Number(ce.toFixed(2)),
+                    trackName: String(mt.name || mt.trackName || data.musicMood || `Track #${mi + 1}`),
+                    source: String(mt.source || "Pixabay Music / YouTube Audio Library"),
+                    sourceUrl: String(mt.sourceUrl || "").trim() || `https://pixabay.com/music/search/${encodeURIComponent(String(mt.name || mt.trackName || data.musicMood || "background music").trim())}/`,
+                    volume: Number.isFinite(Number(mt.volume)) ? Number(mt.volume) : (typeof data.musicVolume === "number" ? data.musicVolume : 0.10),
+                    decodedAudio: null,
+                  };
+                });
+              }
+              bindKitAssetsForRecipe(data);
+              if (!state.decodedMusic) await autoAttachSavedMusicForRecipe(data);
+              validateCues();
+              scheduleAutosave();
+              renderCueList();
+              renderTimeline();
+              resizeOverlay();
+              renderOverlayAt(mainVideo.currentTime || 0);
+              const allEnds = [...state.brollCues, ...state.popupCues, ...state.cameraCues].map((c) => Number(c.end) || 0);
+              const maxCueEnd = allEnds.length ? Math.max(...allEnds) : 0;
+              if (state.duration > 15 && maxCueEnd < state.duration - 10) {
+                showToast(`⚠️ Recipe covers till ${fmt(maxCueEnd)} / ${fmt(state.duration)}! Ask Gemini to continue ${fmt(maxCueEnd)}–${fmt(state.duration)}.`);
+              } else {
+                showToast(`${isAppendPart ? "Merged Part " + partNum + ": " : "Applied "} ${newBrolls.length} Media, ${newPopups.length} Text, ${newSfx.length} SFX`);
+              }
+              if (state.brollCues.some((b) => !resolveMediaForCue(b)) || (state.musicClips || []).some((m) => !m.decodedAudio && !state.decodedMusic)) {
+                setTimeout(() => openMaterialUploadCard(), 150);
+              }
+            };
+
+            if (Array.isArray(rawData.styles) && rawData.styles.length > 0) {
+              state.generatedStyles = rawData.styles;
+              const listEl = $("stylePickerList");
+              listEl.replaceChildren();
+              rawData.styles.forEach((st, idx) => {
+                const btn = document.createElement("button");
+                btn.className = "menu-tile";
+                btn.type = "button";
+                btn.style.width = "100%";
+                const bCnt = (st.broll || []).length, pCnt = (st.popups || []).length, zCnt = (st.cameraZoom || []).length;
+                btn.innerHTML = `<span class="menu-tile-title">${escapeHtml(st.styleName || ("Style " + (idx + 1)))}</span><span class="menu-tile-sub">${escapeHtml(st.vibe || "")} (${bCnt} Media · ${pCnt} Text · ${zCnt} Zoom)</span>`;
+                btn.onclick = async () => {
+                  await applyStyleObj(st);
+                  $("winStylePicker").classList.remove("open");
+                };
+                listEl.appendChild(btn);
+              });
+              closeAllStudioWindows();
+              $("winStylePicker").classList.add("open");
+            } else {
+              await applyStyleObj(rawData);
+              goToStep(3);
+            }
+          } catch (e) {
+            showToast("Invalid JSON: " + e.message);
+          }
+        });
+
+        
+        
+        // === Undo / Redo + Validation + IndexedDB Autosave ===
+        function makeHistorySnap() {
+          return JSON.stringify({
+            arollClips: state.arollClips,
+            brollCues: state.brollCues,
+            popupCues: state.popupCues,
+            sfxCues: state.sfxCues,
+            cameraCues: state.cameraCues,
+            captionCues: state.captionCues,
+            colorGrade: state.colorGrade,
+          });
+        }
+        function pushHistory() {
+          const snap = makeHistorySnap();
+          if (state.undoStack[state.undoStack.length - 1] === snap) return;
+          state.undoStack.push(snap);
+          if (state.undoStack.length > 35) state.undoStack.shift();
+          state.redoStack = [];
+          updateUndoButtons();
+          scheduleAutosave();
+        }
+        function updateUndoButtons() {
+          if (undoBtn) undoBtn.disabled = state.undoStack.length === 0;
+          if (redoBtn) redoBtn.disabled = state.redoStack.length === 0;
+        }
+        function applySnapshot(snapStr) {
+          const d = JSON.parse(snapStr);
+          if (Array.isArray(d.arollClips)) state.arollClips = d.arollClips;
+          state.brollCues = d.brollCues || [];
+          state.popupCues = d.popupCues || [];
+          state.sfxCues = d.sfxCues || [];
+          state.cameraCues = d.cameraCues || [];
+          if (Array.isArray(d.captionCues)) state.captionCues = d.captionCues;
+          if (d.colorGrade) { state.colorGrade = d.colorGrade; if (colorGradeSelect) colorGradeSelect.value = d.colorGrade; }
+          state.selectedCue = null;
+          renderCueList();
+          renderTimeline();
+          renderOverlayAt(mainVideo.currentTime || 0);
+          scheduleAutosave();
+        }
+        editSelCueBtn.addEventListener("click", () => { if (state.selectedCue) openCueEditor(); });
+        undoBtn.addEventListener("click", () => {
+          if (!state.undoStack.length) return;
+          const cur = makeHistorySnap();
+          state.redoStack.push(cur);
+          applySnapshot(state.undoStack.pop());
+          updateUndoButtons();
+          showToast("Undone");
+        });
+        redoBtn.addEventListener("click", () => {
+          if (!state.redoStack.length) return;
+          const cur = makeHistorySnap();
+          state.undoStack.push(cur);
+          applySnapshot(state.redoStack.pop());
+          updateUndoButtons();
+          showToast("Redone");
+        });
+        window.addEventListener("keydown", (e) => {
+          if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.target.isContentEditable)) return;
+          const k = e.key.toLowerCase();
+          if ((e.ctrlKey || e.metaKey) && k === "z" && !e.shiftKey) { e.preventDefault(); undoBtn.click(); }
+          else if ((e.ctrlKey || e.metaKey) && (k === "y" || (e.shiftKey && k === "z"))) { e.preventDefault(); redoBtn.click(); }
+          else if (e.code === "Space") { e.preventDefault(); if (!playBtn.disabled) playBtn.click(); }
+          else if (k === "f" && !e.ctrlKey && !e.metaKey) { e.preventDefault(); togglePreviewFullscreen(); }
+          else if ((k === "s" || k === "c") && !e.ctrlKey && !e.metaKey) { if (!tlCutBtn.disabled) tlCutBtn.click(); }
+          else if (k === "d" && !e.ctrlKey && !e.metaKey && state.selectedCue) { e.preventDefault(); ctxDupBtn.click(); }
+          else if ((e.key === "Delete" || e.key === "Backspace") && state.selectedCue) { e.preventDefault(); tlDelBtn.click(); }
+          else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            if (e.shiftKey && state.selectedCue) nudgeSelected(-0.2);
+            else if (state.duration) { const t = clampTimeToSelectedCue((mainVideo.currentTime || 0) - 0.1); mainVideo.currentTime = t; updateTimelinePlayhead(t); renderOverlayAt(t); }
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            if (e.shiftKey && state.selectedCue) nudgeSelected(0.2);
+            else if (state.duration) { const t = clampTimeToSelectedCue((mainVideo.currentTime || 0) + 0.1); mainVideo.currentTime = t; updateTimelinePlayhead(t); renderOverlayAt(t); }
+          } else if (e.key === "=" || e.key === "+") {
+            state.tlZoom = Math.min(20, state.tlZoom + 1); renderTimeline();
+          } else if (e.key === "-" || e.key === "_") {
+            state.tlZoom = Math.max(1, state.tlZoom - 1); renderTimeline();
+          } else if (e.key === "Home" && state.duration) {
+            e.preventDefault(); const t = clampTimeToSelectedCue(0); mainVideo.currentTime = t; updateTimelinePlayhead(t); renderOverlayAt(t);
+          } else if (e.key === "End" && state.duration) {
+            e.preventDefault(); const t = clampTimeToSelectedCue(state.duration); mainVideo.currentTime = t; updateTimelinePlayhead(t); renderOverlayAt(t);
+          } else if (e.key === "Escape") {
+            const wrap = document.querySelector(".stage-wrap.is-fs");
+            if (wrap) { wrap.classList.remove("is-fs"); setTimeout(() => { resizeOverlay(); renderOverlayAt(mainVideo.currentTime || 0); }, 60); }
+          }
+        });
+
+        // Desktop Workspace Bindings (Panel Toggles, Resizers, Ctrl+Wheel Zoom, Topbar Undo/Save)
+        if ($("deskToggleLeftBtn")) $("deskToggleLeftBtn").onclick = () => $("deskLeftPanel").classList.toggle("collapsed");
+        if ($("deskToggleRightBtn")) $("deskToggleRightBtn").onclick = () => $("deskRightPanel").classList.toggle("collapsed");
+        if ($("deskAddMediaBtn")) $("deskAddMediaBtn").onclick = () => brollInput.click();
+        if ($("deskUndoBtn")) $("deskUndoBtn").onclick = () => undoBtn.click();
+        if ($("deskRedoBtn")) $("deskRedoBtn").onclick = () => redoBtn.click();
+        if ($("deskImportProjBtn")) $("deskImportProjBtn").onclick = () => loadProjInput.click();
+        if ($("deskSaveProjBtn")) $("deskSaveProjBtn").onclick = () => saveProjBtn.click();
+        if ($("deskHelpBtn")) $("deskHelpBtn").onclick = () => showToast("Space: Play | S: Split | D: Dup | Del: Delete | Ctrl+Z: Undo | Ctrl+Wheel: Zoom");
+        if ($("projNameInp")) {
+          $("projNameInp").oninput = () => { state.projectName = $("projNameInp").value; scheduleAutosave(); };
+          $("projNameInp").onchange = async () => {
+            const nm = $("projNameInp").value.trim();
+            if (nm && isCapNative()) {
+              try { await renameProjectInStorage(state.projectId, nm); showToast(`Renamed folder to "${nm}" ✓`); } catch {}
+            }
+          };
+        }
+        const bindSideResizer = (resizerEl, panelEl, isRight) => {
+          if (!resizerEl || !panelEl) return;
+          resizerEl.addEventListener("pointerdown", (ev) => {
+            const startX = ev.clientX;
+            const startW = panelEl.getBoundingClientRect().width || 270;
+            const mv = (m) => {
+              const dx = isRight ? (startX - m.clientX) : (m.clientX - startX);
+              panelEl.style.width = Math.max(200, Math.min(440, startW + dx)) + "px";
+            };
+            const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
+            window.addEventListener("pointermove", mv);
+            window.addEventListener("pointerup", up);
+          });
+        };
+        bindSideResizer($("deskLeftResizer"), $("deskLeftPanel"), false);
+        bindSideResizer($("deskRightResizer"), $("deskRightPanel"), true);
+        tlScroll.addEventListener("wheel", (e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            const dir = e.deltaY < 0 ? 1 : -1;
+            const nextZ = Math.max(1, Math.min(20, state.tlZoom + dir));
+            if (nextZ !== state.tlZoom) { state.tlZoom = nextZ; renderTimeline(); }
+          }
+        }, { passive: false });
+
+        function autoSegmentArollAtCues() {
+          const dur = state.duration || mainVideo.duration || 0;
+          if (!dur || dur <= 0.5) return;
+          const cuts = [0, dur];
+          state.brollCues.forEach((b) => {
+            if (b.start > 0.3 && b.start < dur - 0.3) cuts.push(b.start);
+            if (b.end > 0.3 && b.end < dur - 0.3) cuts.push(b.end);
+          });
+          state.cameraCues.forEach((c) => {
+            if (c.start > 0.3 && c.start < dur - 0.3) cuts.push(c.start);
+            if (c.end > 0.3 && c.end < dur - 0.3) cuts.push(c.end);
+          });
+          cuts.sort((a, b) => a - b);
+          const merged = [0];
+          for (const pt of cuts) {
+            if (pt - merged[merged.length - 1] >= 0.05 && dur - pt >= 0.05) {
+              merged.push(Number(pt.toFixed(2)));
+            }
+          }
+          merged.push(Number(dur.toFixed(2)));
+          const prevClips = Array.isArray(state.arollClips) ? state.arollClips : [];
+          const copyKeys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "splitInnerX", "splitInnerY", "splitInnerZoom", "xPct", "yPct", "manualPos", "manualPip", "manualPipAt", "pipX", "pipY", "keyframes", "removed", "mask", "maskFeather", "cropT", "cropB", "cropL", "cropR"];
+          const segs = [];
+          const usedSrcTrans = new Set();
+          for (let i = 0; i < merged.length - 1; i++) {
+            if (merged[i + 1] > merged[i] + 0.1) {
+              const mid = (merged[i] + merged[i + 1]) * 0.5;
+              const srcClip = prevClips.find((pc) => mid >= pc.start - 0.02 && mid <= pc.end + 0.02) || null;
+              const seg = { start: merged[i], end: merged[i + 1] };
+              if (srcClip) {
+                copyKeys.forEach((k) => { if (srcClip[k] !== undefined) seg[k] = srcClip[k]; });
+                if (srcClip.transition !== undefined && !usedSrcTrans.has(srcClip)) {
+                  seg.transition = srcClip.transition;
+                  if (srcClip.manualTrans) seg.manualTrans = true;
+                  usedSrcTrans.add(srcClip);
+                }
+              }
+              segs.push(seg);
+            }
+          }
+          if (segs.length) state.arollClips = segs;
+        }
+
+
+        function syncManualFramingToOverlaps(srcKind, srcItem, mode = "pip") {
+          if (!srcItem) return;
+          const s0 = Number(srcItem.start || 0), e0 = Number(srcItem.end || 0);
+          const overlaps = (a, b) => Number(b.end || 0) > Number(a.start || 0) + 0.02 && Number(b.start || 0) < Number(a.end || 0) - 0.02;
+          if (mode === "pip") {
+            const pKeys = ["pipInnerX", "pipInnerY", "pipInnerZoom", "pipBoxScale", "pipX", "pipY", "pipBorderColor", "pipBorderWidth", "pipShape", "manualPip", "manualPipAt"];
+            const copyPip = (dst) => {
+              if (!dst || dst === srcItem) return;
+              pKeys.forEach((k) => { if (srcItem[k] !== undefined) dst[k] = srcItem[k]; });
+              dst.manualPip = true;
+              dst.manualPipAt = srcItem.manualPipAt || Date.now();
+            };
+            if (srcKind === "aroll") {
+              (state.brollCues || []).forEach((bc) => {
+                if (!overlaps(srcItem, bc)) return;
+                copyPip(bc);
+                (state.arollClips || []).forEach((ac) => { if (overlaps(bc, ac)) copyPip(ac); });
+              });
+            } else if (srcKind === "broll") {
+              (state.arollClips || []).forEach((ac) => { if (overlaps(srcItem, ac)) copyPip(ac); });
+            }
+          } else if (mode === "split") {
+            const sKeys = ["splitInnerX", "splitInnerY", "splitInnerZoom"];
+            const near = (a, b) => Number(b.end || 0) >= Number(a.start || 0) - 0.45 && Number(b.start || 0) <= Number(a.end || 0) + 0.45;
+            if (srcKind === "aroll") {
+              (state.brollCues || []).forEach((bc) => {
+                if (!near(srcItem, bc) || !(bc.layout || "").startsWith("split-")) return;
+                sKeys.forEach((k) => { if (srcItem[k] !== undefined) bc[k] = srcItem[k]; });
+                (state.arollClips || []).forEach((ac) => {
+                  if (ac !== srcItem && near(bc, ac)) {
+                    sKeys.forEach((k) => { if (srcItem[k] !== undefined) ac[k] = srcItem[k]; });
+                  }
+                });
+              });
+            } else if (srcKind === "broll" && (srcItem.layout || "").startsWith("split-")) {
+              (state.arollClips || []).forEach((ac) => {
+                if (!near(srcItem, ac)) return;
+                sKeys.forEach((k) => { if (srcItem[k] !== undefined) ac[k] = srcItem[k]; });
+              });
+            }
+          }
+        }
+
+        function validateCues() {
+          const maxD = state.duration > 0 ? state.duration : 9999;
+          const clampSpan = (c) => {
+            c.start = Math.max(0, Math.min(maxD - 0.1, Number(c.start) || 0));
+            c.end = Math.max(c.start + 0.1, Math.min(maxD, Number(c.end) || (c.start + 2.5)));
+            c.duration = Number((c.end - c.start).toFixed(2));
+          };
+          if (Array.isArray(state.arollClips)) state.arollClips.forEach(clampSpan);
+          state.brollCues.forEach(clampSpan);
+          state.popupCues.forEach(clampSpan);
+          ["top", "bottom"].forEach((posKey) => {
+            const grp = state.popupCues
+              .filter((p) => (p.position || "bottom") === posKey)
+              .sort((a, b) => a.start - b.start);
+            for (let i = 0; i < grp.length - 1; i++) {
+              if (grp[i].end > grp[i + 1].start - 0.05) {
+                grp[i].end = Math.max(grp[i].start + 0.1, Number((grp[i + 1].start - 0.05).toFixed(2)));
+                grp[i].duration = Number((grp[i].end - grp[i].start).toFixed(2));
+              }
+            }
+          });
+          state.cameraCues.forEach(clampSpan);
+          state.sfxCues.forEach((s) => { s.time = Math.max(0, Math.min(maxD, Number(s.time) || 0)); });
+        }
+
+        // IndexedDB Autosave
+        let autosaveTimer = 0;
+
+        function getGpuExportPlugin() {
+          const cap = window.Capacitor;
+          if (!cap) return null;
+          if (cap.Plugins && cap.Plugins.GpuExport) return cap.Plugins.GpuExport;
+          if (typeof cap.registerPlugin === "function") {
+            try { return cap.registerPlugin("GpuExport"); } catch {}
+          }
+          return null;
+        }
+        function isCapNative() {
+          const cap = window.Capacitor;
+          return Boolean(cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Filesystem);
+        }
+        function safeFsName(name, fallback) {
+          return String(name || fallback || "file").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64);
+        }
+        function blobToBase64(blob) {
+          return new Promise((res, rej) => {
+            const r = new FileReader();
+            r.onloadend = () => {
+              const s = String(r.result || "");
+              const i = s.indexOf(",");
+              res(i >= 0 ? s.slice(i + 1) : s);
+            };
+            r.onerror = rej;
+            r.readAsDataURL(blob);
+          });
+        }
+        async function writeNativeDocFile(relPath, blobOrText, isText = false) {
+          if (!isCapNative()) return null;
+          const fs = window.Capacitor.Plugins.Filesystem;
+          if (isText) {
+            await fs.writeFile({ path: relPath, data: String(blobOrText), directory: "DATA", encoding: "utf8", recursive: true });
+          } else if (blobOrText && typeof blobOrText.size === "number" && blobOrText.size > 3 * 1024 * 1024 && typeof fs.appendFile === "function") {
+            const CHUNK = 8 * 1024 * 1024;
+            for (let off = 0; off < blobOrText.size; off += CHUNK) {
+              const slice = blobOrText.slice(off, Math.min(blobOrText.size, off + CHUNK));
+              const b64 = await blobToBase64(slice);
+              if (off === 0) {
+                await fs.writeFile({ path: relPath, data: b64, directory: "DATA", recursive: true });
+              } else {
+                await fs.appendFile({ path: relPath, data: b64, directory: "DATA" });
+              }
+            }
+          } else {
+            const b64 = await blobToBase64(blobOrText);
+            await fs.writeFile({ path: relPath, data: b64, directory: "DATA", recursive: true });
+          }
+          const uriRes = await fs.getUri({ path: relPath, directory: "DATA" });
+          const uri = uriRes && uriRes.uri ? uriRes.uri : "";
+          const webUrl = uri && window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(uri) : "";
+          return { uri, webUrl, relPath };
+        }
+        async function resolveNativeDocUrl(relPath) {
+          if (!isCapNative() || !relPath) return null;
+          const fs = window.Capacitor.Plugins.Filesystem;
+          for (const dir of ["DATA", "DOCUMENTS"]) {
+            try {
+              await fs.stat({ path: relPath, directory: dir });
+              const uriRes = await fs.getUri({ path: relPath, directory: dir });
+              const uri = uriRes && uriRes.uri ? uriRes.uri : "";
+              const webUrl = uri && window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(uri) : "";
+              return { uri, webUrl };
+            } catch {}
+          }
+          return null;
+        }
+
+        async function saveBrollFilesToDB() {
+          if (!isCapNative()) return;
+          for (const f of state.brollFiles) {
+            if (!f.nativeRelPath && !f._savingNative && f.blob) {
+              f._savingNative = true;
+              try {
+                const ext = (f.name && f.name.includes(".")) ? safeFsName(f.name.split(".").pop(), f.isImage ? "png" : "mp4") : (f.isImage ? "png" : "mp4");
+                const rel = `ExecutorPro/Projects/${state.projectId}/broll_${f.id}.${ext}`;
+                const res = await writeNativeDocFile(rel, f.blob, false);
+                if (res) { f.nativeRelPath = rel; f.nativeUri = res.uri; }
+              } catch (e) { console.warn("Native broll save:", e); }
+              finally { f._savingNative = false; }
+            }
+          }
+        }
+
+        async function saveArollPersistent(file) {
+          if (!isCapNative() || !file) return;
+          try {
+            const ext = (file.name && file.name.includes(".")) ? safeFsName(file.name.split(".").pop(), "mp4") : "mp4";
+            const rel = `ExecutorPro/Projects/${state.projectId}/aroll_main.${ext}`;
+            if (state.arollRelPath && state.arollRelPath !== rel) {
+              await window.Capacitor.Plugins.Filesystem.deleteFile({ path: state.arollRelPath, directory: "DATA" }).catch(() => {});
+            }
+            const res = await writeNativeDocFile(rel, file, false);
+            if (res && res.uri) {
+              state.arollRelPath = rel;
+              state.arollNativeUri = res.uri;
+              if (window.Capacitor && window.Capacitor.convertFileSrc && mainVideo) {
+                const diskUrl = window.Capacitor.convertFileSrc(res.uri);
+                if (diskUrl && state.videoUrl !== diskUrl && (!state.videoUrl || state.videoUrl.startsWith("blob:") || mainVideo.readyState < 1)) {
+                  const prevUrl = state.videoUrl;
+                  const curT = Number(mainVideo.currentTime) || 0;
+                  const wasPlaying = !mainVideo.paused && !mainVideo.ended;
+                  state.videoUrl = diskUrl;
+                  const restoreAfterSwap = () => {
+                    mainVideo.removeEventListener("loadedmetadata", restoreAfterSwap);
+                    if (curT > 0.05 && Number.isFinite(mainVideo.duration) && curT < mainVideo.duration) {
+                      try { mainVideo.currentTime = curT; } catch {}
+                    }
+                    if (wasPlaying) mainVideo.play().catch(() => {});
+                    if (prevUrl && prevUrl.startsWith("blob:")) {
+                      try { URL.revokeObjectURL(prevUrl); } catch {}
+                    }
+                  };
+                  mainVideo.addEventListener("loadedmetadata", restoreAfterSwap, { once: true });
+                  mainVideo.src = diskUrl;
+                  mainVideo.load();
+                }
+              }
+              localStorage.setItem("executorActiveProjectId", state.projectId);
+              scheduleAutosave();
+              showToast(`Saved project "${state.projectName}" to Phone Storage ✓`);
+            }
+          } catch (e) { console.warn("Native A-Roll save error:", e); }
+        }
+
+        async function cleanWorkspaceAfterDownload() {
+          clearTimeout(autosaveTimer);
+          if (state.videoUrl && state.videoUrl.startsWith("blob:")) { try { URL.revokeObjectURL(state.videoUrl); } catch {} }
+          if (state.exportUrl) { try { URL.revokeObjectURL(state.exportUrl); } catch {} }
+          (state.brollFiles || []).forEach((bf) => { if (bf && bf.url && bf.url.startsWith("blob:")) { try { URL.revokeObjectURL(bf.url); } catch {} } });
+          state.videoUrl = ""; state.arollName = "A-Roll"; state.arollFile = null; state.arollRelPath = ""; state.arollNativeUri = ""; state.duration = 0;
+          state.decodedVoice = null; state._nativeDuckEnv = null; state.decodedMusic = null; state.musicRelPath = ""; state.musicName = ""; state.musicClips = []; state.musicBeats = []; state.waveformPeaks = null; state.audioExtracted = false; state.arollThumbUrl = null;
+          state.arollClips = []; state.brollCues = []; state.popupCues = [];
+          state.cameraCues = []; state.sfxCues = []; state.captionCues = []; state.editPlan = null;
+          state.brollFiles = [];
+          state.selectedCue = null; state.exportBlob = null; state.exportUrl = "";
+          state.undoStack = []; state.redoStack = [];
+          if (mainVideo) { try { mainVideo.pause(); mainVideo.removeAttribute("src"); mainVideo.load(); } catch {} }
+          if (exportPreviewVideo) { try { exportPreviewVideo.pause(); exportPreviewVideo.removeAttribute("src"); exportPreviewVideo.classList.remove("show"); } catch {} }
+          if (emptyState) emptyState.classList.remove("hidden");
+          state.musicEffects = [];
+          state.sfxMetaMap = {};
+          state.actualPartBounds = null;
+          state.partStyleLock = null;
+          state.activePartIdx = 0;
+          state.exactTranscript = "";
+          state.whisperWords = [];
+          state.includeWhisperInPrompt = false;
+          state.tsSourceMode = "gemini";
+          state.selectedEditorRef = "";
+          state.aiColorGradeEnabled = false;
+          state.topProgBar = false;
+          if (window.DynamicEngine && window.DynamicEngine.state) {
+            window.DynamicEngine.state.gfxList = [];
+            window.DynamicEngine.state.assets = {};
+          }
+          if (window.CinematicFX) {
+            window.CinematicFX.list = [];
+          }
+          if (window._pvState) {
+            window._pvState.parts = [];
+            window._pvState.idx = 0;
+            window._pvState.rawFull = "";
+          }
+          // Clear all workspace persistence keys (keep OTA credentials & reusable Style Library safe)
+          [
+            "executor_json_parts_v2",
+            "executor_dyn_v2_state",
+            "executor_parts_queue_v1",
+            "executor_part_style_lock_v1",
+            "executor_ui_prefs_v1",
+            "executorActiveProjectId",
+            "executorAiColorGrade",
+            "executorProStylePreset",
+          ].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+          if (window.executorJsonPartsQueue && typeof window.executorJsonPartsQueue.renderQueue === "function") {
+            try { window.executorJsonPartsQueue.renderQueue(); } catch {}
+          }
+          if (recipeInput) recipeInput.value = "";
+          if (srtTextarea) srtTextarea.value = "";
+          if (typeof userScriptInp !== "undefined" && userScriptInp) userScriptInp.value = "";
+          if ($("promptViewerText")) $("promptViewerText").value = "";
+          if ($("promptViewerPartsBar")) { $("promptViewerPartsBar").style.display = "none"; $("promptViewerPartsBar").replaceChildren(); }
+          if ($("promptPartsBar")) $("promptPartsBar").style.display = "none";
+          if ($("exportModal")) $("exportModal").classList.remove("open");
+          if (playBtn) playBtn.disabled = true;
+          if (exportBtn) exportBtn.disabled = true;
+          if (step4ExportBtn) step4ExportBtn.disabled = true;
+          if (timeLabel) timeLabel.textContent = "00:00.0 / 00:00.0";
+          if (brollCountLabel) brollCountLabel.textContent = "Media (#1, #2...): 0 loaded";
+          if (musicLabel) musicLabel.textContent = "Background Music: None";
+          if (step1VideoStatus) step1VideoStatus.textContent = "Waiting for A-Roll video...";
+          if (ratioLabel) ratioLabel.textContent = "No video";
+          renderMediaChipList(); renderCueList(); renderTimeline(); updateContextBar();
+          renderOverlayAt(0);
+          if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.clearAll === "function") {
+            try { await window.ExecutorAssetDB.clearAll(); } catch {}
+          }
+          showToast("Workspace fully reset ✓ (clean state)");
+        }
+
+        function buildProjectPayload() {
+          return {
+            version: 4,
+            projectId: state.projectId,
+            arollName: state.arollName,
+            arollRelPath: state.arollRelPath || "",
+            musicRelPath: state.musicRelPath || "",
+            musicName: state.musicName || "",
+            musicClips: state.musicClips || [],
+            recipeText: recipeInput.value,
+            userScript: userScriptInp ? userScriptInp.value : "",
+            srtText: srtTextarea ? srtTextarea.value : "",
+            arollClips: state.arollClips,
+            brollCues: state.brollCues,
+            popupCues: state.popupCues,
+            sfxCues: state.sfxCues,
+            cameraCues: state.cameraCues,
+            captionCues: state.captionCues,
+            editPlan: state.editPlan,
+            exactTranscript: state.exactTranscript,
+            whisperWords: state.whisperWords,
+            includeWhisperInPrompt: Boolean(state.includeWhisperInPrompt),
+            tsSourceMode: state.tsSourceMode || "gemini",
+            projectName: state.projectName || "Untitled Edit",
+            mediaTracks: state.mediaTracks,
+            textTracks: state.textTracks,
+            trackFlags: state.trackFlags,
+            activePartIdx: state.activePartIdx,
+            partStyleLock: state.partStyleLock,
+            activeStyleDna: state.activeStyleDna,
+            sfxMetaMap: state.sfxMetaMap || {},
+            musicEffects: Array.isArray(state.musicEffects) ? state.musicEffects : [],
+            dynamicGfx: (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) ? window.DynamicEngine.state.gfxList : [],
+            cinematicFx: (window.CinematicFX && Array.isArray(window.CinematicFX.list)) ? window.CinematicFX.list : [],
+            musicVol: musicVolSlider.value,
+            voiceVol: state.voiceVol,
+            sfxVol: state.sfxVol,
+            musicFadeIn: state.musicFadeIn,
+            musicFadeOut: state.musicFadeOut,
+            musicOffset: state.musicOffset,
+            duckRatio: state.duckRatio,
+            voiceEq: state.voiceEq,
+            vignette: state.vignette,
+            topProgBar: state.topProgBar,
+            watermark: state.watermark,
+            socialIg: state.socialIg,
+            socialFb: state.socialFb,
+            socialYt: state.socialYt,
+            capHighlight: state.capHighlight,
+            previewRatio: $("previewRatioSel") ? $("previewRatioSel").value : "auto",
+            exportRes: exportResSel ? exportResSel.value : "1080",
+            exportFps: exportFpsSel ? exportFpsSel.value : "24",
+            colorGrade: state.colorGrade,
+            clrBright: state.clrBright,
+            clrContrast: state.clrContrast,
+            clrSat: state.clrSat,
+            clrWarm: state.clrWarm,
+            pipBorderColor: state.pipBorderColor,
+            pipBorderWidth: state.pipBorderWidth,
+            expectedMedia: state.brollFiles.map((f) => ({ id: f.id, assignedCueId: f.assignedCueId || null, name: f.name, size: f.size || (f.blob ? f.blob.size : 0), isImage: Boolean(f.isImage), hasAlpha: Boolean(f.hasAlpha), nativeRelPath: f.nativeRelPath || "" })),
+            savedAt: Date.now(),
+          };
+        }
+
+        async function flushAutosaveNow() {
+          if (window._suppressAutosave) return;
+          clearTimeout(autosaveTimer);
+          autosaveTimer = 0;
+          const sp = $("saveStatusPill");
+          const projPayload = buildProjectPayload();
+          if (isCapNative() && (state.arollRelPath || state.brollCues.length || state.popupCues.length || recipeInput.value.trim())) {
+            try {
+              localStorage.setItem("executorActiveProjectId", state.projectId);
+              await writeNativeDocFile(`ExecutorPro/Projects/${state.projectId}/project.json`, JSON.stringify(projPayload), true);
+            } catch (e) { console.warn("Native project.json save:", e); }
+          }
+          if (sp) { sp.textContent = "Saved"; sp.classList.remove("saving"); }
+        }
+        function scheduleAutosave() {
+          if (window._suppressAutosave) return;
+          const sp = $("saveStatusPill");
+          if (sp) { sp.textContent = "Saving..."; sp.classList.add("saving"); }
+          clearTimeout(autosaveTimer);
+          autosaveTimer = setTimeout(flushAutosaveNow, 300);
+        }
+        document.addEventListener("visibilitychange", () => {
+          if (window._filePickerOpen) return;
+          if (document.visibilityState === "hidden" && !window._suppressAutosave && (state.videoUrl || state.brollCues.length || state.popupCues.length || recipeInput.value.trim())) {
+            flushAutosaveNow();
+          }
+        });
+        window.addEventListener("pagehide", () => {
+          if (window._filePickerOpen) return;
+          if (!window._suppressAutosave && (state.videoUrl || state.brollCues.length || state.popupCues.length || recipeInput.value.trim())) {
+            flushAutosaveNow();
+          }
+        });
+
+        async function renameProjectInStorage(oldPid, newNameRaw) {
+          const cleanName = String(newNameRaw || "").trim();
+          if (!cleanName) return false;
+          if (!isCapNative()) {
+            if (oldPid === state.projectId) {
+              state.projectName = cleanName;
+              if ($("projNameInp")) $("projNameInp").value = cleanName;
+            }
+            return true;
+          }
+          const fs = window.Capacitor.Plugins.Filesystem;
+          let targetPid = safeFsName(cleanName, oldPid);
+          if (targetPid !== oldPid) {
+            try {
+              await fs.stat({ path: `ExecutorPro/Projects/${targetPid}/project.json`, directory: "DATA" });
+              targetPid = `${targetPid}_${Date.now().toString(36).slice(-4)}`;
+            } catch {}
+          }
+          const pjRes = await fs.readFile({ path: `ExecutorPro/Projects/${oldPid}/project.json`, directory: "DATA", encoding: "utf8" });
+          const data = JSON.parse(pjRes.data);
+          const oldPrefix = `ExecutorPro/Projects/${oldPid}/`;
+          const newPrefix = `ExecutorPro/Projects/${targetPid}/`;
+          if (targetPid !== oldPid) {
+            await fs.rename({
+              from: `ExecutorPro/Projects/${oldPid}`,
+              to: `ExecutorPro/Projects/${targetPid}`,
+              directory: "DATA",
+              toDirectory: "DATA"
+            });
+          }
+          data.projectId = targetPid;
+          data.projectName = cleanName;
+          if (data.arollRelPath && data.arollRelPath.startsWith(oldPrefix)) {
+            data.arollRelPath = newPrefix + data.arollRelPath.slice(oldPrefix.length);
+          }
+          if (data.musicRelPath && data.musicRelPath.startsWith(oldPrefix)) {
+            data.musicRelPath = newPrefix + data.musicRelPath.slice(oldPrefix.length);
+          }
+          if (Array.isArray(data.expectedMedia)) {
+            data.expectedMedia.forEach((em) => {
+              if (em.nativeRelPath && em.nativeRelPath.startsWith(oldPrefix)) {
+                em.nativeRelPath = newPrefix + em.nativeRelPath.slice(oldPrefix.length);
+              }
+            });
+          }
+          data.savedAt = Date.now();
+          await writeNativeDocFile(`${newPrefix}project.json`, JSON.stringify(data), true);
+          if (oldPid === state.projectId) {
+            state.projectId = targetPid;
+            state.projectName = cleanName;
+            state.arollRelPath = data.arollRelPath || "";
+            state.musicRelPath = data.musicRelPath || "";
+            if ($("projNameInp")) $("projNameInp").value = cleanName;
+            localStorage.setItem("executorActiveProjectId", targetPid);
+            if (state.arollRelPath) {
+              const arRes = await resolveNativeDocUrl(state.arollRelPath);
+              if (arRes) state.arollNativeUri = arRes.uri;
+            }
+            state.brollFiles.forEach((bf) => {
+              if (bf.nativeRelPath && bf.nativeRelPath.startsWith(oldPrefix)) {
+                bf.nativeRelPath = newPrefix + bf.nativeRelPath.slice(oldPrefix.length);
+              }
+            });
+          }
+          return true;
+        }
+
+        async function applyLoadedProjectData(d) {
+          if (!d || typeof d !== "object") return false;
+          if (d.projectId) { state.projectId = d.projectId; localStorage.setItem("executorActiveProjectId", d.projectId); }
+          if (d.arollName) state.arollName = d.arollName;
+          state.arollRelPath = d.arollRelPath || "";
+          state.musicRelPath = d.musicRelPath || "";
+          state.musicName = d.musicName || "";
+          state.musicClips = Array.isArray(d.musicClips) ? d.musicClips : [];
+          if (d.recipeText != null) recipeInput.value = d.recipeText;
+          if (d.userScript != null && userScriptInp) userScriptInp.value = d.userScript;
+          if (d.srtText != null && srtTextarea) srtTextarea.value = d.srtText;
+          state.arollClips = Array.isArray(d.arollClips) ? d.arollClips : [];
+          state.brollCues = Array.isArray(d.brollCues) ? d.brollCues : [];
+          state.popupCues = Array.isArray(d.popupCues) ? d.popupCues : [];
+          state.sfxCues = Array.isArray(d.sfxCues) ? d.sfxCues : [];
+          state.cameraCues = Array.isArray(d.cameraCues) ? d.cameraCues : [];
+          state.captionCues = Array.isArray(d.captionCues) ? d.captionCues : [];
+          state.editPlan = d.editPlan || null;
+          state.exactTranscript = d.exactTranscript || "";
+          state.whisperWords = Array.isArray(d.whisperWords) ? d.whisperWords : [];
+          state.includeWhisperInPrompt = Boolean(d.includeWhisperInPrompt);
+          state.tsSourceMode = (d.tsSourceMode === "whisper" || d.tsSourceMode === "auto" || d.tsSourceMode === "gemini") ? d.tsSourceMode : "gemini";
+          state.projectName = d.projectName || "Untitled Edit";
+          if ($("projNameInp")) $("projNameInp").value = state.projectName;
+          if (d.mediaTracks) state.mediaTracks = d.mediaTracks;
+          if (d.textTracks) state.textTracks = d.textTracks;
+          if (d.trackFlags) state.trackFlags = d.trackFlags;
+          if (d.activePartIdx != null) state.activePartIdx = d.activePartIdx;
+          if (d.partStyleLock) state.partStyleLock = d.partStyleLock;
+          if (d.activeStyleDna) state.activeStyleDna = d.activeStyleDna;
+          if (d.sfxMetaMap && typeof d.sfxMetaMap === "object") state.sfxMetaMap = d.sfxMetaMap;
+          if (Array.isArray(d.musicEffects)) state.musicEffects = d.musicEffects;
+          if (Array.isArray(d.dynamicGfx) && window.DynamicEngine && typeof window.DynamicEngine.ingestGfx === "function") {
+            window.DynamicEngine.ingestGfx(d.dynamicGfx, false);
+          }
+          if (Array.isArray(d.cinematicFx) && window.CinematicFX && typeof window.CinematicFX.ingest === "function") {
+            window.CinematicFX.ingest(d.cinematicFx, false);
+          }
+          if (Array.isArray(d.musicClips)) state.musicClips = d.musicClips;
+          state.arollRelPath = d.arollRelPath || "";
+          state.musicRelPath = d.musicRelPath || "";
+          state.musicName = d.musicName || "";
+          if (d.musicVol != null) { musicVolSlider.value = d.musicVol; if ($("musicVolLbl")) $("musicVolLbl").textContent = `${Math.round((parseFloat(d.musicVol) || 0) * 100)}%`; }
+          if (d.voiceVol != null) { state.voiceVol = Number(d.voiceVol); if (voiceVolSlider) voiceVolSlider.value = String(d.voiceVol); if (voiceVolLbl) voiceVolLbl.textContent = state.voiceVol.toFixed(2); if (mainVideo) mainVideo.muted = state.voiceVol <= 0.001; }
+          if (d.sfxVol != null) { state.sfxVol = Number(d.sfxVol); if (sfxVolSlider) sfxVolSlider.value = String(d.sfxVol); if (sfxVolLbl) sfxVolLbl.textContent = state.sfxVol.toFixed(2); }
+          if (d.musicFadeIn != null) { state.musicFadeIn = Number(d.musicFadeIn); if (musicFadeInInp) musicFadeInInp.value = String(d.musicFadeIn); }
+          if (d.musicFadeOut != null) { state.musicFadeOut = Number(d.musicFadeOut); if (musicFadeOutInp) musicFadeOutInp.value = String(d.musicFadeOut); }
+          if (d.musicOffset != null) { state.musicOffset = Number(d.musicOffset); if (musicOffsetInp) musicOffsetInp.value = String(d.musicOffset); }
+          if (d.duckRatio != null) { state.duckRatio = Number(d.duckRatio); if (duckStrengthSel) duckStrengthSel.value = String(d.duckRatio); }
+          if (d.voiceEq) { state.voiceEq = d.voiceEq; if (voiceEqSel) voiceEqSel.value = d.voiceEq; }
+          if (d.vignette != null) state.vignette = Number(d.vignette);
+          if (d.topProgBar != null) { state.topProgBar = Boolean(d.topProgBar); if (progBarSel) progBarSel.value = state.topProgBar ? "1" : "0"; }
+          if (d.watermark != null) { state.watermark = d.watermark; if (watermarkInp) watermarkInp.value = d.watermark; }
+          if (d.socialIg != null) { state.socialIg = d.socialIg; if (socialIgInp) socialIgInp.value = d.socialIg; }
+          if (d.socialFb != null) { state.socialFb = d.socialFb; if (socialFbInp) socialFbInp.value = d.socialFb; }
+          if (d.socialYt != null) { state.socialYt = d.socialYt; if (socialYtInp) socialYtInp.value = d.socialYt; }
+          if (d.capHighlight) { state.capHighlight = d.capHighlight; if (capHighlightClr) capHighlightClr.value = d.capHighlight; }
+          if (d.previewRatio && $("previewRatioSel")) $("previewRatioSel").value = d.previewRatio;
+          if (d.exportRes && exportResSel) exportResSel.value = d.exportRes;
+          if (d.exportFps && exportFpsSel) exportFpsSel.value = d.exportFps;
+          if (d.colorGrade) { state.colorGrade = d.colorGrade; if (colorGradeSelect) colorGradeSelect.value = d.colorGrade; }
+          if (d.clrBright != null) state.clrBright = Number(d.clrBright);
+          if (d.clrContrast != null) state.clrContrast = Number(d.clrContrast);
+          if (d.clrSat != null) state.clrSat = Number(d.clrSat);
+          if (d.clrWarm != null) state.clrWarm = Number(d.clrWarm);
+          if (d.pipBorderColor) state.pipBorderColor = d.pipBorderColor;
+          if (d.pipBorderWidth != null) state.pipBorderWidth = Number(d.pipBorderWidth);
+
+          if (isCapNative()) {
+            state.brollFiles = [];
+            state.arollFile = null;
+            state.arollNativeUri = "";
+            if (d.arollRelPath) {
+              const arRes = await resolveNativeDocUrl(d.arollRelPath);
+              if (!arRes || !arRes.webUrl) {
+                showToast("Saved A-Roll video storage mein nahi mili — please reload video.");
+              } else {
+                state.arollNativeUri = arRes.uri;
+                state.videoUrl = arRes.webUrl;
+                emptyState.classList.add("hidden");
+                let arBlobFallbackDone = false;
+                const tryArBlobFallback = async () => {
+                  if (arBlobFallbackDone || (mainVideo.readyState >= 1 && !mainVideo.error && mainVideo.duration > 0)) return;
+                  arBlobFallbackDone = true;
+                  try {
+                    const resp = await fetch(arRes.webUrl);
+                    if (!resp.ok) return;
+                    const blob = await resp.blob();
+                    if (!blob || blob.size < 1024) return;
+                    const bUrl = URL.createObjectURL(blob);
+                    state.videoUrl = bUrl;
+                    state.arollFile = blob;
+                    mainVideo.src = bUrl;
+                    mainVideo.load();
+                  } catch (e) {
+                    console.warn("A-Roll blob fallback:", e);
+                    showToast("Saved A-Roll video load nahi ho payi — please reload video.");
+                  }
+                };
+                mainVideo.addEventListener("error", () => { tryArBlobFallback(); }, { once: true });
+                setTimeout(() => { if (mainVideo.readyState < 1 || !mainVideo.duration) tryArBlobFallback(); }, 2500);
+                mainVideo.src = arRes.webUrl;
+                mainVideo.load();
+                if (mainVideo.readyState >= 1 && mainVideo.duration > 0) onMainVideoReady();
+                setTimeout(async () => {
+                  try {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) {
+                      const resp = await fetch(arRes.webUrl);
+                      const ab = await resp.arrayBuffer();
+                      if (ab.byteLength <= 250 * 1024 * 1024) {
+                        const ctx = new AC();
+                        state.decodedVoice = await ctx.decodeAudioData(ab);
+                        computeWaveformPeaks();
+                        drawWaveform();
+                        if (ctx.close) await ctx.close().catch(() => {});
+                      }
+                    }
+                  } catch (e) { console.warn("Native A-Roll audio decode:", e); }
+                }, 900);
+              }
+            }
+            if (Array.isArray(d.expectedMedia)) {
+              for (const em of d.expectedMedia) {
+                if (!em.nativeRelPath) continue;
+                const brRes = await resolveNativeDocUrl(em.nativeRelPath);
+                if (!brRes || !brRes.webUrl) continue;
+                if (em.isImage) {
+                  const img = new Image();
+                  const entry = { id: em.id, assignedCueId: em.assignedCueId || null, name: em.name, size: em.size || 0, url: brRes.webUrl, nativeRelPath: em.nativeRelPath, nativeUri: brRes.uri, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: Boolean(em.hasAlpha) };
+                  img.src = brRes.webUrl;
+                  state.brollFiles.push(entry);
+                } else {
+                  const v = document.createElement("video");
+                  v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata"; v.src = brRes.webUrl;
+                  state.brollFiles.push({ id: em.id, assignedCueId: em.assignedCueId || null, name: em.name, size: em.size || 0, url: brRes.webUrl, nativeRelPath: em.nativeRelPath, nativeUri: brRes.uri, isImage: false, videoEl: v, imgEl: null });
+                }
+              }
+              brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
+              renderMediaChipList();
+            }
+            if (!d.musicRelPath && Array.isArray(state.musicClips) && state.musicClips.length && !state.decodedMusic) {
+              await autoAttachSavedMusicForRecipe({ musicTracks: state.musicClips.map((mc) => ({ ...mc, name: mc.trackName || d.musicName || "" })) });
+            }
+            if (d.musicRelPath) {
+              const mRes = await resolveNativeDocUrl(d.musicRelPath);
+              if (mRes && mRes.webUrl) {
+                try {
+                  const AC = window.AudioContext || window.webkitAudioContext;
+                  if (AC) {
+                    const mCtx = new AC();
+                    const ab = await (await fetch(mRes.webUrl)).arrayBuffer();
+                    state.decodedMusic = await mCtx.decodeAudioData(ab);
+                    musicLabel.textContent = `Music: ${d.musicName || "Saved Music"}`;
+                    if (!state.musicClips.length) {
+                      state.musicClips = [{ start: 0, end: Math.max(1, state.duration || state.decodedMusic.duration || 30), offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10 }];
+                    }
+                    detectMusicBeats();
+                    if (mCtx.close) await mCtx.close().catch(() => {});
+                  }
+                } catch {}
+              }
+            }
+            renderMediaChipList(); renderCueList(); renderTimeline(); renderOverlayAt(mainVideo.currentTime || 0);
+          }
+          return true;
+        }
+
+        async function renderProjectsList() {
+          const box = $("projectsListBox");
+          if (!box) return;
+          if (!isCapNative()) {
+            box.innerHTML = '<div class="row-sub">Phone Storage Multi-Project Manager APK me kaam karta hai (Documents/ExecutorPro/Projects/).</div>';
+            return;
+          }
+          box.innerHTML = '<div class="row-sub">Scanning phone storage...</div>';
+          const fs = window.Capacitor.Plugins.Filesystem;
+          try {
+            await fs.mkdir({ path: "ExecutorPro/Projects", directory: "DATA", recursive: true }).catch(() => {});
+            const dir = await fs.readdir({ path: "ExecutorPro/Projects", directory: "DATA" });
+            const files = (dir && dir.files) || [];
+            const projs = [];
+            for (const entry of files) {
+              const pid = typeof entry === "string" ? entry : entry.name;
+              if (!pid) continue;
+              try {
+                const pj = await fs.readFile({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DATA", encoding: "utf8" });
+                const data = JSON.parse(pj.data);
+                projs.push({ pid, data });
+              } catch {}
+            }
+            projs.sort((a, b) => (b.data.savedAt || 0) - (a.data.savedAt || 0));
+            box.replaceChildren();
+            if (!projs.length) {
+              box.innerHTML = '<div class="row-sub">Abhi koi saved project nahi hai. Video load karke kaam shuru karein — automatic save ho jayega.</div>';
+              return;
+            }
+            projs.forEach(({ pid, data }) => {
+              const isCur = pid === state.projectId;
+              const row = document.createElement("div");
+              row.className = "row-card";
+              const dt = data.savedAt ? new Date(data.savedAt).toLocaleString() : "";
+              row.innerHTML = `<div style="min-width:0;"><div class="row-title">${escapeHtml(data.projectName || pid)} ${isCur ? '<span class="plan-badge confirmed">Active</span>' : ''}</div><div class="row-sub">Folder: ${escapeHtml(pid)} · ${(data.brollCues || []).length} B-Rolls · ${escapeHtml(dt)}</div></div>`;
+              const btns = document.createElement("div");
+              btns.style.cssText = "display:flex;gap:5px;flex-shrink:0;";
+              if (!isCur) {
+                const openB = document.createElement("button");
+                openB.type = "button"; openB.className = "btn btn-accent"; openB.textContent = "Open";
+                openB.onclick = async () => {
+                  await flushAutosaveNow();
+                  await applyLoadedProjectData(data);
+                  closeAllStudioWindows();
+                  showToast(`Opened: ${data.projectName || pid}`);
+                };
+                btns.appendChild(openB);
+              }
+              const renB = document.createElement("button");
+              renB.type = "button"; renB.className = "btn"; renB.textContent = "✏️"; renB.title = "Rename Project & Storage Folder";
+              renB.onclick = async () => {
+                const nextNm = prompt("New Project Name:", data.projectName || pid);
+                if (!nextNm || !nextNm.trim() || nextNm.trim() === (data.projectName || pid)) return;
+                try {
+                  await renameProjectInStorage(pid, nextNm.trim());
+                  renderProjectsList();
+                  showToast(`Renamed to "${nextNm.trim()}" in Phone Storage ✓`);
+                } catch (err) {
+                  showToast("Rename failed: " + (err && err.message ? err.message : err));
+                }
+              };
+              btns.appendChild(renB);
+              const delB = document.createElement("button");
+              delB.type = "button"; delB.className = "btn btn-danger-soft"; delB.textContent = "🗑";
+              delB.onclick = async () => {
+                if (!confirm(`Delete project "${data.projectName || pid}" from phone storage?`)) return;
+                await fs.rmdir({ path: `ExecutorPro/Projects/${pid}`, directory: "DATA", recursive: true }).catch(() => {});
+                if (isCur) {
+                  state.projectId = "proj_" + Date.now().toString(36);
+                  localStorage.setItem("executorActiveProjectId", state.projectId);
+                  await cleanWorkspaceAfterDownload();
+                }
+                renderProjectsList();
+                showToast("Project deleted from phone storage");
+              };
+              btns.appendChild(delB);
+              row.appendChild(btns);
+              box.appendChild(row);
+            });
+          } catch (e) {
+            box.innerHTML = `<div class="row-sub">Storage read error: ${escapeHtml(e.message || e)}</div>`;
+          }
+        }
+
+        if ($("openProjectsBtn")) {
+          $("openProjectsBtn").onclick = () => {
+            closeAllStudioWindows();
+            $("winProjects").classList.add("open");
+            renderProjectsList();
+          };
+        }
+        if ($("createNewProjBtn")) {
+          $("createNewProjBtn").onclick = async () => {
+            await flushAutosaveNow();
+            const nm = ($("newProjNameInp") && $("newProjNameInp").value.trim()) || `Edit ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+            let pid = safeFsName(nm, "proj");
+            if (isCapNative()) {
+              try {
+                await window.Capacitor.Plugins.Filesystem.stat({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DATA" });
+                pid = `${pid}_${Date.now().toString(36).slice(-4)}`;
+              } catch {}
+            }
+            state.projectId = pid;
+            localStorage.setItem("executorActiveProjectId", state.projectId);
+            state.projectName = nm;
+            if ($("projNameInp")) $("projNameInp").value = nm;
+            await cleanWorkspaceAfterDownload();
+            if ($("newProjNameInp")) $("newProjNameInp").value = "";
+            closeAllStudioWindows();
+            showToast(`New project "${nm}" ready!`);
+          };
+        }
+
+        (async function restoreAutosave() {
+          if (!isCapNative()) return;
+          try {
+            const pid = localStorage.getItem("executorActiveProjectId");
+            if (pid) {
+              const fs = window.Capacitor.Plugins.Filesystem;
+              const pj = await fs.readFile({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DATA", encoding: "utf8" });
+              const parsed = JSON.parse(pj.data);
+              if (parsed && typeof parsed === "object") {
+                await applyLoadedProjectData(parsed);
+                showToast(`Loaded "${parsed.projectName || pid}" from Phone Storage ✓`);
+              }
+            }
+          } catch (e) { console.warn("Phone storage restore skipped:", e); }
+        })();
+
+        window.addEventListener("beforeunload", (e) => {
+          if (state.isBusy || state.brollCues.length || state.popupCues.length) {
+            e.preventDefault();
+            e.returnValue = "";
+          }
+        });
+        window.addEventListener("orientationchange", () => { setTimeout(() => { resizeOverlay(); renderTimeline(); }, 180); });
+        window.addEventListener("pagehide", () => {
+          if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+          if (state.exportUrl && state.exportUrl.startsWith("blob:")) URL.revokeObjectURL(state.exportUrl);
+          state.brollFiles.forEach((f) => {
+            if (f.bitmap && typeof f.bitmap.close === "function") f.bitmap.close();
+            if (f.url) URL.revokeObjectURL(f.url);
+          });
+        });
+
+        
+        
+        const copyBrollListBtn = $("copyBrollListBtn");
+        if (copyBrollListBtn) {
+          copyBrollListBtn.addEventListener("click", async () => {
+            let cues = state.brollCues;
+            if (!cues.length && recipeInput.value.trim()) {
+              try {
+                const m = recipeInput.value.trim().match(/\{[\s\S]*\}/);
+                if (m) cues = JSON.parse(m[0]).broll || [];
+              } catch {}
+            }
+            if (!cues.length) { showToast("No B-Rolls in recipe yet"); return; }
+            const lines = cues.map((b, i) => `#${b.brollIndex || (i + 1)} [${(b.mediaType || "image").toUpperCase()} - ${b.layout || "fullscreen"}] (${Number(b.start || 0).toFixed(1)}s-${Number(b.end || 0).toFixed(1)}s): ${b.description || "Visual"}`);
+            const ok = await copyTextReliable(lines.join("\n"));
+            showToast(ok ? `Copied ${lines.length} B-Roll prompts!` : "Copy failed");
+          });
+        }
+        const copyContinuePromptBtn = $("copyContinuePromptBtn");
+        if (copyContinuePromptBtn) {
+          copyContinuePromptBtn.addEventListener("click", () => {
+            const parts = (typeof getPromptParts === "function") ? getPromptParts() : [];
+            const raw = (recipeInput && recipeInput.value ? recipeInput.value.trim() : "");
+            const dynState = (window.DynamicEngine && window.DynamicEngine.state) ? window.DynamicEngine.state : null;
+            if (raw) {
+              try {
+                const m = raw.match(/\{[\s\S]*\}/);
+                if (!m) throw new Error("no json");
+                const parsed = JSON.parse(m[0]);
+                const obj = Array.isArray(parsed.styles) && parsed.styles.length ? parsed.styles[0] : parsed;
+                const allEnds = []
+                  .concat(Array.isArray(obj.broll) ? obj.broll.map((x) => Number(x && x.end) || 0) : [])
+                  .concat(Array.isArray(obj.popups) ? obj.popups.map((x) => Number(x && x.end) || 0) : [])
+                  .concat(Array.isArray(obj.dynamicGfx) ? obj.dynamicGfx.map((x) => Number(x && x.end) || 0) : []);
+                const maxEnd = allEnds.length ? Math.max(...allEnds) : 0;
+                const lockObj = Object.assign({}, obj.styleLock || {}, {
+                  lastPartEndSec: maxEnd,
+                  partIndex: Number(obj.partIndex) || 1,
+                  nextPartCue: obj.nextPartCue || "",
+                });
+                state.partStyleLock = lockObj;
+                try { localStorage.setItem("executor_part_style_lock_v1", JSON.stringify(lockObj)); } catch {}
+                if (dynState && Array.isArray(dynState.partsQueue)) {
+                  dynState.partsQueue.push(raw);
+                  try { localStorage.setItem("executor_parts_queue_v1", JSON.stringify(dynState.partsQueue)); } catch {}
+                  recipeInput.value = "";
+                }
+              } catch {
+                showToast("⚠️ Valid Part JSON paste karo pehle");
+                return;
+              }
+            }
+            const nextIdx = (dynState && Array.isArray(dynState.partsQueue) && dynState.partsQueue.length)
+              ? Math.min(dynState.partsQueue.length, Math.max(0, parts.length - 1))
+              : Math.min((Number(state.activePartIdx) || 0) + 1, Math.max(0, parts.length - 1));
+            state.activePartIdx = nextIdx;
+            if (typeof closeAllStudioWindows === "function") closeAllStudioWindows();
+            if (typeof renderPromptPartsBar === "function") renderPromptPartsBar();
+            const wp = $("winPrompt");
+            if (wp) wp.classList.add("open");
+            const np = parts[nextIdx];
+            showToast(np ? `Part ${nextIdx + 1} selected (${fmt(np.start)}–${fmt(np.end)}) — ab Prompt button dabao ✓` : `Part ${nextIdx + 1} selected — ab Prompt button dabao ✓`);
+          });
+        }
+
+        saveProjBtn.addEventListener("click", () => {
+          const payload = JSON.stringify({
+            version: 2,
+            arollName: state.arollName,
+            arollClips: state.arollClips,
+            broll: state.brollCues,
+            popups: state.popupCues,
+            sfx: state.sfxCues,
+            cameraZoom: state.cameraCues,
+            captions: state.captionCues,
+            colorGrade: state.colorGrade,
+            musicVolume: parseFloat(musicVolSlider.value) || 0.1,
+            recipeText: recipeInput.value,
+            expectedMedia: state.brollFiles.map((f) => ({ id: f.id, name: f.name, isImage: f.isImage })),
+          }, null, 2);
+          const blob = new Blob([payload], { type: "application/json" });
+          const u = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = u; a.download = "project.exproj";
+          document.body.appendChild(a); a.click();
+          setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 400);
+          showToast("Saved project.exproj (v2)");
+        });
+
+        loadProjInput.addEventListener("change", async () => {
+          const f = loadProjInput.files && loadProjInput.files[0];
+          if (!f) return;
+          try {
+            const txt = await f.text();
+            const parsed = JSON.parse(txt);
+            if (!parsed || typeof parsed !== "object") throw new Error("Invalid project object");
+            recipeInput.value = txt;
+            applyRecipeBtn.click();
+            if (Array.isArray(parsed.expectedMedia) && parsed.expectedMedia.length) {
+              const loadedNames = new Set(state.brollFiles.map((m) => m.name));
+              const missing = parsed.expectedMedia.filter((em) => !loadedNames.has(em.name)).map((em) => em.name);
+              if (missing.length) showToast(`Project loaded! Re-select missing media: ${missing.join(", ")}`);
+            }
+          } catch (err) {
+            console.warn("Load .exproj failed:", err);
+            showToast("Invalid .exproj file: " + (err.message || err));
+          }
+          loadProjInput.value = "";
+        });
+
+        
+        function detectMusicBeats() {
+          state.musicBeats = [];
+          if (!state.decodedMusic || !state.duration) return;
+          const ch = state.decodedMusic.getChannelData(0);
+          const sr = state.decodedMusic.sampleRate;
+          const win = Math.floor(sr * 0.12);
+          const energies = [];
+          for (let i = 0; i < ch.length; i += win) {
+            let s = 0;
+            const end = Math.min(ch.length, i + win);
+            for (let j = i; j < end; j += 16) s += Math.abs(ch[j]);
+            energies.push(s / Math.max(1, (end - i) / 16));
+          }
+          const avg = energies.reduce((a, b) => a + b, 0) / Math.max(1, energies.length);
+          let lastBeat = -1;
+          for (let k = 1; k < energies.length - 1; k++) {
+            const t = (k * win) / sr;
+            if (t > state.duration) break;
+            if (energies[k] > avg * 1.42 && energies[k] > energies[k - 1] && energies[k] >= energies[k + 1] && t - lastBeat > 0.35) {
+              state.musicBeats.push(Number(t.toFixed(2)));
+              lastBeat = t;
+            }
+          }
+        }
+
+        function computeWaveformPeaks() {
+          if (!state.decodedVoice) { state.waveformPeaks = null; return; }
+          const ch = state.decodedVoice.getChannelData(0);
+          const buckets = 2400;
+          const step = Math.max(1, Math.floor(ch.length / buckets));
+          const peaks = new Float32Array(buckets);
+          const innerStep = Math.max(1, Math.floor(step / 16));
+          let globalMax = 0.001;
+          for (let i = 0; i < buckets; i++) {
+            let max = 0;
+            const start = i * step;
+            for (let j = 0; j < step; j += innerStep) {
+              const v = Math.abs(ch[start + j] || 0);
+              if (v > max) max = v;
+            }
+            peaks[i] = max;
+            if (max > globalMax) globalMax = max;
+          }
+          state.waveformPeakMax = globalMax;
+          state.waveformPeaks = peaks;
+        }
+
+        function drawWaveform() {
+          if (!state.audioExtracted || !tlWaveform || (!state.decodedVoice && !state.waveformPeaks)) return;
+          if (!state.waveformPeaks && state.decodedVoice) computeWaveformPeaks();
+          const peaks = state.waveformPeaks;
+          if (!peaks) return;
+          const rect = tlWaveform.getBoundingClientRect();
+          const w = Math.max(100, Math.floor(rect.width || 300));
+          const h = Math.max(22, Math.floor(rect.height || 22));
+          tlWaveform.width = w;
+          tlWaveform.height = h;
+          const ctx = tlWaveform.getContext("2d");
+          ctx.clearRect(0, 0, w, h);
+          const tlDur = getTimelineDuration();
+          const vDur = (state.decodedVoice && state.decodedVoice.duration) || state.duration || 1;
+          const norm = Math.max(0.08, state.waveformPeakMax || 1);
+          const clips = (state.arollClips && state.arollClips.length) ? state.arollClips : [{ start: 0, end: state.duration || vDur }];
+          ctx.fillStyle = "#38bdf8";
+          for (let x = 0; x < w; x++) {
+            const t = (x / w) * tlDur;
+            if (t > vDur) break;
+            const inClip = clips.some((c) => t >= c.start && t <= c.end);
+            if (!inClip) continue;
+            const pIdx = Math.min(peaks.length - 1, Math.max(0, Math.floor((t / vDur) * peaks.length)));
+            const amp = Math.min(1, peaks[pIdx] / norm);
+            const bh = amp < 0.015 ? 1 : Math.max(2, amp * (h - 2));
+            ctx.fillRect(x, (h - bh) * 0.5, 1, bh);
+          }
+        }
+
+        async function extractOriginalAudio() {
+          if (!state.videoUrl) {
+            showToast("Upload a video first to extract audio");
+            return;
+          }
+          if (state.audioExtracted) {
+            state.audioExtracted = false;
+            renderTimeline();
+            updateContextBar();
+            showToast("Extracted audio track hidden");
+            return;
+          }
+          try {
+            if (!state.decodedVoice) {
+              showToast("Extracting original audio...");
+              const AC = window.AudioContext || window.webkitAudioContext;
+              const actx = new AC();
+              const buf = await (await fetch(state.videoUrl)).arrayBuffer();
+              state.decodedVoice = await actx.decodeAudioData(buf);
+              try { actx.close(); } catch {}
+            }
+            computeWaveformPeaks();
+            state.audioExtracted = true;
+            renderTimeline();
+            updateContextBar();
+            showToast("Original audio waves extracted ✓");
+          } catch (err) {
+            showToast("Could not decode audio from this video");
+          }
+        }
+
+        
+        function categorizeKitPath(relPath) {
+          const pLow = String(relPath || "").toLowerCase();
+          const parts = pLow.split("/");
+          const folder = parts.length > 1 ? parts.slice(0, -1).join("/") : "";
+          const name = parts[parts.length - 1] || "";
+          if (/\.(ttf|otf|woff2?)$/i.test(name) || folder.includes("font")) return "fonts";
+          if (folder.includes("sfx") || folder.includes("sound")) return "sfx";
+          if (folder.includes("music") || folder.includes("bgm") || folder.includes("track")) return "music";
+          if (folder.includes("graphic") || folder.includes("overlay") || folder.includes("sticker") || folder.includes("broll") || folder.includes("image") || /\.(png|jpe?g|webp|gif|mp4|mov|webm)$/i.test(name)) return "graphics";
+          if (/\.(mp3|wav|ogg|m4a)$/i.test(name)) return "music";
+          return null;
+        }
+
+        const KIT_ALIAS_KEY = "executorKitAliasesV1";
+        let kitAliases = {};
+        try { kitAliases = JSON.parse(localStorage.getItem(KIT_ALIAS_KEY) || "{}") || {}; } catch { kitAliases = {}; }
+        function saveKitAlias(queryStr, fileName) {
+          const k = tokenizeAssetWords(queryStr).slice(0, 4).join(" ");
+          if (!k || !fileName) return;
+          kitAliases[k] = fileName;
+          try { localStorage.setItem(KIT_ALIAS_KEY, JSON.stringify(kitAliases)); } catch {}
+        }
+
+        const KIT_SYN_GROUPS = [
+          ["gajar", "carrot", "carrots"],
+          ["chukunder", "beet", "beetroot"],
+          ["khun", "khoon", "blood", "hemoglobin"],
+          ["baal", "hair", "hairs"],
+          ["aankh", "aankhen", "eye", "eyes", "vision"],
+          ["dil", "heart", "heartbeat"],
+          ["paise", "paisa", "money", "cash", "rupee", "dollar", "wealth"],
+          ["dimaag", "brain", "mind", "think"],
+          ["swasth", "health", "healthy", "fitness", "gym", "workout"],
+          ["khana", "food", "diet", "meal", "fruit", "vegetable"],
+          ["pani", "water", "juice", "drink"],
+          ["chai", "tea", "coffee"],
+          ["mobile", "phone", "smartphone"],
+          ["teer", "arrow", "pointer"],
+          ["aag", "fire", "flame"],
+          ["tala", "lock", "security"],
+          ["ghadi", "clock", "watch", "time", "timer"],
+          ["dawai", "medicine", "pill", "doctor", "hospital"],
+          ["baby", "baccha", "child", "kid"],
+          ["sooraj", "sun", "sunlight"],
+          ["chaand", "moon", "night"],
+          ["kitaab", "book", "study", "notes"],
+          ["ghar", "home", "house"],
+          ["gaadi", "car", "vehicle"],
+          ["hawa", "wind", "whoosh", "swoosh"],
+          ["dhamaka", "boom", "explosion", "impact", "subdrop"],
+          ["kagaz", "paper", "rip", "tear"],
+          ["bell", "ding", "sparkle", "magic", "shutter", "camera"],
+        ];
+        const KIT_SYN_MAP = new Map();
+        KIT_SYN_GROUPS.forEach((grp) => grp.forEach((w) => KIT_SYN_MAP.set(w, grp)));
+
+        function tokenizeAssetWords(str) {
+          return String(str || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter((w) => w.length >= 3);
+        }
+
+        function findBestKitMatch(items, queryStr) {
+          if (!Array.isArray(items) || !items.length || !queryStr) return null;
+          const qLow = String(queryStr).trim().toLowerCase();
+          const exact = items.find((x) => x.name.toLowerCase() === qLow || x.name.replace(/\.[^.]+$/, "").toLowerCase() === qLow);
+          if (exact) return exact;
+
+          const qWords = tokenizeAssetWords(qLow);
+          const aliasKey = qWords.slice(0, 4).join(" ");
+          if (aliasKey && kitAliases[aliasKey]) {
+            const aliased = items.find((x) => x.name === kitAliases[aliasKey]);
+            if (aliased) return aliased;
+          }
+          if (!qWords.length) return null;
+
+          // Expand query words with Hinglish <-> English synonyms
+          const expandedQ = new Set(qWords);
+          qWords.forEach((qw) => {
+            const syns = KIT_SYN_MAP.get(qw);
+            if (syns) syns.forEach((sw) => expandedQ.add(sw));
+          });
+
+          let best = null, bestScore = 0;
+          for (const item of items) {
+            const fWords = item.keywords || tokenizeAssetWords(item.relPath || item.name);
+            let score = 0;
+            for (const qw of expandedQ) {
+              if (fWords.some((fw) => fw === qw || fw.includes(qw) || qw.includes(fw))) {
+                score += qWords.includes(qw) ? 2 : 1; // Exact language hit scores 2, synonym hit scores 1
+              }
+            }
+            if (score > bestScore) { bestScore = score; best = item; }
+          }
+          return bestScore >= 1 ? best : null;
+        }
+
+        async function indexLocalAssetFiles(fileList) {
+          const kit = { sfx: [], music: [], fonts: [], graphics: [] };
+          for (const f of Array.from(fileList || [])) {
+            const rel = f.webkitRelativePath || f.name;
+            const cat = categorizeKitPath(rel);
+            if (!cat) continue;
+            kit[cat].push({ name: f.name, relPath: rel, keywords: tokenizeAssetWords(rel), file: f });
+          }
+          state.assetKit = kit;
+          const summary = `${kit.sfx.length} SFX · ${kit.music.length} Music · ${kit.fonts.length} Fonts · ${kit.graphics.length} Graphics`;
+          if ($("kitStatusTitle")) $("kitStatusTitle").textContent = "Local Asset Folder Ready ✓";
+          if ($("kitStatusSub")) $("kitStatusSub").textContent = `${summary} (Unlimited on-demand)`;
+          showToast(`Indexed ${kit.sfx.length + kit.music.length + kit.fonts.length + kit.graphics.length} local assets ✓`);
+        }
+
+        if ($("pickKitFolderBtn")) {
+          $("pickKitFolderBtn").onclick = async () => {
+            if (typeof window.showDirectoryPicker === "function") {
+              try {
+                const dirHandle = await window.showDirectoryPicker({ mode: "read" });
+                // kit_dir_handle skipped (phone storage mode)
+                const collected = [];
+                const walk = async (handle, prefix) => {
+                  for await (const [name, child] of handle.entries()) {
+                    if (child.kind === "file") {
+                      const f = await child.getFile();
+                      Object.defineProperty(f, "webkitRelativePath", { value: `${prefix}/${name}`, configurable: true });
+                      collected.push(f);
+                    } else if (child.kind === "directory") {
+                      await walk(child, `${prefix}/${name}`);
+                    }
+                  }
+                };
+                await walk(dirHandle, dirHandle.name);
+                await indexLocalAssetFiles(collected);
+                return;
+              } catch (err) {
+                if (err && err.name === "AbortError") return;
+                console.warn("showDirectoryPicker fallback to webkitdirectory:", err);
+              }
+            }
+            if ($("kitFolderInput")) $("kitFolderInput").click();
+          };
+        }
+        if ($("kitFolderInput")) {
+          $("kitFolderInput").addEventListener("change", async () => {
+            const files = $("kitFolderInput").files;
+            if (files && files.length) await indexLocalAssetFiles(files);
+            $("kitFolderInput").value = "";
+          });
+        }
+
+        // Post-Paste Smart Matcher: matches Gemini's unrestricted plan against local folder on demand
+        async function bindKitAssetsForRecipe(data) {
+          const kit = state.assetKit || { sfx: [], music: [], fonts: [], graphics: [] };
+          const AC = window.AudioContext || window.webkitAudioContext;
+
+          // 1. On-demand FontFace loading ONLY for fonts used in popups
+          if (kit.fonts.length && Array.isArray(state.popupCues) && typeof FontFace !== "undefined") {
+            for (const p of state.popupCues) {
+              const fMatch = findBestKitMatch(kit.fonts, p.font);
+              if (fMatch && fMatch.file) {
+                const fam = fMatch.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");
+                if (!state.loadedFontNames.includes(fam)) {
+                  try {
+                    const face = new FontFace(fam, await fMatch.file.arrayBuffer());
+                    await face.load();
+                    document.fonts.add(face);
+                    state.loadedFontNames.push(fam);
+                  } catch (e) { console.warn("On-demand font load skipped:", fMatch.name, e); }
+                }
+                p.font = fam;
+              }
+            }
+          }
+
+          // 2. On-demand Background Music matching (by musicTrack or musicMood)
+          const mQuery = String(data.musicTrack || data.musicFile || data.musicMood || "").trim();
+          if (mQuery && kit.music.length) {
+            const matchM = findBestKitMatch(kit.music, mQuery);
+            if (matchM && matchM.file && AC) {
+              try {
+                const ctx = new AC();
+                state.decodedMusic = await ctx.decodeAudioData(await matchM.file.arrayBuffer());
+                musicLabel.textContent = `Music (Folder): ${matchM.name}`;
+                detectMusicBeats();
+                if (isCapNative() && matchM.file) { try { const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(matchM.name, "audio.mp3")}`; await writeNativeDocFile(rel, matchM.file, false); state.musicRelPath = rel; state.musicName = matchM.name; scheduleAutosave(); } catch {} }
+                if (ctx.close) await ctx.close().catch(() => {});
+              } catch (e) { console.warn("Kit music decode error:", e); }
+            }
+          }
+
+          // 3. On-demand SFX decoding ONLY for SFX referenced in cues
+          if (kit.sfx.length && AC) {
+            const neededSfx = new Set([
+              ...(state.sfxCues || []).map((x) => x.type),
+              ...(state.brollCues || []).map((x) => x.sfx),
+              ...(state.popupCues || []).map((x) => x.sfx),
+            ].filter((x) => x && x !== "none"));
+            let sfxCtx = null;
+            for (const sName of neededSfx) {
+              const key = String(sName).toLowerCase();
+              if (state.decodedSfxMap[key]) continue;
+              const matchS = findBestKitMatch(kit.sfx, sName);
+              if (matchS && matchS.file && matchS.file.size <= 8 * 1024 * 1024) {
+                try {
+                  if (!sfxCtx) sfxCtx = new AC();
+                  const buf = await sfxCtx.decodeAudioData(await matchS.file.arrayBuffer());
+                  state.decodedSfxMap[key] = buf;
+                } catch (e) { console.warn("On-demand SFX decode skipped:", matchS.name, e); }
+              }
+            }
+            if (sfxCtx && sfxCtx.close) await sfxCtx.close().catch(() => {});
+          }
+
+          // 4. On-demand Graphics/B-Roll keyword matching against folder
+          if (kit.graphics.length && Array.isArray(state.brollCues)) {
+            let kitBound = 0;
+            state.brollCues.forEach((cue) => {
+              if (cue.brollId) return;
+              const matchG = findBestKitMatch(kit.graphics, cue.assetName || cue.description || cue.searchQuery);
+              if (!matchG || !matchG.file) return;
+              let existing = state.brollFiles.find((bf) => bf.name === matchG.name);
+              if (!existing) {
+                const f = matchG.file;
+                const url = URL.createObjectURL(f);
+                const isImg = f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(f.name);
+                const id = makeUid();
+                if (isImg) {
+                  const img = new Image();
+                  existing = { id, name: f.name, url, blob: f, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: false };
+                  img.onload = () => {
+                    try {
+                      const ac = document.createElement("canvas"); ac.width = 48; ac.height = 48;
+                      const ax = ac.getContext("2d"); ax.drawImage(img, 0, 0, 48, 48);
+                      const d = ax.getImageData(0, 0, 48, 48).data;
+                      for (let i = 3; i < d.length; i += 4) { if (d[i] < 240) { existing.hasAlpha = true; break; } }
+                    } catch {}
+                  };
+                  img.src = url;
+                  if (typeof createImageBitmap === "function") createImageBitmap(f).then((bmp) => { existing.bitmap = bmp; }).catch(() => {});
+                } else {
+                  const v = document.createElement("video");
+                  v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata"; v.src = url;
+                  existing = { id, name: f.name, url, blob: f, isImage: false, videoEl: v, imgEl: null };
+                }
+                state.brollFiles.push(existing);
+              }
+              cue.brollId = existing.id;
+              cue.brollIndex = state.brollFiles.indexOf(existing) + 1;
+              cue.matchedFromKit = true;
+              cue.status = "confirmed";
+              kitBound++;
+            });
+            if (kitBound) {
+              brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
+              renderMediaChipList();
+              saveBrollFilesToDB();
+            }
+          }
+        }
+
+        function renderMediaChipList() {
+          if (!mediaChipList) return;
+          mediaChipList.replaceChildren();
+          state.brollFiles.forEach((f, idx) => {
+            const row = document.createElement("div");
+            row.className = "media-chip";
+            row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>#${idx + 1}</b> [${f.isImage ? "IMG" : "VID"}] ${escapeHtml(f.name)}</span>`;
+            const del = document.createElement("button");
+            del.className = "cue-ed-btn";
+            del.style.color = "#f87171";
+            del.textContent = "×";
+            del.onclick = () => {
+              if (f.bitmap && typeof f.bitmap.close === "function") f.bitmap.close();
+              if (f.url) URL.revokeObjectURL(f.url);
+              state.brollFiles.splice(idx, 1);
+              brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
+              renderMediaChipList();
+              saveBrollFilesToDB();
+              renderOverlayAt(mainVideo.currentTime || 0);
+            };
+            row.appendChild(del);
+            mediaChipList.appendChild(row);
+          });
+          const dml = $("deskMediaList");
+          if (dml) {
+            dml.replaceChildren();
+            if (!state.brollFiles.length) {
+              dml.innerHTML = '<div class="row-sub">No B-Roll images/PNGs loaded yet.</div>';
+            } else {
+              state.brollFiles.forEach((f, idx) => {
+                const c = document.createElement("div");
+                c.className = "media-chip";
+                c.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>#${idx + 1}</b> ${escapeHtml(f.name)}</span>`;
+                const del = document.createElement("button");
+                del.className = "cue-ed-btn"; del.style.color = "#f87171"; del.textContent = "×";
+                del.onclick = () => {
+                  if (f.bitmap && typeof f.bitmap.close === "function") f.bitmap.close();
+                  if (f.url) URL.revokeObjectURL(f.url);
+                  state.brollFiles.splice(idx, 1);
+                  brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
+                  renderMediaChipList();
+                  renderOverlayAt(mainVideo.currentTime || 0);
+                };
+                c.appendChild(del);
+                dml.appendChild(c);
+              });
+            }
+          }
+        }
+
+        
+        state.arollThumbUrl = null;
+        async function generateArollThumbs() {
+          if (window._generatingArThumb || state.arollThumbUrl) return;
+          window._generatingArThumb = true;
+          if (!state.videoUrl || !state.duration) return;
+          let v = null;
+          try {
+            v = document.createElement("video");
+            v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = state.videoUrl;
+            v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
+            document.body.appendChild(v);
+            v.load();
+            await new Promise((res, rej) => {
+              const ok = () => { if (v.readyState >= 2 && v.videoWidth > 0) res(); };
+              v.addEventListener("loadeddata", ok, { once: true });
+              v.addEventListener("canplay", ok, { once: true });
+              v.addEventListener("error", rej, { once: true });
+              setTimeout(res, 3500);
+            });
+            if (v.readyState < 2 || !v.videoWidth) return;
+            const frames = 4;
+            const fw = 54, fh = 36;
+            const c = document.createElement("canvas");
+            c.width = fw * frames; c.height = fh;
+            const cx = c.getContext("2d");
+            for (let i = 0; i < frames; i++) {
+              const t = (i + 0.3) * (state.duration / frames);
+              await seekVideoElement(v, t);
+              await new Promise((r) => requestAnimationFrame(r));
+              try { cx.drawImage(v, i * fw, 0, fw, fh); } catch {}
+            }
+            state.arollThumbUrl = c.toDataURL("image/jpeg", 0.72);
+            renderTimeline();
+          } catch {} finally {
+            if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); } catch {} }
+          }
+        }
+        function ensureMediaThumb(fileObj) {
+          if (!fileObj || fileObj.thumbUrl || fileObj.thumbLoading || fileObj.thumbFailed) return;
+          fileObj.thumbLoading = true;
+          if (fileObj.isImage) {
+            fileObj.thumbUrl = fileObj.url;
+            fileObj.thumbLoading = false;
+            return;
+          }
+          let v = null;
+          const cleanup = () => {
+            fileObj.thumbLoading = false;
+            if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); } catch {} }
+          };
+          try {
+            v = document.createElement("video");
+            v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = fileObj.url;
+            v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
+            document.body.appendChild(v);
+            v.load();
+            const timer = setTimeout(() => { fileObj.thumbFailed = true; cleanup(); }, 4500);
+            v.onerror = () => { clearTimeout(timer); fileObj.thumbFailed = true; cleanup(); };
+            v.onloadeddata = async () => {
+              clearTimeout(timer);
+              try {
+                await seekVideoElement(v, Math.min(0.5, (v.duration || 1) * 0.25));
+                await new Promise((r) => requestAnimationFrame(r));
+                const c = document.createElement("canvas");
+                c.width = 48; c.height = 34;
+                c.getContext("2d").drawImage(v, 0, 0, 48, 34);
+                fileObj.thumbUrl = c.toDataURL("image/jpeg", 0.72);
+                renderTimeline();
+              } catch (err) {
+                console.warn("Media thumb error:", err);
+                fileObj.thumbFailed = true;
+              } finally {
+                cleanup();
+              }
+            };
+          } catch (err) {
+            console.warn("Media thumb init error:", err);
+            fileObj.thumbFailed = true;
+            cleanup();
+          }
+        }
+
+        let isSyncingScroll = false;
+        
+        // === Captions (.srt), Voice EQ, Vignette, Watermark, Progress Bar & 1-Tap Style Presets ===
+        
+        // === Cloudflare Worker Client (Exact Whisper Timestamps + Vision Layout Verify) ===
+        function enforceSameFrameCardShape(list) {
+          if (!Array.isArray(list) || list.length < 2) return list;
+          const isCardCue = (c) => c && (c.mediaType === "png" || c.layout === "card-square" || c.layout === "overlay");
+          const cardIdxs = [];
+          list.forEach((c, i) => { if (isCardCue(c)) cardIdxs.push(i); });
+          if (cardIdxs.length < 2) return list;
+          const visited = new Set();
+          for (const startIdx of cardIdxs) {
+            if (visited.has(startIdx)) continue;
+            const queue = [startIdx];
+            const group = [];
+            visited.add(startIdx);
+            while (queue.length) {
+              const cur = queue.shift();
+              group.push(cur);
+              const a = list[cur];
+              const aS = Number(a.start || 0), aE = Number(a.end || aS + 0.1);
+              for (const other of cardIdxs) {
+                if (visited.has(other)) continue;
+                const b = list[other];
+                const bS = Number(b.start || 0), bE = Number(b.end || bS + 0.1);
+                if (aS < bE + 0.05 && bS < aE + 0.05) {
+                  visited.add(other);
+                  queue.push(other);
+                }
+              }
+            }
+            if (group.length > 1) {
+              group.sort((i1, i2) => Number(list[i1].start || 0) - Number(list[i2].start || 0));
+              const first = list[group[0]];
+              const wantCircle = first.mask === "circle" || first.layout === "pip-circle";
+              group.forEach((gi) => {
+                const c = list[gi];
+                if (wantCircle) {
+                  c.mask = "circle";
+                  if (c.layout === "card-square") c.layout = "overlay";
+                } else {
+                  if (c.mask === "circle") c.mask = "rounded";
+                }
+              });
+            }
+          }
+          return list;
+        }
+                function validateEditPlan(raw, options = {}) {
+          if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Plan must be a JSON object");
+          const fromAI = Boolean(options.fromAI);
+          const validLayouts = new Set(["fullscreen", "overlay", "card-square", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"]);
+          const validPopupStyles = new Set(["kinetic", "editorial", "editorial-stack", "minimal", "badge", "hook", "callout", "cta", "social", "stat", "quote", "checklist", "hero", "script-mix", "serif-mix", "contrast", "glow", "marker", "gradient", "outline-mix", "shadow-3d", "glass", "underline-fx", "bracket", "mint-hero", "donut-stat"]);
+          const validPopupPos = new Set(["top", "top-left", "top-right", "bottom", "bottom-left", "bottom-right", "center"]);
+          const validSfx = new Set(["whoosh", "swoosh", "pop", "click", "boom", "rise", "ding", "glitch", "snap", "paper", "rip", "shutter", "bell", "subdrop", "sparkle", "none"]);
+          const maxD = state.duration > 0 ? state.duration : 9999;
+
+          const brollSlots = (Array.isArray(raw.broll) ? raw.broll : []).map((b) => {
+            if (!b || typeof b !== "object") return null;
+            const rawSt = Number(b.start);
+            const st = Number.isFinite(rawSt) ? Math.max(0, Math.min(maxD - 0.1, rawSt)) : 0;
+            const rawEnd = Number(b.end);
+            const rawDur = Number(b.duration);
+            const fallbackDur = Number.isFinite(rawDur) && rawDur > 0.1 ? Math.min(60, rawDur) : 3;
+            const en = Number.isFinite(rawEnd) && rawEnd > st + 0.1 ? Math.min(maxD, rawEnd) : Math.min(maxD, st + fallbackDur);
+            const safeLocal = (!fromAI && b.brollId) ? state.brollFiles.find((f) => f.id === b.brollId) : null;
+            const safeCueId = (!fromAI && typeof b.cueId === "string" && /^[a-zA-Z0-9_-]{3,40}$/.test(b.cueId)) ? b.cueId : makeUid();
+            const selectedAsset = safeLocal ? { source: "local", id: safeLocal.id, name: safeLocal.name } : null;
+            const desc = String(b.description || "Visual shot").slice(0, 180);
+            const sq = String(b.searchQuery || desc).trim().slice(0, 100);
+            return {
+              cueId: safeCueId,
+              start: Number(st.toFixed(2)),
+              end: Number(Math.max(st + 0.1, en).toFixed(2)),
+              duration: Number((Math.max(st + 0.1, en) - st).toFixed(2)),
+              track: Math.max(0, Math.min(5, parseInt(b.track, 10) || 0)),
+              mediaType: b.mediaType === "png" ? "png" : (b.mediaType === "video" ? "video" : "image"),
+              layout: validLayouts.has(b.layout) ? b.layout : "fullscreen",
+              position: String(b.position || "top-right"),
+              mask: String(b.mask || "none"),
+              motion: String(b.motion || "zoom-in"),
+              transition: String(b.transition || "fade"),
+              sfx: ((b.mediaType === "png" || (b.transition && b.transition !== "cut" && b.transition !== "fade" && b.transition !== "dissolve" && b.transition !== "none")) && validSfx.has(b.sfx)) ? b.sfx : "none",
+              description: desc,
+              searchQuery: sq,
+              purpose: String(b.purpose || "Supports spoken context").slice(0, 180),
+              notes: String(b.notes || "").slice(0, 180),
+              status: selectedAsset ? "confirmed" : (sq ? "suggested" : "missing"),
+              approved: b.approved !== false,
+              selectedAsset,
+            };
+          }).filter(Boolean);
+
+          enforceSameFrameCardShape(brollSlots);
+          return {
+            planId: makeUid(),
+            executedHash: null,
+            hasTranscript: Boolean(state.exactTranscript),
+            hasFrames: Boolean(raw._hasFrames),
+            broll: brollSlots,
+            popups: (Array.isArray(raw.popups) ? raw.popups : []).map((p) => {
+              if (!p || typeof p !== "object") return null;
+              const st = Number.isFinite(Number(p.start)) ? Math.max(0, Math.min(maxD - 0.1, Number(p.start))) : 0;
+              const en = Number.isFinite(Number(p.end)) && Number(p.end) > st + 0.1 ? Math.min(maxD, Number(p.end)) : Math.min(maxD, st + 2.5);
+              return {
+                ...p,
+                cueId: makeUid(),
+                start: Number(st.toFixed(2)),
+                end: Number(en.toFixed(2)),
+                track: Math.max(0, Math.min(5, parseInt(p.track, 10) || 0)),
+                title: String(p.title || "").slice(0, 80),
+                subtitle: String(p.subtitle || "").slice(0, 120),
+                style: validPopupStyles.has(p.style) ? p.style : "badge",
+                position: validPopupPos.has(p.position) ? p.position : "bottom",
+                anim: String(p.anim || "pop"),
+                font: String(p.font || "Inter"),
+                textColor: /^#[0-9a-fA-F]{3,6}$/.test(String(p.textColor || "")) ? p.textColor : "",
+                bgColor: /^#[0-9a-fA-F]{3,6}$/.test(String(p.bgColor || "")) ? p.bgColor : "",
+                highlightColor: /^#[0-9a-fA-F]{3,6}$/.test(String(p.highlightColor || "")) ? p.highlightColor : "",
+                strokeColor: /^#[0-9a-fA-F]{3,6}$/.test(String(p.strokeColor || "")) ? p.strokeColor : "",
+                shadowColor: /^#[0-9a-fA-F]{3,6}$/.test(String(p.shadowColor || "")) ? p.shadowColor : "",
+                sfx: validSfx.has(p.sfx) ? p.sfx : "none",
+                approved: p.approved !== false,
+              };
+            }).filter(Boolean),
+            sfx: (Array.isArray(raw.sfx) ? raw.sfx : []).map((sx) => {
+              if (!sx || typeof sx !== "object") return null;
+              const tm = Number.isFinite(Number(sx.time)) ? Math.max(0, Math.min(maxD, Number(sx.time))) : 0;
+              return {
+                time: Number(tm.toFixed(2)),
+                type: validSfx.has(sx.type) && sx.type !== "none" ? sx.type : "pop",
+                approved: sx.approved !== false,
+              };
+            }).filter(Boolean),
+            cameraZoom: (Array.isArray(raw.cameraZoom) ? raw.cameraZoom : []).map((z) => {
+              if (!z || typeof z !== "object") return null;
+              const st = Number.isFinite(Number(z.start)) ? Math.max(0, Math.min(maxD - 0.1, Number(z.start))) : 0;
+              const en = Number.isFinite(Number(z.end)) && Number(z.end) > st + 0.1 ? Math.min(maxD, Number(z.end)) : Math.min(maxD, st + 3);
+              const inten = Number(z.intensity);
+              return {
+                start: Number(st.toFixed(2)),
+                end: Number(en.toFixed(2)),
+                effect: ["push-in", "punch-in", "punch-out", "pull-out"].includes(z.effect) ? z.effect : "push-in",
+                intensity: Number.isFinite(inten) ? Math.max(1.0, Math.min(1.35, inten)) : 1.12,
+              };
+            }).filter(Boolean),
+            musicTracks: (Array.isArray(raw.musicTracks) && raw.musicTracks.length ? raw.musicTracks : (raw.musicTrack || raw.musicMood ? [{
+              name: raw.musicTrack || raw.musicMood || "Clean Underscore",
+              source: raw.musicSource || "Pixabay Music / YouTube Audio Library",
+              start: 0,
+              end: dur || 30,
+              clipStart: Number(raw.musicClipStart || 0),
+              clipEnd: Number(raw.musicClipEnd || (dur || 30)),
+              volume: Number.isFinite(Number(raw.musicVolume)) ? Number(raw.musicVolume) : 0.10,
+            }] : [])).map((mt, mi) => {
+              const st = Math.max(0, Number(mt.start || 0));
+              const en = Math.max(st + 0.5, Number(mt.end || dur || (st + 10)));
+              const cs = Math.max(0, Number(mt.clipStart != null ? mt.clipStart : (mt.offset || 0)));
+              const ce = Math.max(cs + 0.5, Number(mt.clipEnd != null ? mt.clipEnd : (cs + (en - st))));
+              return {
+                idx: mi,
+                name: String(mt.name || mt.trackName || raw.musicMood || `Track #${mi + 1}`).slice(0, 100),
+                source: String(mt.source || "Pixabay Music / YouTube Audio Library").slice(0, 140),
+                start: Number(st.toFixed(2)),
+                end: Number(en.toFixed(2)),
+                clipStart: Number(cs.toFixed(2)),
+                clipEnd: Number(ce.toFixed(2)),
+                volume: Number.isFinite(Number(mt.volume)) ? Math.max(0, Math.min(1.5, Number(mt.volume))) : (Number.isFinite(Number(raw.musicVolume)) ? Math.max(0, Math.min(1, Number(raw.musicVolume))) : 0.10),
+                approved: mt.approved !== false,
+              };
+            }),
+            musicSuggestion: {
+              mood: String(raw.musicMood || (Array.isArray(raw.musicTracks) && raw.musicTracks[0] ? raw.musicTracks[0].name : "Clean underscore")).slice(0, 80),
+              volume: Number.isFinite(Number(raw.musicVolume)) ? Math.max(0, Math.min(1, Number(raw.musicVolume))) : 0.10,
+              approved: true,
+            },
+          };
+        }
+
+        function computePlanExecutionHash(plan) {
+          if (!plan) return "";
+          return JSON.stringify({
+            b: plan.broll.filter((x) => x.approved).map((x) => [
+              x.cueId, x.start, x.end, x.layout, x.position, x.mask, x.motion, x.transition, x.sfx,
+              x.selectedAsset ? x.selectedAsset.id : "", x.selectedAsset ? (x.selectedAsset.downloadUrl || "") : "",
+            ]),
+            p: plan.popups.filter((x) => x.approved).map((x) => [
+              x.cueId, x.start, x.end, x.title, x.subtitle, x.style, x.position, x.anim, x.font, x.textColor, x.bgColor, x.sfx,
+            ]),
+            s: plan.sfx.filter((x) => x.approved).map((x) => [x.time, x.type]),
+            c: (plan.cameraZoom || []).map((z) => [z.start, z.end, z.effect, z.intensity]),
+            m: plan.musicSuggestion ? [Boolean(plan.musicSuggestion.approved), plan.musicSuggestion.mood, plan.musicSuggestion.volume] : [],
+          });
+        }
+
+        function renderPlanReview() {
+          const plan = state.editPlan;
+          if (!plan) return;
+          const metaEl = $("planAnalysisMeta");
+          if (metaEl) {
+            metaEl.textContent = `A-Roll context: ${plan.hasTranscript ? "Transcript ✓" : "No transcript (timing estimated)"} · ${plan.hasFrames ? "4 keyframes ✓" : "No frames"}`;
+          }
+          const audEl = $("planAudioBox");
+          if (audEl) {
+            audEl.style.display = "flex";
+            audEl.innerHTML = `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span class="row-title">Music &amp; SFX Suggestion (${plan.sfx.length} SFX · Vol ${plan.musicSuggestion.volume})</span>
+                <label style="font-size:11px;display:flex;align-items:center;gap:4px;"><input type="checkbox" id="planAudioApprove" ${plan.musicSuggestion.approved ? "checked" : ""}/> Approve</label>
+              </div>
+              <div class="row-sub">${(plan.musicTracks && plan.musicTracks.length) ? plan.musicTracks.map((mt, i) => `#${i+1} <b>${escapeHtml(mt.name)}</b> (${escapeHtml(mt.source)}, ${fmt(mt.start)}→${fmt(mt.end)}, cut ${fmt(mt.clipStart)}→${fmt(mt.clipEnd)})`).join(" · ") : `Mood: ${escapeHtml(plan.musicSuggestion.mood)}`} · SFX: ${plan.sfx.map((x) => escapeHtml(x.type)).join(", ") || "none"}</div>`;
+            $("planAudioApprove").onchange = (e) => { plan.musicSuggestion.approved = e.target.checked; };
+          }
+          const list = $("planSlotsList");
+          list.replaceChildren();
+          plan.broll.forEach((slot) => {
+            const card = document.createElement("div");
+            card.className = "plan-slot";
+            const statusCls = slot.status || "suggested";
+            const localOpts = state.brollFiles.map((f, fi) => `<option value="${f.id}" ${slot.selectedAsset && slot.selectedAsset.id === f.id ? "selected" : ""}>#${fi + 1} ${escapeHtml(f.name.slice(0, 20))}</option>`).join("");
+            card.innerHTML = `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span style="font-family:var(--mono);font-size:10px;color:var(--accent-2);">${fmt(slot.start)} → ${fmt(slot.end)} (${slot.duration.toFixed(1)}s)</span>
+                <span class="plan-badge ${statusCls}">${statusCls}</span>
+                <label style="font-size:10.5px;display:flex;align-items:center;gap:3px;"><input type="checkbox" class="slot-app" ${slot.approved ? "checked" : ""}/> Approve</label>
+              </div>
+              <div class="row-title">${escapeHtml(slot.description)}</div>
+              <div class="row-sub">Purpose: ${escapeHtml(slot.purpose)}${slot.selectedAsset ? ` · Asset: <b>${escapeHtml(slot.selectedAsset.name || "Pixabay #" + slot.selectedAsset.id)}</b>` : ""}</div>
+              <div class="cue-editor-row">
+                <input class="form-inp slot-q" value="${escapeHtml(slot.searchQuery)}" placeholder="Pixabay search query" style="flex:1;min-width:120px;height:28px;" />
+                
+                <select class="form-sel slot-loc" style="width:120px;height:28px;"><option value="">Local Media...</option>${localOpts}</select>
+              </div>`;
+            card.querySelector(".slot-app").onchange = (e) => { slot.approved = e.target.checked; };
+            card.querySelector(".slot-q").oninput = (e) => { slot.searchQuery = e.target.value; };
+            
+            card.querySelector(".slot-loc").onchange = (e) => {
+              const fid = e.target.value;
+              const fObj = state.brollFiles.find((f) => f.id === fid);
+              if (fObj) {
+                slot.selectedAsset = { source: "local", id: fObj.id, name: fObj.name };
+                slot.status = "confirmed";
+              } else {
+                slot.selectedAsset = null;
+                slot.status = "missing";
+              }
+              renderPlanReview();
+            };
+            list.appendChild(card);
+          });
+          const confCnt = plan.broll.filter((b) => b.status === "confirmed" || b.status === "selected").length;
+          if ($("planSummaryLbl")) $("planSummaryLbl").textContent = `${plan.broll.length} slots (${confCnt} matched, ${plan.broll.length - confCnt} unresolved)`;
+        }
+
+        const openPlanSafe = () => {
+          if (!state.editPlan && (state.brollCues.length || state.popupCues.length || state.sfxCues.length || state.cameraCues.length)) {
+            state.editPlan = validateEditPlan({
+              broll: state.brollCues,
+              popups: state.popupCues,
+              sfx: state.sfxCues,
+              cameraZoom: state.cameraCues,
+              musicVolume: parseFloat(musicVolSlider.value) || 0.10,
+            });
+          }
+          if (!state.editPlan) { showToast("Paste & Apply a JSON recipe first"); return; }
+          closeAllStudioWindows(); $("winPlanReview").classList.add("open"); renderPlanReview();
+        };
+        if ($("dockPlanBtn")) $("dockPlanBtn").onclick = openPlanSafe;
+        if ($("deskOpenPlanBtn")) $("deskOpenPlanBtn").onclick = openPlanSafe;
+        if ($("dockMatBtn")) $("dockMatBtn").onclick = openMaterialUploadCard;
+        if ($("deskOpenMatBtn")) $("deskOpenMatBtn").onclick = openMaterialUploadCard;
+        if ($("planCopyMissingBtn")) $("planCopyMissingBtn").onclick = async () => {
+          const plan = state.editPlan;
+          if (!plan || !plan.broll.length) { showToast("No B-roll slots in plan"); return; }
+          const missing = plan.broll.filter((b) => !b.selectedAsset || (b.status !== "confirmed" && b.status !== "selected"));
+          if (!missing.length) { showToast("All B-roll slots are already matched!"); return; }
+          const lines = missing.map((b, i) => `#${b.brollIndex || (i + 1)} [${(b.mediaType || "image").toUpperCase()} - ${b.layout || "fullscreen"}] (${Number(b.start || 0).toFixed(1)}s-${Number(b.end || 0).toFixed(1)}s): ${b.searchQuery || b.description || "Visual"}`);
+          const ok = await copyTextReliable(lines.join("\n"));
+          showToast(ok ? `Copied ${lines.length} unresolved B-roll prompts!` : "Copy failed");
+        };
+        if ($("planApproveAllBtn")) $("planApproveAllBtn").onclick = () => {
+          if (!state.editPlan) return;
+          state.editPlan.broll.forEach((b) => { b.approved = true; });
+          state.editPlan.popups.forEach((p) => { p.approved = true; });
+          state.editPlan.sfx.forEach((sx) => { sx.approved = true; });
+          renderPlanReview();
+        };
+        if ($("executePlanBtn")) $("executePlanBtn").onclick = () => {
+          const plan = state.editPlan;
+          if (!plan) return;
+          const approvedHash = computePlanExecutionHash(plan);
+          if (plan.executedHash === approvedHash) {
+            showToast("This approved plan is already applied on the timeline");
+            return;
+          }
+          pushHistory();
+          const approvedBrolls = plan.broll.filter((b) => b.approved);
+          state.brollCues = approvedBrolls.map((b, i) => ({
+            ...b,
+            brollId: b.selectedAsset ? b.selectedAsset.id : null,
+            brollIndex: b.brollIndex || (i + 1),
+          }));
+          state.popupCues = plan.popups.filter((p) => p.approved);
+          state.sfxCues = plan.musicSuggestion.approved ? plan.sfx.filter((sx) => sx.approved) : [];
+          if (plan.musicSuggestion.approved && Array.isArray(plan.musicTracks) && plan.musicTracks.length) {
+            state.musicClips = plan.musicTracks.filter((mt) => mt.approved).map((mt) => ({
+              start: mt.start,
+              end: mt.end,
+              offset: mt.clipStart,
+              clipStart: mt.clipStart,
+              clipEnd: mt.clipEnd,
+              trackName: mt.name,
+              source: mt.source,
+              volume: mt.volume,
+              decodedAudio: null,
+            }));
+          }
+          state.cameraCues = plan.cameraZoom || [];
+          autoSegmentArollAtCues();
+          if (plan.musicSuggestion.approved) musicVolSlider.value = String(plan.musicSuggestion.volume);
+          plan.executedHash = approvedHash;
+          validateCues();
+          renderMediaChipList();
+          renderCueList();
+          renderTimeline();
+          resizeOverlay();
+          renderOverlayAt(mainVideo.currentTime || 0);
+          scheduleAutosave();
+          $("winPlanReview").classList.remove("open");
+          const unresolved = approvedBrolls.filter((b) => !resolveMediaForCue(b)).length;
+          showToast(`Executed ${state.brollCues.length} Media, ${state.popupCues.length} Text${unresolved ? ` (${unresolved} slots ready for upload)` : ""}`);
+        };
+
+        if ($("reviewRecipePlanBtn")) {
+          $("reviewRecipePlanBtn").addEventListener("click", () => {
+            try {
+              const m = recipeInput.value.trim().match(/\{[\s\S]*\}/);
+              if (!m) throw new Error("No JSON object found");
+              const parsed = JSON.parse(m[0]);
+              const targetPlan = Array.isArray(parsed.styles) && parsed.styles.length ? parsed.styles[0] : parsed;
+              state.editPlan = validateEditPlan(targetPlan);
+              closeAllStudioWindows();
+              $("winPlanReview").classList.add("open");
+              renderPlanReview();
+            } catch (err) {
+              showToast("Invalid JSON: " + (err.message || err));
+            }
+          });
+        }
+
+        function saveStyleLibLocal() {
+          localStorage.setItem("executorStyleLibrary", JSON.stringify(state.styleLibrary));
+        }
+        function applyStyleDna(dna) {
+          if (!dna) return;
+          state.activeStyleDna = dna;
+          if (dna.colorGrade) { state.colorGrade = dna.colorGrade; if (colorGradeSelect) colorGradeSelect.value = dna.colorGrade; }
+          if (typeof dna.vignette === "number") { state.vignette = dna.vignette; if (vignetteSlider) vignetteSlider.value = dna.vignette; }
+          if (state.popupCues.length) {
+            pushHistory();
+            state.popupCues.forEach((p) => {
+              if (dna.textColor) p.textColor = dna.textColor;
+              if (dna.bgColor) p.bgColor = dna.bgColor;
+              if (dna.font) p.font = dna.font;
+              if (dna.anim) p.anim = dna.anim;
+              if (dna.popupPosition) p.position = dna.popupPosition;
+            });
+          }
+          renderTimeline();
+          renderOverlayAt(mainVideo.currentTime || 0);
+          showToast(`Applied Style: ${dna.name || "Style DNA"}`);
+        }
+        function renderStyleLibList() {
+          if (!styleLibList) return;
+          styleLibList.replaceChildren();
+          if (!state.styleLibrary.length) {
+            styleLibList.innerHTML = '<div class="row-sub">No saved styles yet. Pick a reference video or save your current look!</div>';
+            return;
+          }
+          state.styleLibrary.forEach((st) => {
+            const row = document.createElement("div");
+            row.className = "cue-item";
+            const activeMark = state.activeStyleDna && state.activeStyleDna.id === st.id ? " ✓" : "";
+            row.innerHTML = `<div style="min-width:0;overflow:hidden;"><div class="row-title">${escapeHtml(st.name || "Style")}${activeMark}</div><div class="row-sub">${escapeHtml(st.colorGrade || "none")} · ${escapeHtml(st.font || "Inter")} · ${escapeHtml(st.anim || "pop")}</div></div>`;
+            const btns = document.createElement("div");
+            btns.style.display = "flex"; btns.style.gap = "4px";
+            const useBtn = document.createElement("button");
+            useBtn.className = "btn btn-accent"; useBtn.style.height = "24px"; useBtn.textContent = "Apply";
+            useBtn.onclick = () => { applyStyleDna(st); renderStyleLibList(); };
+            const delBtn = document.createElement("button");
+            delBtn.className = "btn btn-danger-soft"; delBtn.style.height = "24px"; delBtn.textContent = "×";
+            delBtn.onclick = async () => {
+              state.styleLibrary = state.styleLibrary.filter((x) => x.id !== st.id);
+              saveStyleLibLocal();
+              renderStyleLibList();
+            };
+            btns.append(useBtn, delBtn);
+            row.appendChild(btns);
+            styleLibList.appendChild(row);
+          });
+        }
+        presetMenuTile.addEventListener("click", () => {
+          closeAllStudioWindows();
+          renderStyleLibList();
+          $("winStyleLib").classList.add("open");
+        });
+        if (saveCurrentStyleLibBtn) {
+          saveCurrentStyleLibBtn.addEventListener("click", async () => {
+            const nm = (newStyleNameInp.value || "").trim() || `Style ${state.styleLibrary.length + 1}`;
+            const firstPop = state.popupCues[0] || {};
+            const st = {
+              id: makeUid(),
+              name: nm,
+              colorGrade: state.colorGrade || "none",
+              vignette: state.vignette || 0,
+              textColor: firstPop.textColor || "#ffffff",
+              bgColor: firstPop.bgColor || "#0f1016",
+              font: firstPop.font || "Inter",
+              anim: firstPop.anim || "pop",
+              popupPosition: firstPop.position || "bottom",
+            };
+            state.styleLibrary.unshift(st);
+            saveStyleLibLocal();
+            renderStyleLibList();
+            newStyleNameInp.value = "";
+            showToast(`Saved "${nm}" (Local + KV)!`);
+          });
+        }
+        voiceEqSel.addEventListener("change", () => { state.voiceEq = voiceEqSel.value; scheduleAutosave(); });
+        if (vignetteSlider) vignetteSlider.addEventListener("input", () => { const clip = getColorTargetClip(); const v = parseFloat(vignetteSlider.value) || 0; (clip || state).vignette = v; if ($("vignetteLbl")) $("vignetteLbl").textContent = state.vignette.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); });
+        progBarSel.addEventListener("change", () => { state.topProgBar = progBarSel.value === "1"; renderOverlayAt(mainVideo.currentTime || 0); });
+        if ($("pipBorderClrInp")) $("pipBorderClrInp").addEventListener("input", (e) => {
+          if (!state.selectedCue || state.selectedCue.kind !== "broll") { showToast("Select a B-Roll clip on timeline first"); return; }
+          const bc = state.brollCues[state.selectedCue.idx];
+          if (bc) { bc.pipBorderColor = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); }
+        });
+        if ($("pipBorderWidthInp")) $("pipBorderWidthInp").addEventListener("input", (e) => {
+          if (!state.selectedCue || state.selectedCue.kind !== "broll") { showToast("Select a B-Roll clip on timeline first"); return; }
+          const bc = state.brollCues[state.selectedCue.idx];
+          if (bc) { bc.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("pipBorderWidthLbl")) $("pipBorderWidthLbl").textContent = String(bc.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); }
+        });
+        watermarkInp.addEventListener("input", () => { state.watermark = watermarkInp.value; renderOverlayAt(mainVideo.currentTime || 0); });
+        capHighlightClr.addEventListener("input", () => { state.capHighlight = capHighlightClr.value; renderOverlayAt(mainVideo.currentTime || 0); });
+
+        function parseSrtToCaptions(raw) {
+          const out = [];
+          const blocks = String(raw || "").trim().split(/\r?\n\s*\r?\n/);
+          const toSec = (ts) => {
+            const p = ts.trim().replace(",", ".").split(":");
+            if (p.length === 3) return (+p[0]) * 3600 + (+p[1]) * 60 + (+p[2]);
+            if (p.length === 2) return (+p[0]) * 60 + (+p[1]);
+            return parseFloat(p[0]) || 0;
+          };
+          blocks.forEach((b) => {
+            const lines = b.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            const timeLine = lines.find((l) => l.includes("-->"));
+            if (!timeLine) return;
+            const [sStr, eStr] = timeLine.split("-->");
+            const start = toSec(sStr), end = toSec(eStr);
+            const txt = lines.slice(lines.indexOf(timeLine) + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+            if (!txt || end <= start) return;
+            const words = txt.split(/\s+/);
+            // Split into crisp 3-word Hormozi chunks
+            const chunks = [];
+            for (let i = 0; i < words.length; i += 3) chunks.push(words.slice(i, i + 3));
+            const chunkDur = (end - start) / chunks.length;
+            chunks.forEach((wds, ci) => {
+              out.push({ start: start + ci * chunkDur, end: start + (ci + 1) * chunkDur, words: wds });
+            });
+          });
+          return out;
+        }
+        srtInput.addEventListener("change", async () => {
+          const f = srtInput.files && srtInput.files[0];
+          if (!f) return;
+          srtTextarea.value = await f.text();
+          srtInput.value = "";
+        });
+        if (openCaptionsTile) openCaptionsTile.addEventListener("click", () => { closeAllStudioWindows(); $("winCaptions").classList.add("open"); });
+        applySrtBtn.addEventListener("click", () => {
+          const parsed = parseSrtToCaptions(srtTextarea.value);
+          if (!parsed.length) { showToast("Valid .srt timestamps not found"); return; }
+          state.captionCues = parsed;
+          $("winCaptions").classList.remove("open");
+          renderOverlayAt(mainVideo.currentTime || 0);
+          showToast(`Generated ${parsed.length} Hormozi caption chunks!`);
+        });
+        clearCapsBtn.addEventListener("click", () => {
+          state.captionCues = [];
+          srtTextarea.value = "";
+          renderOverlayAt(mainVideo.currentTime || 0);
+          showToast("Captions cleared");
+        });
+
+        savePresetBtn.addEventListener("click", () => {
+          const preset = {
+            colorGrade: state.colorGrade,
+            clrBright: state.clrBright,
+            clrContrast: state.clrContrast,
+            clrSat: state.clrSat,
+            clrWarm: state.clrWarm,
+            vignette: state.vignette,
+            topProgBar: state.topProgBar,
+            watermark: state.watermark,
+            socialIg: state.socialIg,
+            socialFb: state.socialFb,
+            socialYt: state.socialYt,
+            voiceEq: state.voiceEq,
+            duckRatio: state.duckRatio,
+            capHighlight: state.capHighlight,
+          };
+          localStorage.setItem("executorProStylePreset", JSON.stringify(preset));
+          showToast("Saved My Style Preset!");
+        });
+        applyPresetBtn.addEventListener("click", () => {
+          try {
+            const p = JSON.parse(localStorage.getItem("executorProStylePreset") || "null");
+            if (!p) { showToast("No saved preset found yet"); return; }
+            Object.assign(state, p);
+            if (colorGradeSelect) colorGradeSelect.value = state.colorGrade || "none";
+            if (clrBright) clrBright.value = state.clrBright || 1;
+            if (clrContrast) clrContrast.value = state.clrContrast || 1;
+            if (clrSat) clrSat.value = state.clrSat || 1;
+            if (clrWarm) clrWarm.value = state.clrWarm || 0;
+            if (vignetteSlider) vignetteSlider.value = state.vignette || 0;
+            progBarSel.value = state.topProgBar ? "1" : "0";
+            watermarkInp.value = state.watermark || "";
+            if (socialIgInp) socialIgInp.value = state.socialIg || "";
+            if (socialFbInp) socialFbInp.value = state.socialFb || "";
+            if (socialYtInp) socialYtInp.value = state.socialYt || "";
+            voiceEqSel.value = state.voiceEq || "natural";
+            duckStrengthSel.value = String(state.duckRatio || 0.28);
+            capHighlightClr.value = state.capHighlight || "#e5c17b";
+            renderOverlayAt(mainVideo.currentTime || 0);
+            showToast("Applied My Style Preset!");
+          } catch { showToast("Preset load failed"); }
+        });
+
+        function getSelectedCueBounds() {
+          if (!state.selectedCue) return null;
+          const { kind, idx } = state.selectedCue;
+          let c = null;
+          if (kind === "aroll") c = state.arollClips && state.arollClips[idx];
+          else if (kind === "broll") c = state.brollCues && state.brollCues[idx];
+          else if (kind === "popup") c = state.popupCues && state.popupCues[idx];
+          else if (kind === "cam") c = state.cameraCues && state.cameraCues[idx];
+          else if (kind === "sfx") c = state.sfxCues && state.sfxCues[idx];
+          if (!c) return null;
+          const maxD = state.duration || 3600;
+          if (kind === "sfx") {
+            const s = Math.max(0, Number(c.time) || 0);
+            const e = Math.min(maxD, Number(c.end) || (s + Math.max(0.25, Number(c.duration) || 1.0)));
+            return { start: s, end: Math.max(s + 0.04, e) };
+          }
+          const s = Math.max(0, Number(c.start) || 0);
+          const e = Math.max(s + 0.04, Math.min(maxD, Number(c.end) || (s + 0.04)));
+          return { start: s, end: e };
+        }
+        function clampTimeToSelectedCue(t) {
+          const maxD = state.duration || t || 0;
+          return Math.max(0, Math.min(maxD, t));
+        }
+
+        let syncScrollUntil = 0;
+        function getPlayheadTime() {
+          if (!state.duration) return 0;
+          if (mainVideo.paused && tlScroll && tlTracksWrap && tlTracksWrap.offsetWidth > 0) {
+            const tlDur = getTimelineDuration();
+            const pct = Math.max(0, Math.min(1, tlScroll.scrollLeft / tlTracksWrap.offsetWidth));
+            const tlT = Math.min(state.duration, pct * tlDur);
+            if (Math.abs(tlT - (mainVideo.currentTime || 0)) > 0.08) {
+              mainVideo.currentTime = tlT;
+            }
+            return tlT;
+          }
+          return mainVideo.currentTime || 0;
+        }
+        function getTimelineDuration() {
+          let maxE = state.duration || 0;
+          [state.arollClips, state.brollCues, state.popupCues, state.cameraCues, state.musicClips].forEach((arr) => {
+            (arr || []).forEach((c) => { if (Number(c.end) > maxE) maxE = Number(c.end); });
+          });
+          (state.sfxCues || []).forEach((c) => { if (Number(c.time) > maxE) maxE = Number(c.time); });
+          return Math.max(60, maxE + 12);
+        }
+        let _lastPlayheadScrollMs = 0;
+        let _cachedTlWidth = 0;
+        let _lastTlWidthMs = 0;
+        function updateTimelinePlayhead(t) {
+          const tlDur = getTimelineDuration();
+          if (!tlDur || !tlScroll || !tlTracksWrap) return;
+          const nowMs = performance.now();
+          if (mainVideo && !mainVideo.paused && (nowMs - _lastPlayheadScrollMs) < 60) return;
+          _lastPlayheadScrollMs = nowMs;
+          if (!_cachedTlWidth || (nowMs - _lastTlWidthMs) > 1000) {
+            _cachedTlWidth = tlTracksWrap.offsetWidth || _cachedTlWidth || 1;
+            _lastTlWidthMs = nowMs;
+          }
+          const totalW = _cachedTlWidth;
+          const pct = Math.max(0, Math.min(1, t / tlDur));
+          const targetScroll = pct * totalW;
+          if (Math.abs(tlScroll.scrollLeft - targetScroll) > 1.5) {
+            syncScrollUntil = nowMs + 24;
+            isSyncingScroll = true;
+            tlScroll.scrollLeft = targetScroll;
+            requestAnimationFrame(() => { isSyncingScroll = false; });
+          }
+        }
+
+        if ($("timelineDock")) {
+          const pauseOnTl = () => { if (mainVideo && !mainVideo.paused) mainVideo.pause(); };
+          $("timelineDock").addEventListener("pointerdown", pauseOnTl, { capture: true, passive: true });
+          $("timelineDock").addEventListener("touchstart", pauseOnTl, { capture: true, passive: true });
+        }
+        if (tlScroll) {
+          let tlTapX = 0, tlTapY = 0, tlTapEligible = false;
+          tlScroll.addEventListener("pointerdown", (ev) => {
+            if (ev.target.closest(".tl-block") || ev.target.closest(".tl-ruler")) { tlTapEligible = false; return; }
+            tlTapEligible = true;
+            tlTapX = ev.clientX;
+            tlTapY = ev.clientY;
+          });
+          tlScroll.addEventListener("pointerup", (ev) => {
+            if (!tlTapEligible) return;
+            tlTapEligible = false;
+            if (Math.hypot(ev.clientX - tlTapX, ev.clientY - tlTapY) < 8 && state.selectedCue) {
+              state.selectedCue = null;
+              if ($("winCueEditor")) $("winCueEditor").classList.remove("open");
+              updateContextBar();
+              renderTimeline();
+            }
+          });
+        }
+        let _pendingScrubT = null;
+        let _scrubSeekTimer = 0;
+        let _lastScrubSeekAt = 0;
+        window._isScrubbingTimeline = false;
+        function flushScrubVideoSeek(exact = false) {
+          _scrubSeekTimer = 0;
+          if (_pendingScrubT == null || !mainVideo || !state.duration) return;
+          if (!exact && mainVideo.seeking) {
+            _scrubSeekTimer = setTimeout(() => flushScrubVideoSeek(false), 60);
+            return;
+          }
+          const t = _pendingScrubT;
+          _pendingScrubT = null;
+          _lastScrubSeekAt = performance.now();
+          const diff = Math.abs((mainVideo.currentTime || 0) - t);
+          if (diff > (exact ? 0.005 : 0.04)) {
+            if (!exact && window._isScrubbingTimeline && typeof mainVideo.fastSeek === "function") {
+              try { mainVideo.fastSeek(t); } catch { mainVideo.currentTime = t; }
+            } else {
+              mainVideo.currentTime = t;
+            }
+          }
+          if (exact) renderOverlayAt(t);
+        }
+        function scheduleScrubVideoSeek(t) {
+          if (!mainVideo || !state.duration) return;
+          _pendingScrubT = t;
+          const interval = window._isScrubbingTimeline ? 110 : 45;
+          const now = performance.now();
+          if (!mainVideo.seeking && (now - _lastScrubSeekAt) >= interval) {
+            if (_scrubSeekTimer) { clearTimeout(_scrubSeekTimer); _scrubSeekTimer = 0; }
+            flushScrubVideoSeek(false);
+          } else if (!_scrubSeekTimer) {
+            _scrubSeekTimer = setTimeout(() => flushScrubVideoSeek(false), interval);
+          }
+        }
+        if (mainVideo) {
+          mainVideo.addEventListener("loadeddata", () => {
+            if (mainVideo.paused) renderOverlayAt(mainVideo.currentTime || 0);
+          });
+          mainVideo.addEventListener("seeked", () => {
+            if (_pendingScrubT != null && mainVideo.paused && !window._isScrubbingTimeline) flushScrubVideoSeek(true);
+            else if (mainVideo.paused) renderOverlayAt(mainVideo.currentTime || 0);
+          });
+        }
+        if (tlScroll) {
+          tlScroll.addEventListener("scroll", () => {
+            const tlDur = getTimelineDuration();
+            if (isSyncingScroll || performance.now() < syncScrollUntil || !tlDur || !tlTracksWrap) return;
+            window._exactFrameT = null;
+            if (!mainVideo.paused) return;
+            const totalW = tlTracksWrap.offsetWidth || 1;
+            const pct = Math.max(0, Math.min(1, tlScroll.scrollLeft / totalW));
+            let t = Math.min(state.duration || tlDur, pct * tlDur);
+            const selB = getSelectedCueBounds();
+            if (selB && (t < selB.start - 0.005 || t > selB.end + 0.005)) {
+              t = Math.max(selB.start, Math.min(selB.end, t));
+              updateTimelinePlayhead(t);
+            }
+            scheduleScrubVideoSeek(t);
+            timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration || tlDur)}`;
+            resetPreviewAudioTriggers(t);
+            renderOverlayAt(t);
+          });
+        }
+
+        function renderTimeline() {
+          if (!tlDynamicTracks || !tlTracksWrap) return;
+          const dur = getTimelineDuration();
+          const vpW = (tlScroll && tlScroll.clientWidth) ? tlScroll.clientWidth : 300;
+          const halfVp = Math.floor(vpW * 0.5);
+          const trackW = Math.max(240, Math.round(vpW * state.tlZoom));
+          if (tlInner) {
+            tlInner.style.paddingLeft = `${halfVp}px`;
+            tlInner.style.paddingRight = `${vpW - halfVp}px`;
+          }
+          tlTracksWrap.style.width = `${trackW}px`;
+          tlZoomLbl.textContent = `${state.tlZoom}x`; if ($("mobZoomLbl")) $("mobZoomLbl").textContent = `${state.tlZoom}x`;
+
+          let maxMTrack = Math.max(1, state.mediaTracks || 1);
+          state.brollCues.forEach((b) => { maxMTrack = Math.max(maxMTrack, (Number(b.track) || 0) + 1); });
+          state.mediaTracks = maxMTrack;
+
+          let maxTTrack = Math.max(1, state.textTracks || 1);
+          state.popupCues.forEach((p) => { maxTTrack = Math.max(maxTTrack, (Number(p.track) || 0) + 1); });
+          state.textTracks = maxTTrack;
+
+          const tlRail = $("tlRail");
+          if (tlRail) tlRail.replaceChildren();
+          tlDynamicTracks.replaceChildren();
+
+          const createTrackRow = (badgeText, items, kind, getLabel, isPoint) => {
+            const trk = document.createElement("div");
+            trk.className = "tl-track";
+            const tf = state.trackFlags[badgeText] || (state.trackFlags[badgeText] = { muted: false, locked: false });
+            if (tf.muted) trk.classList.add("muted");
+            if (tlRail) {
+              const rRow = document.createElement("div");
+              rRow.className = "tl-rail-row";
+              const rLbl = document.createElement("span");
+              rLbl.textContent = badgeText;
+              const rCtrls = document.createElement("div");
+              rCtrls.className = "tl-rail-ctrls";
+              if (kind !== "aroll") {
+                const mBtn = document.createElement("button");
+                mBtn.type = "button"; mBtn.className = "trk-ctrl" + (tf.muted ? " on" : ""); mBtn.textContent = "M"; mBtn.title = "Mute/Hide";
+                mBtn.onclick = (ev) => { ev.stopPropagation(); tf.muted = !tf.muted; renderTimeline(); renderOverlayAt(mainVideo.currentTime || 0); };
+                rCtrls.appendChild(mBtn);
+              }
+              const lBtn = document.createElement("button");
+              lBtn.type = "button"; lBtn.className = "trk-ctrl" + (tf.locked ? " on" : ""); lBtn.textContent = "L"; lBtn.title = "Lock";
+              lBtn.onclick = (ev) => { ev.stopPropagation(); tf.locked = !tf.locked; renderTimeline(); };
+              rCtrls.appendChild(lBtn);
+              rRow.append(rLbl, rCtrls);
+              tlRail.appendChild(rRow);
+            }
+            const lane = document.createElement("div");
+            lane.className = "tl-lane";
+            // Touching lane does not jump playhead; drag horizontally to scroll timeline
+            trk.appendChild(lane);
+
+            items.forEach(({ item, idx }) => {
+              const s = isPoint ? Number(item.time || 0) : Number(item.start || 0);
+              const e = isPoint ? s + Math.max(0.4, dur * 0.018) : Number(item.end || s + 1);
+              const leftPct = Math.max(0, Math.min(99, (s / dur) * 100));
+              const widthPct = Math.max(1.4, Math.min(100 - leftPct, ((e - s) / dur) * 100));
+              const div = document.createElement("div");
+              const isSel = state.selectedCue && state.selectedCue.kind === kind && state.selectedCue.idx === idx;
+              div.className = `tl-block ${kind}${isSel ? " selected" : ""}`;
+              if (kind === "aroll" && items.length > 1) {
+                div.style.left = `calc(${leftPct}% + 2px)`;
+                div.style.width = `calc(${widthPct}% - 4px)`;
+                if (idx > 0) {
+                  const joint = document.createElement("span");
+                  joint.className = "tl-cut-joint";
+                  joint.style.left = `${leftPct}%`;
+                  lane.appendChild(joint);
+                }
+              } else {
+                div.style.left = `${leftPct}%`;
+                div.style.width = `${widthPct}%`;
+              }
+              div.textContent = getLabel(item);
+              if (kind === "aroll" && state.arollThumbUrl) {
+                div.style.backgroundImage = `url("${state.arollThumbUrl}")`;
+              } else if (kind === "broll") {
+                const fo = resolveMediaForCue(item);
+                if (fo) {
+                  ensureMediaThumb(fo);
+                  if (fo.thumbUrl) div.style.backgroundImage = `url("${fo.thumbUrl}")`;
+                } else {
+                  div.classList.add("missing");
+                }
+              } else if (kind === "music") {
+                const mBuf = item.decodedAudio || state.decodedMusic;
+                if (mBuf && typeof mBuf.getChannelData === "function" && e > s) {
+                  const mOff = Math.max(0, Number(item.offset != null ? item.offset : (state.musicOffset || 0)));
+                  const wKey = `${mBuf.length}:${mOff.toFixed(2)}:${(e - s).toFixed(2)}`;
+                  if (item._waveKey !== wKey || !item._waveUrl) {
+                    try {
+                      const wc = document.createElement("canvas");
+                      wc.width = 280; wc.height = 36;
+                      const wx = wc.getContext("2d");
+                      const ch0 = mBuf.getChannelData(0);
+                      const sr = mBuf.sampleRate || 44100;
+                      const totalS = Math.max(1, mBuf.length);
+                      const bars = 90;
+                      const stepX = wc.width / bars;
+                      const segDur = e - s;
+                      let maxP = 0.01;
+                      const peaks = new Float32Array(bars);
+                      for (let bi = 0; bi < bars; bi++) {
+                        const t0 = (mOff + (bi / bars) * segDur) % (mBuf.duration || 1);
+                        const t1 = (mOff + ((bi + 1) / bars) * segDur) % (mBuf.duration || 1);
+                        const i0 = Math.max(0, Math.min(totalS - 1, Math.floor(t0 * sr)));
+                        const span = Math.max(16, Math.min(Math.floor(sr * 0.5), Math.abs(Math.floor(t1 * sr) - i0) || Math.floor((segDur / bars) * sr)));
+                        const hop = Math.max(1, Math.floor(span / 24));
+                        let pk = 0;
+                        for (let j = 0; j < span; j += hop) {
+                          const v = Math.abs(ch0[(i0 + j) % totalS] || 0);
+                          if (v > pk) pk = v;
+                        }
+                        peaks[bi] = pk;
+                        if (pk > maxP) maxP = pk;
+                      }
+                      for (let bi = 0; bi < bars; bi++) {
+                        const r = Math.min(1, peaks[bi] / maxP);
+                        const bh = Math.max(2, r * (wc.height - 6));
+                        wx.fillStyle = r > 0.65 ? "rgba(250,204,21,0.58)" : r > 0.35 ? "rgba(56,189,248,0.52)" : "rgba(148,163,184,0.42)";
+                        wx.fillRect(bi * stepX + 0.5, (wc.height - bh) * 0.5, Math.max(1.2, stepX - 1), bh);
+                      }
+                      item._waveKey = wKey;
+                      item._waveUrl = wc.toDataURL();
+                    } catch {}
+                  }
+                  if (item._waveUrl) {
+                    div.style.setProperty("background-image", `url("${item._waveUrl}")`, "important");
+                    div.style.backgroundSize = "100% 100%";
+                    div.style.backgroundRepeat = "no-repeat";
+                  } else {
+                    div.style.backgroundImage = "linear-gradient(180deg,rgba(14,165,233,.44),rgba(3,105,161,.56))";
+                  }
+                } else {
+                  div.style.backgroundImage = "linear-gradient(180deg,rgba(14,165,233,.44),rgba(3,105,161,.56))";
+                }
+              }
+
+              if (!isPoint) {
+                const lh = document.createElement("span"); lh.className = "tl-handle left";
+                const rh = document.createElement("span"); rh.className = "tl-handle right";
+                div.appendChild(lh); div.appendChild(rh);
+              }
+              if (!isPoint && Array.isArray(item.keyframes) && item.keyframes.length && e > s) {
+                item.keyframes.forEach((kf) => {
+                  const kt = Number(kf.time || 0);
+                  if (kt < s - 0.05 || kt > e + 0.05) return;
+                  const dot = document.createElement("span");
+                  dot.className = "tl-kf-dot";
+                  dot.title = `Keyframe @ ${kt.toFixed(2)}s`;
+                  dot.style.left = `${Math.max(4, Math.min(96, ((kt - s) / (e - s)) * 100))}%`;
+                  dot.addEventListener("pointerdown", (ev) => {
+                    ev.stopPropagation();
+                    state.selectedCue = { kind, idx };
+                    if (mainVideo) mainVideo.currentTime = kt;
+                    updateTimelinePlayhead(kt);
+                    renderOverlayAt(kt);
+                    updateContextBar();
+                    openCueEditor();
+                  });
+                  div.appendChild(dot);
+                });
+              }
+              if (tf.locked) div.classList.add("locked");
+              let dragMoved = false;
+              div.addEventListener("pointerdown", (ev) => {
+                ev.stopPropagation();
+                if (tf.locked) { showToast(`${badgeText} track is locked`); return; }
+                const laneW = lane.getBoundingClientRect().width || 1;
+                const startX = ev.clientX;
+                const startY = ev.clientY;
+                const origS = s, origE = e;
+                const origInPt = Number(item.inPoint || 0);
+                const isLeft = ev.target.classList.contains("left");
+                const isRight = ev.target.classList.contains("right");
+                const isHandle = isLeft || isRight;
+                let pushed = false;
+                let holdReady = isHandle && isSel;
+                window._clipHoldDragging = Boolean(holdReady);
+                dragMoved = false;
+                const hudEl = $("tlHud");
+                const snapEl = $("tlSnapLine");
+                try { if (div.setPointerCapture) div.setPointerCapture(ev.pointerId); } catch {}
+                const holdTimer = holdReady ? null : setTimeout(() => {
+                  holdReady = true;
+                  window._clipHoldDragging = true;
+                  div.classList.add("holding");
+                  if (hudEl) { hudEl.textContent = "Hold active — drag to move"; hudEl.classList.add("show"); }
+                  try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
+                }, 220);
+                const onMove = (mv) => {
+                  const dx = mv.clientX - startX;
+                  const dy = mv.clientY - startY;
+                  if (!holdReady) {
+                    if (Math.abs(dx) > 14 || Math.abs(dy) > 14) {
+                      if (holdTimer) clearTimeout(holdTimer);
+                    }
+                    return;
+                  }
+                  if (Math.abs(dx) > 4) dragMoved = true;
+                  if (!dragMoved) return;
+                  if (!pushed) { pushHistory(); pushed = true; }
+                  const dt = (dx / laneW) * dur;
+                  let snappedT = null;
+                  const snap = (val) => {
+                    const ph = mainVideo.currentTime || 0;
+                    if (state.snapEnabled) {
+                      if (Math.abs(val - ph) < dur * 0.015) { snappedT = ph; return ph; }
+                      for (const bt of state.musicBeats) {
+                        if (Math.abs(val - bt) < dur * 0.012) { snappedT = bt; return bt; }
+                      }
+                      for (const bc of state.brollCues) {
+                        if (Math.abs(val - bc.start) < dur * 0.012) { snappedT = bc.start; return bc.start; }
+                        if (Math.abs(val - bc.end) < dur * 0.012) { snappedT = bc.end; return bc.end; }
+                      }
+                    }
+                    return Math.round(val * 10) / 10;
+                  };
+                  const maxBound = state.duration > 0 ? state.duration : dur;
+                  if (isPoint) {
+                    item.time = Math.max(0, Math.min(maxBound, snap(origS + dt)));
+                  } else if (isLeft) {
+                    const nextStart = Math.max(0, Math.min(origE - 0.2, snap(origS + dt)));
+                    if (kind === "broll") item.inPoint = Math.max(0, Number((origInPt + (nextStart - origS)).toFixed(2)));
+                    item.start = nextStart;
+                  } else if (isRight) {
+                    item.end = Math.max(origS + 0.2, Math.min(maxBound, snap(origE + dt)));
+                  } else {
+                    const span = origE - origS;
+                    const ns = Math.max(0, Math.min(Math.max(0, maxBound - span), snap(origS + dt)));
+                    item.start = ns;
+                    item.end = Math.min(maxBound, ns + span);
+                  }
+                  const nsPos = isPoint ? item.time : item.start;
+                  div.style.left = `${(nsPos / dur) * 100}%`;
+                  if (!isPoint) div.style.width = `${Math.max(1.4, ((item.end - item.start) / dur) * 100)}%`;
+                  if (hudEl) {
+                    hudEl.textContent = isPoint ? `${fmt(item.time)}` : `${fmt(item.start)} → ${fmt(item.end)} (${(item.end - item.start).toFixed(1)}s)`;
+                    hudEl.classList.add("show");
+                  }
+                  if (snapEl) {
+                    if (snappedT != null) {
+                      const vpRect = tlScroll.getBoundingClientRect();
+                      const laneRect = lane.getBoundingClientRect();
+                      const sx = laneRect.left - vpRect.left + (snappedT / dur) * laneRect.width;
+                      snapEl.style.left = `${sx}px`;
+                      snapEl.style.display = "block";
+                    } else { snapEl.style.display = "none"; }
+                  }
+                  renderOverlayAt(mainVideo.currentTime || 0);
+                };
+                const onUp = (upEv) => {
+                  if (upEv && upEv.isPrimary === false) return;
+                  window._clipHoldDragging = false;
+                  if (holdTimer) clearTimeout(holdTimer);
+                  div.classList.remove("holding");
+                  if (hudEl) hudEl.classList.remove("show");
+                  if (snapEl) snapEl.style.display = "none";
+                  window.removeEventListener("pointermove", onMove);
+                  window.removeEventListener("pointerup", onUp);
+                  window.removeEventListener("pointercancel", onUp);
+                  try { if (div.releasePointerCapture) div.releasePointerCapture(ev.pointerId); } catch {}
+                  if (dragMoved) {
+                    validateCues(); renderTimeline(); renderCueList(); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+                  } else {
+                    let curT = mainVideo.currentTime || 0;
+                    const alreadySel = state.selectedCue && state.selectedCue.kind === kind && state.selectedCue.idx === idx;
+                    if (!alreadySel) window._selectedSubTarget = null;
+                    state.selectedCue = { kind, idx };
+                    const isOutside = isPoint
+                      ? Math.abs(curT - Number(item.time || 0)) > 0.15
+                      : (curT < Number(item.start || 0) - 0.02 || curT > Number(item.end || 0) + 0.02);
+                    if (isOutside && mainVideo) {
+                      const targetT = isPoint
+                        ? Math.max(0, Math.min(state.duration || 999, Number(item.time || 0)))
+                        : Math.max(0, Math.min(Number(item.end || 0) - 0.03, Number(item.start || 0) + 0.05));
+                      curT = targetT;
+                      mainVideo.currentTime = targetT;
+                      if (timeLabel) timeLabel.textContent = `${fmt(targetT)} / ${fmt(state.duration)}`;
+                    }
+                    if (editSelCueBtn) editSelCueBtn.disabled = false;
+                    if (tlDelBtn) tlDelBtn.disabled = false;
+                    document.querySelectorAll(".tl-block.selected").forEach((el) => el.classList.remove("selected"));
+                    renderTimeline();
+                    updateTimelinePlayhead(curT);
+                    if (typeof updateContextBar === "function") updateContextBar();
+                    if (window.innerWidth >= 960 || ($("cueEditorSheet") && $("cueEditorSheet").classList.contains("open"))) openCueEditor();
+                    renderOverlayAt(curT);
+                  }
+                };
+                window.addEventListener("pointermove", onMove);
+                window.addEventListener("pointerup", onUp);
+                window.addEventListener("pointercancel", onUp, { once: true });
+              });
+              lane.appendChild(div);
+            });
+            tlDynamicTracks.appendChild(trk);
+          };
+
+          const arollItems = state.arollClips.length
+            ? state.arollClips.map((c, idx) => ({ item: c, idx }))
+            : (state.duration ? [{ item: { start: 0, end: state.duration }, idx: 0 }] : []);
+          createTrackRow("VID", arollItems, "aroll", (c) => `${state.arollName} (${(c.end - c.start).toFixed(1)}s)`, false);
+
+          tlWaveform = null;
+          if (state.audioExtracted) {
+            if (tlRail) {
+              const audRail = document.createElement("div");
+              audRail.className = "tl-rail-row audio-trk";
+              audRail.textContent = "AUD";
+              tlRail.appendChild(audRail);
+            }
+            const audTrk = document.createElement("div");
+            audTrk.className = "tl-track audio-trk";
+            const wfCanvas = document.createElement("canvas");
+            wfCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:0.88;pointer-events:none;";
+            audTrk.appendChild(wfCanvas);
+            tlDynamicTracks.appendChild(audTrk);
+            tlWaveform = wfCanvas;
+          }
+
+          const packNonOverlappingLanes = (rawEntries) => {
+            const lanes = [];
+            const sorted = rawEntries.slice().sort((a, b) => {
+              const sa = Number(a.item && a.item.start) || 0;
+              const sb = Number(b.item && b.item.start) || 0;
+              if (sa !== sb) return sa - sb;
+              return (Number(a.item && a.item.track) || 0) - (Number(b.item && b.item.track) || 0);
+            });
+            sorted.forEach((entry) => {
+              const st = Number(entry.item && entry.item.start) || 0;
+              const en = Math.max(st + 0.05, Number(entry.item && entry.item.end) || (st + 1));
+              const pref = Math.max(0, Number(entry.item && entry.item.track) || 0);
+              let laneIdx = -1;
+              if (pref < lanes.length && st >= lanes[pref].lastEnd - 0.02) {
+                laneIdx = pref;
+              } else {
+                laneIdx = lanes.findIndex((ln) => st >= ln.lastEnd - 0.02);
+              }
+              if (laneIdx === -1) {
+                laneIdx = lanes.length;
+                lanes.push({ lastEnd: 0, items: [] });
+              }
+              lanes[laneIdx].items.push(entry);
+              lanes[laneIdx].lastEnd = Math.max(lanes[laneIdx].lastEnd, en);
+            });
+            return lanes;
+          };
+
+          const mLanes = packNonOverlappingLanes(state.brollCues.map((item, idx) => ({ item, idx })));
+          state.mediaTracks = Math.max(1, mLanes.length);
+          if (!mLanes.length) {
+            createTrackRow("M1", [], "broll", (b) => b.description || "B-Roll", false);
+          } else {
+            mLanes.forEach((ln, m) => {
+              createTrackRow(`M${m + 1}`, ln.items, "broll", (b) => resolveMediaForCue(b) ? `#${b.brollIndex || 1} ${b.mediaType || "media"}${b.mask && b.mask !== "none" ? " [" + b.mask + "]" : ""}` : `⚠ + Upload: ${(b.description || "B-Roll").slice(0, 18)}`, false);
+            });
+          }
+
+          const tLanes = packNonOverlappingLanes(state.popupCues.map((item, idx) => ({ item, idx })));
+          state.textTracks = Math.max(1, tLanes.length);
+          if (!tLanes.length) {
+            createTrackRow("T1", [], "popup", (p) => p.title || "TEXT", false);
+          } else {
+            tLanes.forEach((ln, tx) => {
+              createTrackRow(`T${tx + 1}`, ln.items, "popup", (p) => p.title || "TEXT", false);
+            });
+          }
+
+          // Dedicated AI GFX tracks (auto-lanes so overlapping graphics stack cleanly)
+          const _gfxAll = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
+            ? window.DynamicEngine.state.gfxList
+            : [];
+          if (_gfxAll.length) {
+            const _gfxLanes = [];
+            _gfxAll.slice().sort((a, b) => (Number(a.start) || 0) - (Number(b.start) || 0)).forEach((g) => {
+              const gs = Number(g.start) || 0;
+              let laneIdx = _gfxLanes.findIndex((ln) => gs >= ln.lastEnd - 0.02);
+              if (laneIdx === -1) { laneIdx = _gfxLanes.length; _gfxLanes.push({ lastEnd: 0, items: [] }); }
+              _gfxLanes[laneIdx].items.push(g);
+              _gfxLanes[laneIdx].lastEnd = Math.max(_gfxLanes[laneIdx].lastEnd, Number(g.end) || (gs + 2));
+            });
+            _gfxLanes.forEach((ln, li) => {
+              const badge = _gfxLanes.length > 1 ? `GFX${li + 1}` : "GFX";
+              if (tlRail) {
+                const rCell = document.createElement("div");
+                rCell.className = "tl-rail-row";
+                rCell.style.cssText = "color:#fde047;font-weight:800;";
+                rCell.textContent = badge;
+                tlRail.appendChild(rCell);
+              }
+              const gTrk = document.createElement("div");
+              gTrk.className = "tl-track";
+              gTrk.dataset.kind = "dynGfx";
+              const gLane = document.createElement("div");
+              gLane.className = "tl-lane";
+              ln.items.forEach((g) => {
+                const st = Math.max(0, Number(g.start) || 0);
+                const en = Math.max(st + 0.25, Number(g.end) || (st + 2));
+                const leftPct = Math.max(0, (st / Math.max(0.1, dur)) * 100);
+                const wPct = Math.max(1.2, ((en - st) / Math.max(0.1, dur)) * 100);
+                const clip = document.createElement("button");
+                clip.type = "button";
+                clip.className = "tl-clip";
+                const gTitle = String((g.params && (g.params.title || g.params.headline || g.params.heading || g.params.text || g.params.word || g.params.label)) || g.title || g.text || g.technique || g.id || "AI GFX");
+                clip.title = `${gTitle} (${st.toFixed(1)}s–${en.toFixed(1)}s) — Tap to edit/recreate`;
+                clip.style.cssText = `position:absolute;top:3px;bottom:3px;box-sizing:border-box;border-radius:6px;display:flex;align-items:center;left:${leftPct}%;width:${wPct}%;background:linear-gradient(135deg,#6d28d9,#a855f7);border:1px solid rgba(253,224,71,0.75);color:#fef9c3;font-size:10px;font-weight:700;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;cursor:pointer;`;
+                clip.textContent = `✨ ${gTitle}`;
+                clip.addEventListener("click", (ev) => {
+                  ev.stopPropagation();
+                  try {
+                    if (mainVideo) {
+                      mainVideo.pause();
+                      const _curT = Number(mainVideo.currentTime) || 0;
+                      const _en = Number(g.end) > st ? Number(g.end) : (st + 1.5);
+                      const _dur = Math.max(0.2, _en - st);
+                      const _settled = Math.min(_en - 0.05, st + Math.max(Math.min(0.45, _dur * 0.65), _dur * 0.72));
+                      const _targetT = (_curT >= st + 0.35 && _curT <= _en - 0.05) ? _curT : _settled;
+                      mainVideo.currentTime = _targetT;
+                      if (typeof renderOverlayAt === "function") renderOverlayAt(_targetT);
+                    }
+                  } catch {}
+                  if (typeof window.openDynamicInspectorForId === "function") {
+                    window.openDynamicInspectorForId(g.id);
+                  } else {
+                    const sel = $("dynGfxSelect");
+                    const win = $("winDynamicParams");
+                    if (sel) { sel.value = g.id; sel.dispatchEvent(new Event("change")); }
+                    if (win) win.classList.add("open");
+                  }
+                });
+                gLane.appendChild(clip);
+              });
+              gTrk.appendChild(gLane);
+              tlDynamicTracks.appendChild(gTrk);
+            });
+          }
+
+          const camLanes = packNonOverlappingLanes(state.cameraCues.map((item, idx) => ({ item, idx })));
+          if (!camLanes.length) {
+            createTrackRow("CAM", [], "cam", (c) => `${c.effect || "push-in"}`, false);
+          } else {
+            camLanes.forEach((ln, ci) => {
+              createTrackRow(camLanes.length > 1 ? `CAM${ci + 1}` : "CAM", ln.items, "cam", (c) => `${c.effect || "push-in"}`, false);
+            });
+          }
+          if (state.decodedMusic && (!state.musicClips || !state.musicClips.length)) {
+            state.musicClips = [{ start: 0, end: Math.max(1, state.duration || state.decodedMusic.duration || 30), offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10 }];
+          }
+          if (state.decodedMusic || (state.musicClips && state.musicClips.length)) {
+            createTrackRow("BGM", (state.musicClips || []).map((item, idx) => ({ item, idx })), "music", (m) => `🎵 ${m.trackName || state.musicName || "Upload Music"} (${(m.end - m.start).toFixed(1)}s${m.decodedAudio || state.decodedMusic ? "" : " · Tap Upload"})`, false);
+          }
+          const sfxLanes = [];
+          const minSfxPxSec = trackW > 0 ? (28 / trackW) * dur : 0;
+          const sfxSpanSec = Math.max(0.5, dur * 0.02, minSfxPxSec);
+          state.sfxCues.map((item, idx) => ({ item, idx })).sort((a, b) => Number(a.item.time || 0) - Number(b.item.time || 0)).forEach((entry) => {
+            const st = Number(entry.item.time || 0);
+            let placed = false;
+            for (const ln of sfxLanes) {
+              const last = ln[ln.length - 1];
+              if (st >= Number(last.item.time || 0) + sfxSpanSec) { ln.push(entry); placed = true; break; }
+            }
+            if (!placed) sfxLanes.push([entry]);
+          });
+          if (!sfxLanes.length) {
+            createTrackRow("SFX", [], "sfx", (s) => s.type || "sfx", true);
+          } else {
+            sfxLanes.forEach((ln, li) => {
+              createTrackRow(sfxLanes.length > 1 ? `SFX${li + 1}` : "SFX", ln, "sfx", (s) => s.type || "sfx", true);
+            });
+          }
+
+          if (tlRuler) {
+            tlRuler.replaceChildren();
+            const pxPerSec = trackW / Math.max(1, dur);
+            const majorStep = pxPerSec >= 38 ? 1 : pxPerSec >= 18 ? 2 : pxPerSec >= 8 ? 5 : pxPerSec >= 4 ? 10 : 15;
+            const minorStep = pxPerSec >= 3.2 ? 1 : pxPerSec >= 1.6 ? 2 : 5;
+            const fmtRuler = (sec) => {
+              const m = Math.floor(sec / 60);
+              const s = Math.floor(sec % 60);
+              return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+            };
+            const maxS = Math.floor(dur);
+            for (let ts = 0; ts <= maxS; ts += minorStep) {
+              const isMajor = ts % majorStep === 0;
+              const isMed = !isMajor && (ts % 5 === 0);
+              const tk = document.createElement("span");
+              tk.className = "tl-tick " + (isMajor ? "major" : isMed ? "med" : "minor");
+              tk.style.left = `${(ts / dur) * 100}%`;
+              if (isMajor) tk.textContent = fmtRuler(ts);
+              tlRuler.appendChild(tk);
+            }
+            if (!tlRuler._scrubBound) {
+              tlRuler._scrubBound = true;
+              const scrubAt = (ev) => {
+                if (!state.duration) return;
+                const r = tlRuler.getBoundingClientRect();
+                const tlD = getTimelineDuration();
+                const targetT = clampTimeToSelectedCue(((ev.clientX - r.left) / Math.max(1, r.width)) * tlD);
+                mainVideo.currentTime = targetT;
+                updateTimelinePlayhead(targetT);
+                timeLabel.textContent = `${fmt(targetT)} / ${fmt(state.duration)}`;
+                renderOverlayAt(targetT);
+              };
+              tlRuler.addEventListener("pointerdown", (ev) => {
+                const startX = ev.clientX;
+                let dragging = false;
+                const mv = (m) => {
+                  if (!dragging && Math.abs(m.clientX - startX) > 6) dragging = true;
+                  if (dragging) scrubAt(m);
+                };
+                const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); };
+                window.addEventListener("pointermove", mv);
+                window.addEventListener("pointerup", up);
+                window.addEventListener("pointercancel", up);
+              });
+            }
+          }
+          drawWaveform();
+          updateTimelinePlayhead(mainVideo.currentTime || 0);
+          updateContextBar();
+        }
+
+        if ($("mobZoomInBtn")) $("mobZoomInBtn").addEventListener("click", () => tlZoomInBtn.click());
+        window._exactFrameT = null;
+        if (mainVideo) mainVideo.addEventListener("play", () => { window._exactFrameT = null; });
+        const getActiveStepFps = () => {
+          const sf = Number(state.sourceFps || 0);
+          if (sf >= 10 && sf <= 120) return sf;
+          return Number($("exportFpsSel") && $("exportFpsSel").value) || 30;
+        };
+        const fmtFrameTime = (sec, fps) => {
+          const s = Math.max(0, Number(sec) || 0);
+          const mins = Math.floor(s / 60);
+          const rem = (s - mins * 60).toFixed(2).padStart(5, "0");
+          const frame = Math.round(s * fps);
+          return `${String(mins).padStart(2, "0")}:${rem} · f${frame}`;
+        };
+        const seekPlayheadTo = (targetT, isFrameStep = false) => {
+          if (!state.duration) return;
+          // Respect selected-clip clamp rule (clampTimeToSelectedCue stays 100% enforced)
+          const t = Math.max(0, Math.min(state.duration, clampTimeToSelectedCue(targetT)));
+          if (!mainVideo.paused) mainVideo.pause();
+          window._exactFrameT = isFrameStep ? t : null;
+          mainVideo.currentTime = t;
+          updateTimelinePlayhead(t);
+          if (timeLabel) {
+            const fps = getActiveStepFps();
+            timeLabel.textContent = isFrameStep
+              ? `${fmtFrameTime(t, fps)} / ${fmt(state.duration)}`
+              : `${fmt(t)} / ${fmt(state.duration)}`;
+          }
+          renderOverlayAt(t);
+        };
+        const getAllClipBoundaries = () => {
+          // Only real clip tracks (A-Roll, B-Roll, GFX) — ignore tiny SFX/popup/camera ticks
+          const raw = [0, state.duration || 0];
+          (state.arollClips || []).forEach((c) => { raw.push(Number(c.start || 0), Number(c.end || 0)); });
+          (state.brollCues || []).forEach((c) => { raw.push(Number(c.start || 0), Number(c.end || 0)); });
+          const gfxList = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
+            ? window.DynamicEngine.state.gfxList : [];
+          gfxList.forEach((g) => { raw.push(Number(g.start || 0), Number(g.end || 0)); });
+          const sorted = raw.filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
+          // Dedupe boundaries closer than 0.04s so adjacent joints behave cleanly
+          const out = [];
+          for (let i = 0; i < sorted.length; i++) {
+            if (!out.length || sorted[i] - out[out.length - 1] >= 0.04) out.push(sorted[i]);
+          }
+          return out;
+        };
+        const getReliableCurrentTime = () => (
+          (window._exactFrameT != null && Math.abs(window._exactFrameT - (mainVideo.currentTime || 0)) < 0.25)
+            ? window._exactFrameT
+            : (mainVideo.currentTime || 0)
+        );
+        if ($("prevClipBtn")) $("prevClipBtn").addEventListener("click", () => {
+          const cur = getReliableCurrentTime();
+          const pts = getAllClipBoundaries();
+          const prev = [...pts].reverse().find((p) => p < cur - 0.04);
+          seekPlayheadTo(prev != null ? prev : 0, false);
+        });
+        if ($("nextClipBtn")) $("nextClipBtn").addEventListener("click", () => {
+          const cur = getReliableCurrentTime();
+          const pts = getAllClipBoundaries();
+          const next = pts.find((p) => p > cur + 0.04);
+          seekPlayheadTo(next != null ? next : (state.duration || 0), false);
+        });
+        const stepFrame = (dir) => {
+          if (!state.duration) return;
+          const fps = getActiveStepFps();
+          const baseT = getReliableCurrentTime();
+          const nextT = Math.max(0, Math.min(state.duration, baseT + dir * (1 / fps)));
+          seekPlayheadTo(nextT, true);
+        };
+        if ($("prevFrameBtn")) $("prevFrameBtn").addEventListener("click", () => stepFrame(-1));
+        if ($("nextFrameBtn")) $("nextFrameBtn").addEventListener("click", () => stepFrame(1));
+        if ($("mobZoomOutBtn")) $("mobZoomOutBtn").addEventListener("click", () => tlZoomOutBtn.click());
+        tlZoomInBtn.addEventListener("click", () => {
+          state.tlZoom = Math.min(20, state.tlZoom + 1);
+          renderTimeline();
+        });
+        tlZoomOutBtn.addEventListener("click", () => {
+          state.tlZoom = Math.max(1, state.tlZoom - 1);
+          renderTimeline();
+        });
+        if ($("tlFitBtn")) {
+          $("tlFitBtn").addEventListener("click", () => {
+            state.tlZoom = 1;
+            renderTimeline();
+            updateTimelinePlayhead(mainVideo.currentTime || 0);
+            showToast("Timeline fit to project (1x)");
+          });
+        }
+        if ($("tlExpandBtn")) {
+          $("tlExpandBtn").addEventListener("click", () => {
+            const exp = tlScroll.classList.toggle("expanded");
+            $("tlExpandBtn").classList.toggle("active", exp);
+          });
+        }
+        if ($("tlSensBtn")) {
+          $("tlSensBtn").addEventListener("click", () => {
+            if (state.dragThreshold === 14) { state.dragThreshold = 22; $("tlSensBtn").textContent = "Touch: Low"; }
+            else if (state.dragThreshold === 22) { state.dragThreshold = 6; $("tlSensBtn").textContent = "Touch: High"; }
+            else { state.dragThreshold = 14; $("tlSensBtn").textContent = "Touch: Med"; }
+            showToast(`Drag threshold: ${state.dragThreshold}px`);
+          });
+        }
+        let pinchDist0 = 0, pinchZoom0 = 1;
+        let panActive = false, panLockedAxis = "", panX0 = 0, panY0 = 0, panSL0 = 0, panST0 = 0;
+        const tlBodyGridEl = document.querySelector(".tl-body-grid");
+        tlScroll.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 2) {
+            panActive = false;
+            window._isScrubbingTimeline = false;
+            pinchDist0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            pinchZoom0 = state.tlZoom;
+          } else if (e.touches.length === 1 && !e.target.closest(".tl-ruler")) {
+            panActive = true;
+            panLockedAxis = "";
+            panX0 = e.touches[0].clientX;
+            panY0 = e.touches[0].clientY;
+            panSL0 = tlScroll.scrollLeft;
+            panST0 = tlBodyGridEl ? tlBodyGridEl.scrollTop : 0;
+          }
+        }, { passive: true });
+        tlScroll.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 2 && pinchDist0 > 10) {
+            e.preventDefault();
+            panActive = false;
+            window._isScrubbingTimeline = false;
+            const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            const nextZ = Math.max(1, Math.min(20, Math.round(pinchZoom0 * (d / pinchDist0))));
+            if (nextZ !== state.tlZoom) {
+              state.tlZoom = nextZ;
+              renderTimeline();
+            }
+            return;
+          }
+          if (panActive && e.touches.length === 1 && !window._clipHoldDragging) {
+            e.preventDefault();
+            const dx = e.touches[0].clientX - panX0;
+            const dy = e.touches[0].clientY - panY0;
+            if (!panLockedAxis && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+              panLockedAxis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+              if (panLockedAxis === "x") window._isScrubbingTimeline = true;
+            }
+            if (panLockedAxis === "x") {
+              let minSL = 0;
+              let maxSL = Math.max(0, tlScroll.scrollWidth - tlScroll.clientWidth);
+              const selB = getSelectedCueBounds();
+              if (selB && tlTracksWrap) {
+                const tlDur = getTimelineDuration();
+                const totalW = tlTracksWrap.offsetWidth || 1;
+                minSL = Math.max(0, (selB.start / tlDur) * totalW);
+                maxSL = Math.min(maxSL, (selB.end / tlDur) * totalW);
+              }
+              tlScroll.scrollLeft = Math.max(minSL, Math.min(maxSL, panSL0 - dx));
+            } else if (panLockedAxis === "y" && tlBodyGridEl) {
+              const maxST = Math.max(0, tlBodyGridEl.scrollHeight - tlBodyGridEl.clientHeight);
+              tlBodyGridEl.scrollTop = Math.max(0, Math.min(maxST, panST0 - dy));
+            }
+          }
+        }, { passive: false });
+        const stopPan = () => {
+          panActive = false;
+          panLockedAxis = "";
+          window._isScrubbingTimeline = false;
+          if (_pendingScrubT != null && mainVideo && mainVideo.paused) flushScrubVideoSeek(true);
+        };
+        tlScroll.addEventListener("touchend", stopPan, { passive: true });
+        tlScroll.addEventListener("touchcancel", stopPan, { passive: true });
+        if ($("tlResizer")) {
+          $("tlResizer").addEventListener("pointerdown", (ev) => {
+            const startY = ev.clientY;
+            const startH = tlScroll.getBoundingClientRect().height || 180;
+            const mv = (m) => {
+              const nh = Math.max(110, Math.min(380, startH + (startY - m.clientY)));
+              tlScroll.style.maxHeight = nh + "px";
+            };
+            const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
+            window.addEventListener("pointermove", mv);
+            window.addEventListener("pointerup", up);
+          });
+        }
+        addTrackBtn.addEventListener("click", () => {
+          state.mediaTracks += 1;
+          state.textTracks += 1;
+          renderTimeline();
+          showToast(`Added MEDIA ${state.mediaTracks} & TEXT ${state.textTracks}`);
+        });
+
+        tlCutBtn.addEventListener("click", () => {
+          if (!state.selectedCue || state.selectedCue.kind === "sfx") {
+            showToast("Select a clip first to cut");
+            return;
+          }
+          const t = getPlayheadTime();
+          if (state.selectedCue && state.selectedCue.kind !== "sfx") {
+            const { kind, idx } = state.selectedCue;
+            const arr = kind === "aroll" ? state.arollClips : kind === "broll" ? state.brollCues : kind === "popup" ? state.popupCues : kind === "music" ? state.musicClips : state.cameraCues;
+            const orig = arr[idx];
+            if (!orig || t <= orig.start + 0.15 || t >= orig.end - 0.15) {
+              showToast("Move playhead inside selected clip to cut");
+              return;
+            }
+            pushHistory();
+            const rightPart = JSON.parse(JSON.stringify(orig));
+            if (kind === "broll") {
+              rightPart.inPoint = Number(orig.inPoint || 0) + (t - orig.start) * (Number(orig.speed) || 1);
+            } else if (kind === "music") {
+              rightPart.offset = Number(orig.offset || 0) + (t - orig.start);
+            }
+            rightPart.start = t;
+            orig.end = t;
+            arr.splice(idx + 1, 0, rightPart);
+            validateCues(); renderTimeline(); renderCueList(); updateContextBar(); renderOverlayAt(t);
+            showToast(`Cut ${kind.toUpperCase()} at ${fmt(t)}`);
+          }
+        });
+
+        tlDelBtn.addEventListener("click", () => {
+          if (!state.selectedCue) return;
+          const { kind, idx } = state.selectedCue;
+          if (kind === "aroll") {
+            if (state.arollClips.length <= 1) { showToast("Cannot delete the only A-Roll clip"); return; }
+            pushHistory();
+            state.arollClips.splice(idx, 1);
+            state.selectedCue = null;
+            window._selectedSubTarget = null;
+            renderTimeline();
+            renderOverlayAt(mainVideo.currentTime || 0);
+            showToast("Deleted A-Roll segment");
+            return;
+          }
+          const arr = kind === "broll" ? state.brollCues : kind === "popup" ? state.popupCues : kind === "cam" ? state.cameraCues : kind === "music" ? state.musicClips : state.sfxCues;
+          pushHistory();
+          arr.splice(idx, 1);
+          if (kind === "music" && !state.musicClips.length) {
+            state.decodedMusic = null; state.musicName = ""; state.musicRelPath = ""; state.musicBeats = [];
+            if (musicLabel) musicLabel.textContent = "Background Music: None";
+            stopPreviewMusic();
+          }
+          state.selectedCue = null;
+          renderTimeline(); renderCueList(); renderOverlayAt(mainVideo.currentTime || 0);
+        });
+
+        function updateContextBar() {
+          const mainDock = $("capcutMainDock"), ctxDock = $("capcutContextDock");
+          const isMob = window.innerWidth < 960;
+          if (!tlDefaultGrp || !tlSelectGrp) return;
+          const resetDocks = () => {
+            window._selectedSubTarget = null;
+            tlDefaultGrp.style.display = "flex";
+            tlSelectGrp.style.display = "none";
+            if (tlCutBtn) { tlCutBtn.style.display = "none"; tlCutBtn.disabled = true; }
+            if (isMob && mainDock && ctxDock) { mainDock.style.display = "flex"; ctxDock.style.display = "none"; }
+          };
+          if (!state.selectedCue) { resetDocks(); return; }
+          const { kind, idx } = state.selectedCue;
+          const arr = kind === "aroll" ? state.arollClips : kind === "broll" ? state.brollCues : kind === "popup" ? state.popupCues : kind === "cam" ? state.cameraCues : kind === "music" ? state.musicClips : state.sfxCues;
+          if (!arr[idx]) { state.selectedCue = null; resetDocks(); return; }
+          if (isMob) {
+            tlDefaultGrp.style.display = "flex";
+            tlSelectGrp.style.display = "none";
+          } else {
+            tlDefaultGrp.style.display = "none";
+            tlSelectGrp.style.display = "flex";
+            editSelCueBtn.style.display = "inline-flex";
+            ctxDupBtn.style.display = "inline-flex";
+            if ($("ctxReplaceBtn")) { $("ctxReplaceBtn").style.display = kind === "broll" ? "inline-flex" : "none"; $("ctxReplaceBtn").textContent = resolveMediaForCue(arr[idx]) ? "🔄 Replace" : "📁 Upload"; }
+          }
+          if (tlCutBtn) { tlCutBtn.style.display = kind === "sfx" ? "none" : "inline-flex"; tlCutBtn.disabled = (kind === "sfx"); }
+          if (isMob && mainDock && ctxDock) {
+            mainDock.style.display = "none";
+            ctxDock.style.display = "flex";
+            const ctxScroll = $("capcutCtxScroll");
+            if (ctxScroll) {
+              const item = arr[idx];
+              const ic = {
+                split: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/></svg>',
+                speed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>',
+                vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+                scale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+                opacity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>',
+                pos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/></svg>',
+                color: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
+                kf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 3 21 12 12 21 3 12"/></svg>',
+                edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+                anim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.7 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg>',
+                dup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+                del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>',
+                rep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+                left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>',
+                right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>',
+              };
+              const tools = [];
+              if (kind === "aroll") {
+                tools.push(["Split", ic.split, () => tlCutBtn.click(), "color:var(--accent)"]);
+                tools.push(["Position", ic.pos, () => openInspAndPill("arP_pos", "Layout & Position")]);
+                tools.push(["Scale", ic.scale, () => openInspAndPill("arP_sc", "Scale")]);
+                tools.push(["Crop", ic.scale, () => openInspAndPill("arP_crp", "Crop")]);
+                tools.push(["Flip/Rot", ic.pos, () => openInspAndPill("arP_flip", "Flip/Rot")]);
+                tools.push(["Transition", ic.anim, () => openInspAndPill("arP_msk", "Transition")]);
+                tools.push(["Mask", ic.anim, () => openInspAndPill("arP_msk", "Mask")]);
+                tools.push(["Opacity", ic.opacity, () => openInspAndPill("arP_op", "Opacity")]);
+                tools.push(["Adjust", ic.color, () => openInspAndPill("arP_clr", "Adjust")]);
+                tools.push(["Layer", ic.edit, () => openInspAndPill("arP_lay", "Layer Order")]);
+                tools.push(["Speed", ic.speed, () => openInspAndPill("arP_spd", "Speed")]);
+                tools.push(["Keyframe", ic.kf, () => openInspAndPill("arP_kf", "Keyframe")]);
+                tools.push(["Volume", ic.vol, () => openInspAndPill("arP_vol", "Volume")]);
+                tools.push([state.audioExtracted ? "Hide Audio" : "Extract Audio", ic.vol, () => extractOriginalAudio(), state.audioExtracted ? "color:var(--accent)" : ""]);
+                tools.push(["Timing/Track", ic.edit, () => openCueEditor("__timing__")]);
+                tools.push(["Duplicate", ic.dup, () => ctxDupBtn.click()]);
+                tools.push(["Replace", ic.rep, () => $("videoInput") && $("videoInput").click(), "color:var(--ok)"]);
+                tools.push(["Delete", ic.del, () => tlDelBtn.click(), "color:var(--danger)"]);
+              } else if (kind === "broll") {
+                if (item && item.gfxData) tools.push(["Graphic", ic.edit, () => openInspAndPill("brP_gfx", "Graphic"), "color:var(--accent)"]);
+                tools.push(["Split", ic.split, () => tlCutBtn.click(), "color:var(--accent)"]);
+                tools.push(["Layout", ic.edit, () => openInspAndPill("brP_med", "Layout & PIP")]);
+                tools.push(["Transition", ic.anim, () => openInspAndPill("brP_msk", "Transition")]);
+                tools.push(["Position", ic.pos, () => openInspAndPill("brP_pos", "Position")]);
+                tools.push(["Scale", ic.scale, () => openInspAndPill("brP_sc", "Scale")]);
+                tools.push(["Crop", ic.scale, () => openInspAndPill("brP_crp", "Crop")]);
+                tools.push(["Flip/Rot", ic.pos, () => openInspAndPill("brP_flip", "Flip/Rot")]);
+                tools.push(["Mask", ic.anim, () => openInspAndPill("brP_msk", "Mask")]);
+                tools.push(["Opacity", ic.opacity, () => openInspAndPill("brP_op", "Opacity")]);
+                tools.push(["Adjust", ic.color, () => openInspAndPill("brP_clr", "Adjust")]);
+                tools.push(["Layer", ic.edit, () => openInspAndPill("brP_lay", "Layer Order")]);
+                tools.push(["Speed", ic.speed, () => openInspAndPill("brP_spd", "Speed")]);
+                tools.push(["Keyframe", ic.kf, () => openInspAndPill("brP_kf", "Keyframe")]);
+                tools.push(["SFX", ic.vol, () => openInspAndPill("brP_sfx", "SFX")]);
+                tools.push(["Timing/Track", ic.edit, () => openCueEditor("__timing__")]);
+                tools.push(["Duplicate", ic.dup, () => ctxDupBtn.click()]);
+                tools.push(["Replace", ic.rep, () => $("ctxReplaceBtn") && $("ctxReplaceBtn").click(), "color:var(--ok)"]);
+                tools.push(["Delete", ic.del, () => tlDelBtn.click(), "color:var(--danger)"]);
+              } else if (kind === "popup") {
+                tools.push(["Text", ic.edit, () => openInspAndPill("popP_txt", "Text"), "color:var(--accent)"]);
+                tools.push(["Position", ic.pos, () => openInspAndPill("popP_pos", "Position")]);
+                tools.push(["Font & Size", ic.scale, () => openInspAndPill("popP_fnt", "Font & Size")]);
+                tools.push(["Colors & BG", ic.color, () => openInspAndPill("popP_clr", "Colors & BG")]);
+                tools.push(["Outline & Shadow", ic.edit, () => openInspAndPill("popP_out", "Outline & Shadow")]);
+                tools.push(["Anim/Icon", ic.anim, () => openInspAndPill("popP_anim", "Anim/Icon")]);
+                tools.push(["Copy Sty", ic.dup, () => openInspAndPill("popP_cpy", "Copy Sty")]);
+                tools.push(["Keyframe", ic.kf, () => openInspAndPill("popP_kf", "Keyframe")]);
+                tools.push(["Split", ic.split, () => tlCutBtn.click()]);
+                tools.push(["Timing/Track", ic.edit, () => openCueEditor("__timing__")]);
+                tools.push(["Duplicate", ic.dup, () => ctxDupBtn.click()]);
+                tools.push(["Delete", ic.del, () => tlDelBtn.click(), "color:var(--danger)"]);
+              } else if (kind === "cam") {
+                tools.push(["Edit Cam", ic.anim, () => editSelCueBtn.click(), "color:var(--accent)"]);
+                tools.push(["Split", ic.split, () => tlCutBtn.click()]);
+                tools.push(["Duplicate", ic.dup, () => ctxDupBtn.click()]);
+                tools.push(["Delete", ic.del, () => tlDelBtn.click(), "color:var(--danger)"]);
+              } else if (kind === "music") {
+                tools.push(["Split", ic.split, () => tlCutBtn.click(), "color:var(--accent)"]);
+                tools.push(["Keyframe", ic.kf, () => openInspAndPill(null, "Music Clip"), "color:var(--accent)"]);
+                tools.push(["Volume", ic.vol, () => openInspAndPill(null, "Music Clip")]);
+                tools.push(["Audio Panel", ic.edit, () => openMediaAtTab("ccTabAudio", "Audio")]);
+                tools.push(["Duplicate", ic.dup, () => ctxDupBtn.click()]);
+                tools.push(["Replace", ic.rep, () => $("musicInput") && $("musicInput").click(), "color:var(--ok)"]);
+                tools.push(["Delete", ic.del, () => tlDelBtn.click(), "color:var(--danger)"]);
+              } else if (kind === "sfx") {
+                tools.push(["Sound", ic.vol, () => editSelCueBtn.click(), "color:var(--accent)"]);
+                tools.push(["Test 🔊", ic.vol, () => auditionSfx((item && item.type) || "pop")]);
+                tools.push(["Duplicate", ic.dup, () => ctxDupBtn.click()]);
+                tools.push(["Delete", ic.del, () => tlDelBtn.click(), "color:var(--danger)"]);
+              }
+              ctxScroll.replaceChildren();
+              tools.forEach(([lbl, svg, fn, st]) => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "dock-tool";
+                if (st) b.style.cssText = st;
+                b.innerHTML = `${svg}<span>${lbl}</span>`;
+                b.onclick = fn;
+                ctxScroll.appendChild(b);
+              });
+            }
+          }
+        }
+        if ($("dockBackBtn")) $("dockBackBtn").onclick = () => { state.selectedCue = null; window._selectedSubTarget = null; updateContextBar(); renderTimeline(); renderOverlayAt(mainVideo.currentTime || 0); };
+        const openMediaAtTab = (tabId, titleTxt = "Media, Audio & Adjust") => {
+          closeAllStudioWindows();
+          const dm = $("drawerMedia");
+          if (dm) {
+            dm.classList.add("open", "cc-single-mode");
+            if ($("drawerMediaTitle")) $("drawerMediaTitle").innerHTML = `${escapeHtml(titleTxt)} <span class="win-tag">Setting</span>`;
+          }
+          const tabBtn = document.querySelector(`.cc-tab[data-cc-tab="${tabId}"]`);
+          if (tabBtn) tabBtn.click();
+        };
+        if ($("dockAudioBtn")) $("dockAudioBtn").onclick = () => openMediaAtTab("ccTabAudio", "Audio");
+        if ($("dockAdjustBtn")) $("dockAdjustBtn").onclick = () => {
+          if (!state.selectedCue || (state.selectedCue.kind !== "aroll" && state.selectedCue.kind !== "broll")) {
+            if (state.arollClips && state.arollClips.length) {
+              const curT = mainVideo ? (mainVideo.currentTime || 0) : 0;
+              const ai = Math.max(0, state.arollClips.findIndex((c) => curT >= c.start - 0.05 && curT <= c.end + 0.05));
+              state.selectedCue = { kind: "aroll", idx: ai };
+              renderTimeline();
+            } else {
+              showToast("Pehle video load karein");
+              return;
+            }
+          }
+          openCueEditor(state.selectedCue.kind === "aroll" ? "arP_clr" : "brP_clr", "Adjust");
+        };
+        if ($("dockOverlayBtn")) $("dockOverlayBtn").onclick = () => openMediaAtTab("ccTabMedia", "Media & Overlay");
+        if ($("dockSettingsBtn")) $("dockSettingsBtn").onclick = () => { closeAllStudioWindows(); if ($("winSettings")) $("winSettings").classList.add("open"); };
+        const openInspAndPill = (pillId, titleTxt = "") => {
+          openCueEditor(pillId, titleTxt);
+        };
+
+
+        if ($("ctxReplaceBtn")) {
+          $("ctxReplaceBtn").addEventListener("click", () => {
+            if (!state.selectedCue || state.selectedCue.kind !== "broll") return;
+            window._replaceTargetCue = { kind: "broll", idx: state.selectedCue.idx };
+            $("slotReplaceInput").click();
+          });
+        }
+
+        // === 100 BUILT-IN PREGNANCY & POSTPARTUM VECTOR GRAPHICS + LOCAL FOLDER PICKER ===
+        const PP_GRAPHICS_ITEMS = [
+          // Pregnancy & Trimesters (20)
+          ["p01","pregnancy","Baby Bump","#f472b6","heart"],["p02","pregnancy","1st Trimester","#38bdf8","badge"],["p03","pregnancy","2nd Trimester","#a78bfa","badge"],["p04","pregnancy","3rd Trimester","#f472b6","badge"],
+          ["p05","pregnancy","Week Tracker","#00e5ff","cal"],["p06","pregnancy","Due Date","#fb7185","cal"],["p07","pregnancy","Ultrasound","#60a5fa","frame"],["p08","pregnancy","Baby Kicks","#f472b6","pulse"],
+          ["p09","pregnancy","Heartbeat","#ef4444","pulse"],["p10","pregnancy","Cravings","#fbbf24","star"],["p11","pregnancy","Morning Relief","#34d399","leaf"],["p12","pregnancy","Belly Support","#c084fc","shield"],
+          ["p13","pregnancy","Sleep Pillow","#818cf8","moon"],["p14","pregnancy","Prenatal Vit","#2dd4bf","pill"],["p15","pregnancy","Hydration","#38bdf8","drop"],["p16","pregnancy","Bump Growth","#f472b6","chart"],
+          ["p17","pregnancy","Twin Care","#a78bfa","heart"],["p18","pregnancy","Hospital Bag","#fb923c","bag"],["p19","pregnancy","Contractions","#f43f5e","clock"],["p20","pregnancy","Birth Plan","#2dd4bf","check"],
+          // Postpartum & Mother Care (20)
+          ["m01","postpartum","Mom & Baby","#f472b6","heart"],["m02","postpartum","4th Trimester","#c084fc","badge"],["m03","postpartum","Pelvic Floor","#2dd4bf","shield"],["m04","postpartum","C-Section Care","#60a5fa","cross"],
+          ["m05","postpartum","Gentle Healing","#34d399","leaf"],["m06","postpartum","Belly Wrap","#a78bfa","shield"],["m07","postpartum","Sitz Bath","#38bdf8","drop"],["m08","postpartum","Warm Care","#fb923c","sun"],
+          ["m09","postpartum","Herbal Tea","#34d399","cup"],["m10","postpartum","Rest & Sleep","#818cf8","moon"],["m11","postpartum","Mood Check","#f472b6","smile"],["m12","postpartum","Hair Fall Care","#fbbf24","spark"],
+          ["m13","postpartum","Stretch Marks","#c084fc","drop"],["m14","postpartum","Back Relief","#38bdf8","pulse"],["m15","postpartum","Nursing Guide","#f472b6","heart"],["m16","postpartum","Breast Pump","#60a5fa","drop"],
+          ["m17","postpartum","Lactation Boost","#fbbf24","star"],["m18","postpartum","Nursing Pillow","#a78bfa","moon"],["m19","postpartum","Nipple Care","#34d399","shield"],["m20","postpartum","Mom Hydration","#00e5ff","drop"],
+          // Baby Care & Newborn (20)
+          ["b01","baby","Newborn Care","#38bdf8","heart"],["b02","baby","Diaper Guide","#fbbf24","check"],["b03","baby","Feeding Bottle","#60a5fa","drop"],["b04","baby","Soother","#f472b6","smile"],
+          ["b05","baby","Baby Rattle","#fb923c","star"],["b06","baby","Soft Romper","#a78bfa","heart"],["b07","baby","Baby Booties","#f472b6","heart"],["b08","baby","Stroller Walk","#34d399","sun"],
+          ["b09","baby","Safe Sleep Crib","#818cf8","moon"],["b10","baby","Baby Bath","#38bdf8","drop"],["b11","baby","Fever Check","#ef4444","cross"],["b12","baby","Weight Gain","#2dd4bf","chart"],
+          ["b13","baby","Burp Routine","#fbbf24","check"],["b14","baby","Teething","#60a5fa","smile"],["b15","baby","Tiny Prints","#f472b6","heart"],["b16","baby","Sweet Dreams","#818cf8","moon"],
+          ["b17","baby","Milestones","#00e5ff","star"],["b18","baby","Vaccine Shield","#2dd4bf","shield"],["b19","baby","Cord Care","#34d399","cross"],["b20","baby","Tummy Time","#fb923c","sun"],
+          // Nutrition, Skincare & Fitness (20)
+          ["n01","nutrition","Healthy Fats","#34d399","leaf"],["n02","nutrition","Iron Greens","#22c55e","leaf"],["n03","nutrition","Omega-3","#38bdf8","drop"],["n04","nutrition","Nuts & Seeds","#fbbf24","star"],
+          ["n05","nutrition","Calcium Rich","#e2e8f0","cup"],["n06","nutrition","Antioxidants","#f43f5e","heart"],["n07","nutrition","Dates / Khajoor","#d97706","leaf"],["n08","nutrition","Coconut Water","#2dd4bf","drop"],
+          ["n09","nutrition","Protein Bowl","#fb923c","bowl"],["n10","nutrition","Warm Soup","#f59e0b","cup"],["n11","nutrition","SPF 50 Safe","#fbbf24","sun"],["n12","nutrition","Gentle Wash","#38bdf8","drop"],
+          ["n13","nutrition","Safe Serum","#00e5ff","spark"],["n14","nutrition","Deep Moisture","#60a5fa","drop"],["n15","nutrition","Preg-Safe ✓","#22c55e","check"],["n16","nutrition","Avoid Harsh ✕","#ef4444","warn"],
+          ["n17","nutrition","Prenatal Yoga","#a78bfa","sun"],["n18","nutrition","Daily Walk","#34d399","chart"],["n19","nutrition","Breathing","#38bdf8","pulse"],["n20","nutrition","Stretch Flow","#f472b6","spark"],
+          // Callouts, Arrows & Badges (20)
+          ["x01","badges","Arrow Up ↑","#00e5ff","arrowU"],["x02","badges","Arrow Down ↓","#00e5ff","arrowD"],["x03","badges","Arrow Right →","#00e5ff","arrowR"],["x04","badges","Arrow Left ←","#00e5ff","arrowL"],
+          ["x05","badges","Doctor Tip","#2dd4bf","cross"],["x06","badges","Safe Choice","#22c55e","check"],["x07","badges","Avoid This","#ef4444","warn"],["x08","badges","Myth vs Fact","#fbbf24","spark"],
+          ["x09","badges","Tip #1","#00e5ff","badge"],["x10","badges","Tip #2","#a78bfa","badge"],["x11","badges","Tip #3","#f472b6","badge"],["x12","badges","Must Know!","#f43f5e","warn"],
+          ["x13","badges","100% Natural","#22c55e","leaf"],["x14","badges","Science Backed","#38bdf8","shield"],["x15","badges","Save This","#fbbf24","bag"],["x16","badges","Share Reel","#00e5ff","arrowR"],
+          ["x17","badges","Checklist ✓","#2dd4bf","check"],["x18","badges","Star Highlight","#fbbf24","star"],["x19","badges","Care Pulse","#f472b6","pulse"],["x20","badges","Timer Alert","#fb923c","clock"]
+        ];
+
+        function buildGraphicSvgUrl(item, gfxData = null) {
+          const [, , rawLabel, rawClr, glyph] = item;
+          const label = gfxData && gfxData.label != null ? gfxData.label : rawLabel;
+          const clr = gfxData && gfxData.iconColor ? gfxData.iconColor : rawClr;
+          const txtClr = gfxData && gfxData.textColor ? gfxData.textColor : "#ffffff";
+          const bdrClr = gfxData && gfxData.borderColor ? gfxData.borderColor : clr;
+          const bgHex = gfxData && gfxData.bgColor ? gfxData.bgColor : "#0c0d12";
+          const bgOp = gfxData && gfxData.bgOpacity != null ? Number(gfxData.bgOpacity) : 0.88;
+          const fontFam = gfxData && gfxData.font ? gfxData.font : "Inter,Arial,sans-serif";
+          const fSz = Math.round(24 * (gfxData && gfxData.textScale ? Number(gfxData.textScale) : 1));
+          const icons = {
+            heart: `<path d="M44 30c-4-7-14-7-18 0-4-7-14-7-18 0-5 9 4 20 18 29 14-9 23-20 18-29z" fill="${clr}"/>`,
+            badge: `<rect x="10" y="16" width="44" height="32" rx="12" fill="none" stroke="${clr}" stroke-width="4"/><circle cx="24" cy="32" r="5" fill="${clr}"/><line x1="34" y1="32" x2="46" y2="32" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+            cal: `<rect x="12" y="14" width="40" height="38" rx="8" fill="none" stroke="${clr}" stroke-width="4"/><line x1="12" y1="26" x2="52" y2="26" stroke="${clr}" stroke-width="3.5"/><circle cx="24" cy="37" r="3.5" fill="#fff"/><circle cx="38" cy="37" r="3.5" fill="${clr}"/>`,
+            frame: `<rect x="10" y="16" width="44" height="32" rx="7" fill="none" stroke="${clr}" stroke-width="4"/><circle cx="32" cy="32" r="9" fill="none" stroke="#fff" stroke-width="3.5"/>`,
+            pulse: `<polyline points="8,34 20,34 26,18 34,46 42,26 48,34 56,34" fill="none" stroke="${clr}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+            star: `<polygon points="32,10 38,24 54,26 42,37 45,52 32,44 19,52 22,37 10,26 26,24" fill="${clr}"/>`,
+            leaf: `<path d="M48 16C26 16 14 28 14 48c20 0 34-12 34-32z" fill="${clr}"/><path d="M16 48L38 26" stroke="#0b0b0f" stroke-width="3.5" stroke-linecap="round"/>`,
+            shield: `<path d="M32 10l18 7v14c0 12-8 20-18 24-10-4-18-12-18-24V17l18-7z" fill="none" stroke="${clr}" stroke-width="4.5"/><polyline points="24,32 30,38 41,26" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+            moon: `<path d="M42 14a18 18 0 1 0 10 32 15 15 0 0 1-10-32z" fill="${clr}"/>`,
+            pill: `<rect x="14" y="22" width="36" height="20" rx="10" transform="rotate(-30 32 32)" fill="none" stroke="${clr}" stroke-width="4.5"/><line x1="25" y1="20" x2="39" y2="44" stroke="#fff" stroke-width="3.5"/>`,
+            drop: `<path d="M32 10C22 24 16 32 16 40a16 16 0 0 0 32 0c0-8-6-16-16-30z" fill="${clr}"/>`,
+            chart: `<polyline points="12,44 24,32 34,38 50,18" fill="none" stroke="${clr}" stroke-width="4.5" stroke-linecap="round"/><polyline points="40,18 50,18 50,28" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+            bag: `<rect x="14" y="22" width="36" height="28" rx="6" fill="none" stroke="${clr}" stroke-width="4"/><path d="M23 22v-4a9 9 0 0 1 18 0v4" fill="none" stroke="#fff" stroke-width="4"/>`,
+            clock: `<circle cx="32" cy="32" r="20" fill="none" stroke="${clr}" stroke-width="4.5"/><polyline points="32,20 32,33 41,38" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
+            check: `<circle cx="32" cy="32" r="20" fill="${clr}" fill-opacity="0.22" stroke="${clr}" stroke-width="4"/><polyline points="22,33 29,40 43,24" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+            cross: `<rect x="27" y="14" width="10" height="36" rx="4" fill="${clr}"/><rect x="14" y="27" width="36" height="10" rx="4" fill="${clr}"/>`,
+            sun: `<circle cx="32" cy="32" r="11" fill="${clr}"/><g stroke="${clr}" stroke-width="3.5" stroke-linecap="round"><line x1="32" y1="10" x2="32" y2="16"/><line x1="32" y1="48" x2="32" y2="54"/><line x1="10" y1="32" x2="16" y2="32"/><line x1="48" y1="32" x2="54" y2="32"/></g>`,
+            cup: `<path d="M16 24h26v14a13 13 0 0 1-26 0V24z" fill="none" stroke="${clr}" stroke-width="4"/><path d="M42 27h5a5 5 0 0 1 0 10h-5" fill="none" stroke="#fff" stroke-width="3.5"/>`,
+            smile: `<circle cx="32" cy="32" r="20" fill="none" stroke="${clr}" stroke-width="4"/><path d="M23 36c2.5 4 15.5 4 18 0" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round"/><circle cx="25" cy="27" r="2.5" fill="#fff"/><circle cx="39" cy="27" r="2.5" fill="#fff"/>`,
+            spark: `<path d="M32 10l5 17 17 5-17 5-5 17-5-17-17-5 17-5z" fill="${clr}"/>`,
+            bowl: `<path d="M12 30h40a20 20 0 0 1-40 0z" fill="${clr}"/><line x1="20" y1="22" x2="44" y2="22" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`,
+            warn: `<polygon points="32,11 54,50 10,50" fill="none" stroke="${clr}" stroke-width="4.5" stroke-linejoin="round"/><line x1="32" y1="25" x2="32" y2="37" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="43" r="2.5" fill="#fff"/>`,
+            arrowU: `<line x1="32" y1="50" x2="32" y2="14" stroke="${clr}" stroke-width="5" stroke-linecap="round"/><polyline points="18,26 32,12 46,26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+            arrowD: `<line x1="32" y1="14" x2="32" y2="50" stroke="${clr}" stroke-width="5" stroke-linecap="round"/><polyline points="18,38 32,52 46,38" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+            arrowR: `<line x1="12" y1="32" x2="50" y2="32" stroke="${clr}" stroke-width="5" stroke-linecap="round"/><polyline points="38,18 52,32 38,46" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+            arrowL: `<line x1="52" y1="32" x2="14" y2="32" stroke="${clr}" stroke-width="5" stroke-linecap="round"/><polyline points="26,18 12,32 26,46" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+          };
+          const safeLbl = label.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 260 260"><rect x="14" y="14" width="232" height="232" rx="46" fill="${bgHex}" fill-opacity="${bgOp}" stroke="${bdrClr}" stroke-width="${bgOp > 0.05 ? 6 : 0}"/><g transform="translate(82,38) scale(1.5)">${icons[glyph] || icons.star}</g><text x="130" y="206" text-anchor="middle" fill="${txtClr}" font-family="${fontFam}" font-weight="800" font-size="${fSz}">${safeLbl}</text></svg>`;
+          return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+        }
+
+        function renderEditableGfxToFileObj(fo, gfxData) {
+          if (!fo || !gfxData) return;
+          const key = JSON.stringify(gfxData);
+          if (fo._gfxCacheKey === key && fo.bitmap) return;
+          fo._gfxCacheKey = key;
+          const url = buildGraphicSvgUrl(["g", "custom", gfxData.label || "Tip", gfxData.iconColor || "#00e5ff", gfxData.glyph || "star"], gfxData);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const cvs = document.createElement("canvas");
+              cvs.width = 280; cvs.height = 280;
+              const cx = cvs.getContext("2d");
+              cx.drawImage(img, 0, 0, 280, 280);
+              const pngUrl = cvs.toDataURL("image/png");
+              fo.url = pngUrl;
+              fo.thumbUrl = pngUrl;
+              fo.imgEl = img;
+              if (typeof createImageBitmap === "function") {
+                createImageBitmap(cvs).then((bm) => { fo.bitmap = bm; renderOverlayAt(mainVideo.currentTime || 0); }).catch(() => {});
+              }
+              renderOverlayAt(mainVideo.currentTime || 0);
+              renderTimeline();
+            } catch {}
+          };
+          img.src = url;
+        }
+        let gfxLibMode = "builtin", gfxCatFilter = "all", gfxTargetCueIdx = null;
+        function applyGraphicEntryToTimeline(name, imgUrl, fileObjRaw, gfxItemTuple) {
+          const fo = {
+            id: "gfx_" + Math.random().toString(36).slice(2, 8),
+            name: name + ".png",
+            isImage: true,
+            hasAlpha: true,
+            url: imgUrl,
+            imgEl: new Image(),
+            bitmap: null,
+            file: fileObjRaw || null
+          };
+          const finishLoad = () => {
+            try {
+              const cvs = document.createElement("canvas");
+              const iw = fo.imgEl.naturalWidth || 260, ih = fo.imgEl.naturalHeight || 260;
+              cvs.width = iw; cvs.height = ih;
+              const cx = cvs.getContext("2d");
+              cx.drawImage(fo.imgEl, 0, 0, iw, ih);
+              const pngUrl = cvs.toDataURL("image/png");
+              fo.url = pngUrl;
+              fo.thumbUrl = pngUrl;
+              if (typeof createImageBitmap === "function") {
+                createImageBitmap(cvs).then((bm) => { fo.bitmap = bm; renderOverlayAt(mainVideo.currentTime || 0); }).catch(() => {});
+              }
+              renderOverlayAt(mainVideo.currentTime || 0);
+              renderTimeline();
+            } catch {}
+          };
+          fo.imgEl.onload = finishLoad;
+          fo.imgEl.src = imgUrl;
+          state.brollFiles.push(fo);
+          const fIdx = state.brollFiles.length;
+          pushHistory();
+          const gfxData = gfxItemTuple ? {
+            label: gfxItemTuple[2], glyph: gfxItemTuple[4],
+            iconColor: gfxItemTuple[3], borderColor: gfxItemTuple[3],
+            textColor: "#ffffff", bgColor: "#0c0d12", bgOpacity: 0.88,
+            font: "Inter", textScale: 1.0
+          } : null;
+          if (gfxData) renderEditableGfxToFileObj(fo, gfxData);
+          if (gfxTargetCueIdx != null && state.brollCues[gfxTargetCueIdx]) {
+            state.brollCues[gfxTargetCueIdx].brollId = fo.id;
+            state.brollCues[gfxTargetCueIdx].brollIndex = fIdx;
+            state.brollCues[gfxTargetCueIdx].mediaType = "png";
+            state.brollCues[gfxTargetCueIdx].manualLayout = true;
+            if (gfxData) state.brollCues[gfxTargetCueIdx].gfxData = gfxData;
+            if (!state.brollCues[gfxTargetCueIdx].layout || state.brollCues[gfxTargetCueIdx].layout === "fullscreen") {
+              state.brollCues[gfxTargetCueIdx].layout = "overlay";
+            }
+          } else {
+            const st = getPlayheadTime();
+            const en = Math.min(state.duration || 60, st + 3.0);
+            state.brollCues.push({
+              start: Number(st.toFixed(2)), end: Number(en.toFixed(2)),
+              brollId: fo.id, brollIndex: fIdx, track: 0,
+              mediaType: "png", layout: "overlay", manualLayout: true,
+              position: "top-right", transition: "zoom", overlayScale: 0.72,
+              mask: "none", sfx: "pop-bubble", gfxData
+            });
+            state.selectedCue = { kind: "broll", idx: state.brollCues.length - 1 };
+          }
+          gfxTargetCueIdx = null;
+          validateCues(); renderMediaChipList(); renderTimeline(); renderCueList();
+          updateContextBar(); renderOverlayAt(mainVideo.currentTime || 0); saveBrollFilesToDB(); scheduleAutosave();
+          if ($("winGraphicsLib")) $("winGraphicsLib").classList.remove("open");
+          showToast(`Added graphic: ${name}`);
+        }
+
+        function renderGraphicsGrid() {
+          const grid = $("gfxGrid");
+          if (!grid) return;
+          grid.replaceChildren();
+          const q = ($("gfxSearchInp") ? $("gfxSearchInp").value : "").trim().toLowerCase();
+          if ($("gfxCatBar")) $("gfxCatBar").style.display = gfxLibMode === "builtin" ? "flex" : "none";
+          if ($("gfxCountTag")) $("gfxCountTag").textContent = gfxLibMode === "builtin" ? `${PP_GRAPHICS_ITEMS.filter((it) => (gfxCatFilter === "all" || it[1] === gfxCatFilter) && (!q || it[2].toLowerCase().includes(q) || it[1].includes(q))).length} / 100` : "Folder";
+          if (gfxLibMode === "builtin") {
+            const list = PP_GRAPHICS_ITEMS.filter((it) => (gfxCatFilter === "all" || it[1] === gfxCatFilter) && (!q || it[2].toLowerCase().includes(q) || it[1].includes(q)));
+            list.forEach((it) => {
+              const url = buildGraphicSvgUrl(it);
+              const card = document.createElement("button");
+              card.type = "button";
+              card.className = "px-card";
+              card.style.cssText = "padding:6px;cursor:pointer;align-items:center;text-align:center;";
+              card.innerHTML = `<img src="${url}" style="width:100%;height:56px;object-fit:contain;" alt="" /><span style="font-size:10px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;">${escapeHtml(it[2])}</span>`;
+              card.onclick = () => applyGraphicEntryToTimeline(it[2], url, null, it);
+              grid.appendChild(card);
+            });
+          } else {
+            const locals = (state.assetKit && state.assetKit.graphics ? state.assetKit.graphics : []).filter((g) => !q || g.name.toLowerCase().includes(q));
+            if (!locals.length) {
+              grid.innerHTML = `<div class="row-sub" style="grid-column:1/-1;padding:16px;text-align:center;">No local folder graphics loaded yet. Tap "📁 Folder" above to select your graphics folder.</div>`;
+              return;
+            }
+            locals.forEach((g) => {
+              const f = g.file || g;
+              const url = g.thumbUrl || (g.thumbUrl = URL.createObjectURL(f));
+              const card = document.createElement("button");
+              card.type = "button";
+              card.className = "px-card";
+              card.style.cssText = "padding:6px;cursor:pointer;align-items:center;text-align:center;";
+              card.innerHTML = `<img src="${url}" style="width:100%;height:56px;object-fit:contain;" alt="" /><span style="font-size:10px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;">${escapeHtml(f.name.slice(0, 18))}</span>`;
+              card.onclick = () => applyGraphicEntryToTimeline(f.name.replace(/\.[^.]+$/, ""), url, f);
+              grid.appendChild(card);
+            });
+          }
+        }
+
+        function openGraphicsLibrary(targetIdx = null) {
+          gfxTargetCueIdx = targetIdx;
+          closeAllStudioWindows();
+          if ($("winGraphicsLib")) $("winGraphicsLib").classList.add("open");
+          renderGraphicsGrid();
+        }
+        if ($("dockGfxBtn")) $("dockGfxBtn").onclick = () => openGraphicsLibrary(null);
+        if ($("openGfxFromMediaBtn")) $("openGfxFromMediaBtn").onclick = () => openGraphicsLibrary(null);
+        if ($("gfxPickFolderBtn")) $("gfxPickFolderBtn").onclick = () => { if ($("kitFolderInput")) $("kitFolderInput").click(); };
+        if ($("gfxSearchInp")) $("gfxSearchInp").oninput = renderGraphicsGrid;
+        if ($("gfxLibTabs")) {
+          $("gfxLibTabs").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-gfx-tab]");
+            if (!btn) return;
+            gfxLibMode = btn.getAttribute("data-gfx-tab");
+            $("gfxLibTabs").querySelectorAll(".cc-tab").forEach((t) => t.classList.toggle("active", t === btn));
+            renderGraphicsGrid();
+          });
+        }
+        if ($("gfxCatBar")) {
+          $("gfxCatBar").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-gfx-cat]");
+            if (!btn) return;
+            gfxCatFilter = btn.getAttribute("data-gfx-cat");
+            $("gfxCatBar").querySelectorAll(".cue-ed-btn").forEach((b) => b.classList.toggle("active", b === btn));
+            renderGraphicsGrid();
+          });
+        }
+
+
+        function enhanceRangeSliders(root = document) {
+          root.querySelectorAll('input[type="range"]').forEach((inp) => {
+            if (inp.classList.contains("no-step-wrap") || inp.closest(".cc-range-wrap")) return;
+            const wrap = document.createElement("div");
+            wrap.className = "cc-range-wrap";
+            if (inp.style.width) { wrap.style.width = inp.style.width; inp.style.width = ""; }
+            const makeBtn = (lbl, dir) => {
+              const b = document.createElement("button");
+              b.type = "button";
+              b.className = "cc-step-btn";
+              b.textContent = lbl;
+              b.title = dir < 0 ? "Decrease" : "Increase";
+              b.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                const min = inp.min !== "" ? parseFloat(inp.min) : 0;
+                const max = inp.max !== "" ? parseFloat(inp.max) : 100;
+                const step = (inp.step && inp.step !== "any") ? parseFloat(inp.step) : 0.05;
+                const cur = parseFloat(inp.value) || 0;
+                const next = Math.max(min, Math.min(max, Math.round((cur + dir * step) * 10000) / 10000));
+                inp.value = String(next);
+                inp.dispatchEvent(new Event("input", { bubbles: true }));
+                inp.dispatchEvent(new Event("change", { bubbles: true }));
+              });
+              return b;
+            };
+            const parent = inp.parentNode;
+            if (!parent) return;
+            const ff = inp.closest(".form-field");
+            if (ff) ff.classList.add("full");
+            parent.insertBefore(wrap, inp);
+            const defVal = inp.dataset.def != null ? inp.dataset.def : (inp.getAttribute("value") != null ? inp.getAttribute("value") : inp.value);
+            const rst = document.createElement("button");
+            rst.type = "button";
+            rst.className = "cc-reset-btn";
+            rst.textContent = "↺";
+            rst.title = "Reset to default";
+            rst.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              inp.value = String(defVal);
+              inp.dispatchEvent(new Event("input", { bubbles: true }));
+              inp.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+            wrap.appendChild(makeBtn("−", -1));
+            wrap.appendChild(inp);
+            wrap.appendChild(makeBtn("+", 1));
+            wrap.appendChild(rst);
+          });
+        }
+        enhanceRangeSliders(document);
+
+        // ===== Custom Color Picker & Saved Presets =====
+        const CUSTOM_COLORS_KEY = "executor_custom_colors_v1";
+        const CUSTOM_GRADES_KEY = "executor_custom_color_grades_v1";
+        function loadCustomColors() {
+          try {
+            const arr = JSON.parse(localStorage.getItem(CUSTOM_COLORS_KEY) || "[]");
+            return Array.isArray(arr) ? arr.filter((c) => /^#[0-9a-f]{6}$/i.test(String(c))) : [];
+          } catch { return []; }
+        }
+        function saveCustomColors(list) {
+          try { localStorage.setItem(CUSTOM_COLORS_KEY, JSON.stringify((list || []).slice(0, 36))); } catch {}
+        }
+        function loadCustomColorGrades() {
+          try {
+            const arr = JSON.parse(localStorage.getItem(CUSTOM_GRADES_KEY) || "[]");
+            return Array.isArray(arr) ? arr.filter((g) => g && g.name) : [];
+          } catch { return []; }
+        }
+        function saveCustomColorGrades(list) {
+          try { localStorage.setItem(CUSTOM_GRADES_KEY, JSON.stringify((list || []).slice(0, 24))); } catch {}
+        }
+
+        (function initCustomColorPicker() {
+          const modal = $("customColorPickerModal");
+          const svBox = $("ccpSvBox");
+          const svCanvas = $("ccpSvCanvas");
+          const svCursor = $("ccpSvCursor");
+          const hueRange = $("ccpHueRange");
+          const previewBox = $("ccpPreviewBox");
+          const hexInp = $("ccpHexInp");
+          const saveBtn = $("ccpSavePresetBtn");
+          const swatchGrid = $("ccpSwatchGrid");
+          const closeBtn = $("ccpCloseBtn");
+          const editBtn = $("ccpEditSwatchesBtn");
+          if (!modal || !svCanvas) return;
+
+          let targetInp = null;
+          let curH = 190, curS = 1, curV = 1;
+          let editingSwatches = false;
+
+          const hsvToHex = (h, s, v) => {
+            const f = (n, k = (n + h / 60) % 6) => v - v * s * Math.max(Math.min(k, 4 - k, 1), 0);
+            const toHex = (x) => Math.round(x * 255).toString(16).padStart(2, "0");
+            return ("#" + toHex(f(5)) + toHex(f(3)) + toHex(f(1))).toLowerCase();
+          };
+          const hexToHsv = (hex) => {
+            const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+            if (!m) return { h: 190, s: 1, v: 1 };
+            const n = parseInt(m[1], 16);
+            const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+            let h = 0;
+            if (d !== 0) {
+              if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+              else if (max === g) h = ((b - r) / d + 2) * 60;
+              else h = ((r - g) / d + 4) * 60;
+            }
+            return { h: Math.round(h), s: max === 0 ? 0 : d / max, v: max };
+          };
+
+          const drawSv = () => {
+            const ctx = svCanvas.getContext("2d");
+            const w = svCanvas.width, h = svCanvas.height;
+            ctx.fillStyle = `hsl(${curH}, 100%, 50%)`;
+            ctx.fillRect(0, 0, w, h);
+            const wGrad = ctx.createLinearGradient(0, 0, w, 0);
+            wGrad.addColorStop(0, "#fff");
+            wGrad.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = wGrad;
+            ctx.fillRect(0, 0, w, h);
+            const bGrad = ctx.createLinearGradient(0, 0, 0, h);
+            bGrad.addColorStop(0, "rgba(0,0,0,0)");
+            bGrad.addColorStop(1, "#000");
+            ctx.fillStyle = bGrad;
+            ctx.fillRect(0, 0, w, h);
+            svCursor.style.left = `${curS * 100}%`;
+            svCursor.style.top = `${(1 - curV) * 100}%`;
+          };
+
+          const applyHexToTarget = (hex, closeAfter = false) => {
+            if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
+            if (previewBox) previewBox.style.background = hex;
+            if (hexInp && hexInp.value.toLowerCase() !== hex.toLowerCase()) hexInp.value = hex.toUpperCase();
+            if (targetInp) {
+              targetInp.value = hex.toLowerCase();
+              targetInp.dispatchEvent(new Event("input", { bubbles: true }));
+              targetInp.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            if (closeAfter) modal.classList.remove("open");
+          };
+
+          const renderSwatches = () => {
+            if (!swatchGrid) return;
+            const list = loadCustomColors();
+            swatchGrid.innerHTML = "";
+            if (!list.length) {
+              swatchGrid.innerHTML = `<span style="font-size:11px;color:var(--muted);">Abhi koi custom colour preset save nahi hai.</span>`;
+              return;
+            }
+            list.forEach((hex, idx) => {
+              const sw = document.createElement("div");
+              sw.className = "ccp-swatch" + (editingSwatches ? " editing" : "");
+              sw.style.background = hex;
+              sw.title = hex.toUpperCase();
+              const x = document.createElement("span");
+              x.className = "ccp-swatch-x";
+              x.textContent = "×";
+              x.onclick = (ev) => {
+                ev.stopPropagation();
+                const next = loadCustomColors().filter((_, i) => i !== idx);
+                saveCustomColors(next);
+                renderSwatches();
+              };
+              sw.appendChild(x);
+              sw.onclick = () => {
+                const hsv = hexToHsv(hex);
+                curH = hsv.h; curS = hsv.s; curV = hsv.v;
+                if (hueRange) hueRange.value = String(curH);
+                drawSv();
+                applyHexToTarget(hex, true);
+              };
+              swatchGrid.appendChild(sw);
+            });
+          };
+
+          const updateFromSvPointer = (ev) => {
+            const r = svBox.getBoundingClientRect();
+            const x = Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width)));
+            const y = Math.max(0, Math.min(1, (ev.clientY - r.top) / Math.max(1, r.height)));
+            curS = x;
+            curV = 1 - y;
+            drawSv();
+            applyHexToTarget(hsvToHex(curH, curS, curV), false);
+          };
+
+          svBox.addEventListener("pointerdown", (ev) => {
+            svBox.setPointerCapture(ev.pointerId);
+            updateFromSvPointer(ev);
+            const onMove = (me) => updateFromSvPointer(me);
+            const onUp = () => {
+              svBox.removeEventListener("pointermove", onMove);
+              svBox.removeEventListener("pointerup", onUp);
+              svBox.removeEventListener("pointercancel", onUp);
+            };
+            svBox.addEventListener("pointermove", onMove);
+            svBox.addEventListener("pointerup", onUp);
+            svBox.addEventListener("pointercancel", onUp);
+          });
+
+          if (hueRange) hueRange.addEventListener("input", () => {
+            curH = parseFloat(hueRange.value) || 0;
+            drawSv();
+            applyHexToTarget(hsvToHex(curH, curS, curV), false);
+          });
+          if (hexInp) hexInp.addEventListener("input", () => {
+            let v = hexInp.value.trim();
+            if (!v.startsWith("#")) v = "#" + v;
+            if (/^#[0-9a-f]{6}$/i.test(v)) {
+              const hsv = hexToHsv(v);
+              curH = hsv.h; curS = hsv.s; curV = hsv.v;
+              if (hueRange) hueRange.value = String(curH);
+              drawSv();
+              applyHexToTarget(v, false);
+            }
+          });
+          if (saveBtn) saveBtn.onclick = () => {
+            const hex = hsvToHex(curH, curS, curV).toLowerCase();
+            const list = loadCustomColors().filter((c) => c.toLowerCase() !== hex);
+            list.unshift(hex);
+            saveCustomColors(list);
+            renderSwatches();
+            showToast(`Colour ${hex.toUpperCase()} preset me save ho gaya ✓`);
+          };
+          if (editBtn) editBtn.onclick = () => {
+            editingSwatches = !editingSwatches;
+            editBtn.textContent = editingSwatches ? "Done" : "Edit";
+            renderSwatches();
+          };
+          if (closeBtn) closeBtn.onclick = () => modal.classList.remove("open");
+          modal.addEventListener("pointerdown", (ev) => {
+            if (ev.target === modal) modal.classList.remove("open");
+          });
+
+          window.openCustomColorPicker = (inp) => {
+            targetInp = inp;
+            editingSwatches = false;
+            if (editBtn) editBtn.textContent = "Edit";
+            const initHex = /^#[0-9a-f]{6}$/i.test(String(inp && inp.value || "")) ? inp.value : "#00e5ff";
+            const hsv = hexToHsv(initHex);
+            curH = hsv.h; curS = hsv.s; curV = hsv.v;
+            if (hueRange) hueRange.value = String(curH);
+            if (previewBox) previewBox.style.background = initHex;
+            if (hexInp) hexInp.value = initHex.toUpperCase();
+            drawSv();
+            renderSwatches();
+            modal.classList.add("open");
+          };
+        })();
+
+        function enhanceColorInputs(root = document) {
+          root.querySelectorAll('input[type="color"]').forEach((inp) => {
+            if (inp.closest(".cc-clr-wrap")) return;
+            const parent = inp.parentNode;
+            if (!parent) return;
+            const wrap = document.createElement("div");
+            wrap.className = "cc-clr-wrap";
+            parent.insertBefore(wrap, inp);
+            wrap.appendChild(inp);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "cc-clr-pick-btn";
+            btn.textContent = "🎨";
+            btn.title = "Custom Color Picker & Presets";
+            btn.onclick = (ev) => {
+              ev.stopPropagation();
+              if (typeof window.openCustomColorPicker === "function") window.openCustomColorPicker(inp);
+            };
+            wrap.appendChild(btn);
+          });
+        }
+        enhanceColorInputs(document);
+
+        function openMaterialUploadCard() {
+          const rowsEl = $("matCardRows");
+          if (!rowsEl) return;
+          closeAllStudioWindows();
+          $("winMaterialCard").classList.add("open");
+          rowsEl.replaceChildren();
+          const mSlots = (state.musicClips || []).filter((mc) => mc.trackName || mc.source || !mc.decodedAudio);
+          if ($("matCardCountTag")) $("matCardCountTag").textContent = `${state.brollCues.length} visuals · ${mSlots.length} music`;
+          if (mSlots.length) {
+            const mHdr = document.createElement("div");
+            mHdr.style.cssText = "font-size:11px;font-weight:800;color:var(--accent);margin:2px 0 4px;";
+            mHdr.textContent = "🎵 Background Music Slots (Auto-Cut)";
+            rowsEl.appendChild(mHdr);
+            state.musicClips.forEach((mc, mi) => {
+              const hasAudio = Boolean(mc.decodedAudio || state.decodedMusic);
+              const mRow = document.createElement("div");
+              mRow.className = "plan-slot";
+              const cutInfo = (mc.clipStart != null && mc.clipEnd != null) ? `Auto-cut ${fmt(mc.clipStart)} → ${fmt(mc.clipEnd)}` : `Offset ${fmt(mc.offset || 0)}`;
+              mRow.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-family:var(--mono);font-size:10px;color:var(--accent-2);">Music #${mi + 1} · ${fmt(mc.start)} → ${fmt(mc.end)} (${cutInfo})</span>
+                  <span class="plan-badge ${hasAudio ? "confirmed" : "missing"}">${hasAudio ? "Uploaded ✓" : "Upload Needed"}</span>
+                </div>
+                <div class="row-title">🎵 ${escapeHtml(mc.trackName || state.musicName || `Background Track #${mi + 1}`)}</div>
+                <div class="row-sub">Source: <b>${escapeHtml(mc.source || "Pixabay Music / YouTube Audio Library")}</b>${mc.sourceUrl ? ` · <a href="${escapeHtml(mc.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--accent-2);text-decoration:underline;">Free Link ↗</a>` : ""}${mc.musicFileName ? ` · File: ${escapeHtml(mc.musicFileName)}` : ""}</div>
+                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;">
+                  <button class="btn mat-m-copy" type="button" style="height:26px;">Copy Name</button>
+                  <button class="btn mat-m-play" type="button" style="height:26px;${hasAudio ? "" : "display:none;"}">▶ Preview</button>
+                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasAudio ? "🔄 Replace" : "📁 Upload Music"}<input type="file" accept="audio/*" class="mat-m-file" hidden /></label>
+                </div>`;
+              mRow.querySelector(".mat-m-copy").onclick = async () => {
+                const ok = await copyTextReliable(`${mc.trackName || "Music"} (${mc.source || ""})`);
+                showToast(ok ? "Copied track name & source" : "Copy failed");
+              };
+              const playBtnEl = mRow.querySelector(".mat-m-play");
+              if (playBtnEl) playBtnEl.onclick = () => {
+                const buf = mc.decodedAudio || state.decodedMusic;
+                if (!buf) return;
+                const ctx = ensurePreviewAudio();
+                if (!ctx) return;
+                const s = ctx.createBufferSource();
+                s.buffer = buf;
+                const g = ctx.createGain();
+                g.gain.value = 0.7;
+                s.connect(g); g.connect(ctx.destination);
+                const off = Math.max(0, Number(mc.offset || 0)) % Math.max(0.1, buf.duration || 1);
+                s.start(0, off, Math.min(10, Math.max(1, (mc.end - mc.start) || 10)));
+                showToast(`Previewing cut ${fmt(off)}...`);
+              };
+              const _matMInp = mRow.querySelector(".mat-m-file");
+              _matMInp.addEventListener("click", markFilePickerOpen);
+              _matMInp.addEventListener("cancel", markFilePickerClosedSoon);
+              _matMInp.onchange = (ev) => {
+                markFilePickerClosedSoon();
+                const f = ev.target.files && ev.target.files[0];
+                ev.target.value = "";
+                if (!f) return;
+                enqueueAudioUpload(async () => {
+                  try {
+                    const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+                    if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+                    disposeStreamMusic(mc.streamObj);
+                    mc.streamObj = null;
+                    mc.decodedAudio = null;
+                    const useStream = f.size > STREAM_MUSIC_THRESHOLD;
+                    if (useStream) {
+                      mc.streamObj = createStreamMusicEntry(f, f.name);
+                      mc.isStream = true;
+                      mc.musicFileName = f.name;
+                      if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
+                      state.musicName = f.name;
+                      if (musicLabel) musicLabel.textContent = `Music: ${f.name} (Stream)`;
+                      showToast("Music (>1.5MB) → Streaming mode (low RAM, zero reload).");
+                    } else {
+                      if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.put === "function") {
+                      window.ExecutorAssetDB.put(`sfx:${sl.key}`, f, { key: sl.key, name: f.name || sl.key, kind: "sfx" });
+                    }
+                    let ab = await f.arrayBuffer();
+                      const buf = await ctx.decodeAudioData(ab);
+                      ab = null;
+                      await new Promise((r) => setTimeout(r, 80));
+                      mc.decodedAudio = buf;
+                      mc.isStream = false;
+                      mc.musicFileName = f.name;
+                      if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
+                      if (!state.decodedMusic) {
+                        state.decodedMusic = buf;
+                        state.musicName = f.name;
+                        if (musicLabel) musicLabel.textContent = `Music: ${f.name}`;
+                      }
+                    }
+                    if (isCapNative() && f.size <= NATIVE_MUSIC_COPY_MAX) {
+                      const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(f.name, "audio.mp3")}`;
+                      try {
+                        await new Promise((r) => setTimeout(r, 120));
+                        await writeNativeDocFile(rel, f, false);
+                        mc.nativeRelPath = rel; state.musicRelPath = rel;
+                      } catch {}
+                    } else if (!isCapNative()) {
+                      try { await saveMusicToGlobalLibrary(mc.trackName || f.name, f); } catch {}
+                    }
+                    await new Promise((r) => setTimeout(r, 60));
+                    scheduleAutosave(); renderTimeline(); scheduleMaterialCardRefresh();
+                    showToast(`Music #${mi + 1} auto-cut (${fmt(mc.offset || 0)}) ready!`);
+                  } catch (err) { console.warn("Material music upload:", err); showToast("Music decode failed"); }
+                });
+              };
+              rowsEl.appendChild(mRow);
+            });
+          }
+          // Animation B-Roll Slots (dynamicGfx[].assets[])
+          const _animSlots = [];
+          if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) {
+            window.DynamicEngine.state.gfxList.forEach((g) => {
+              if (!g || !Array.isArray(g.assets)) return;
+              g.assets.forEach((a, ai) => {
+                if (!a || typeof a !== "object") return;
+                const key = String(a.key || `asset_${ai + 1}`).trim();
+                const slotId = String(a.slotId || `${g.id}_${key}`).trim();
+                const uploaded = Boolean(window.DynamicEngine.state.assetMap && window.DynamicEngine.state.assetMap[slotId]);
+                _animSlots.push({ gfxName: g.name || g.id, key, slotId, aspectRatio: a.aspectRatio || "1:1", prompt: a.prompt || "", uploaded });
+              });
+            });
+          }
+          if (_animSlots.length) {
+            const ah = document.createElement("div");
+            ah.style.cssText = "font-size:11px;font-weight:700;color:#c4b5fd;margin:6px 0 4px;";
+            ah.textContent = `🎬 Animation B-Roll Slots (${_animSlots.length})`;
+            rowsEl.appendChild(ah);
+            _animSlots.forEach((entry) => {
+              const aRow = document.createElement("div");
+              aRow.className = "plan-slot";
+              aRow.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-family:var(--mono);font-size:10px;color:#c4b5fd;">${escapeHtml(entry.gfxName)} · ${escapeHtml(entry.key)} (${escapeHtml(entry.aspectRatio)})</span>
+                  <span class="plan-badge ${entry.uploaded ? "confirmed" : "missing"}">${entry.uploaded ? "Loaded ✓" : "Upload Needed"}</span>
+                </div>
+                <div class="row-sub">${escapeHtml(entry.prompt || "Transparent PNG / image asset for custom animation")}</div>
+                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;">
+                  <button class="btn mat-anim-copy" type="button" style="height:26px;">Copy Prompt</button>
+                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${entry.uploaded ? "🔄 Replace" : "📁 Upload Image"}<input type="file" accept="image/*" class="mat-anim-file" hidden /></label>
+                </div>`;
+              aRow.querySelector(".mat-anim-copy").onclick = async () => {
+                const ok = await copyTextReliable(`${entry.prompt || entry.key} (${entry.aspectRatio})`);
+                showToast(ok ? `Copied prompt for ${entry.key}` : "Copy failed");
+              };
+              const aInp = aRow.querySelector(".mat-anim-file");
+              if (typeof markFilePickerOpen === "function") aInp.addEventListener("click", markFilePickerOpen);
+              if (typeof markFilePickerClosedSoon === "function") aInp.addEventListener("cancel", markFilePickerClosedSoon);
+              aInp.onchange = (ev) => {
+                if (typeof markFilePickerClosedSoon === "function") markFilePickerClosedSoon();
+                const f = ev.target.files && ev.target.files[0];
+                ev.target.value = "";
+                if (!f) return;
+                const im = new Image();
+                im.onload = () => {
+                  if (window.DynamicEngine && window.DynamicEngine.registerAsset) {
+                    window.DynamicEngine.registerAsset(entry.slotId, im);
+                    window.DynamicEngine.registerAsset(entry.key, im);
+                  }
+                  if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.put === "function") {
+                    window.ExecutorAssetDB.put(`anim:${entry.key}`, f, { slotId: entry.slotId, key: entry.key, name: f.name || entry.key, kind: "anim" });
+                  }
+                  scheduleMaterialCardRefresh();
+                  renderOverlayAt(mainVideo.currentTime || 0);
+                  showToast(`Animation asset "${entry.key}" ready ✓`);
+                };
+                im.src = URL.createObjectURL(f);
+              };
+              rowsEl.appendChild(aRow);
+            });
+          }
+
+          // SFX Upload Slots (.mat-s-file) with auto-trim & peak metadata
+          const _sfxSeen = new Map();
+          (state.sfxCues || []).forEach((sc) => {
+            const tp = String((sc && sc.type) || "").trim();
+            if (!tp || tp === "none") return;
+            const k = tp.toLowerCase();
+            if (!_sfxSeen.has(k)) _sfxSeen.set(k, { key: k, type: tp, downloadUrl: sc.downloadUrl || "", sourceUrl: sc.sourceUrl || "" });
+          });
+          const sSlots = Array.from(_sfxSeen.values());
+          if (sSlots.length) {
+            const sh = document.createElement("div");
+            sh.style.cssText = "font-size:11px;font-weight:700;color:#fbbf24;margin:6px 0 4px;";
+            sh.textContent = `🔊 SFX Upgrade Slots (${sSlots.length})`;
+            rowsEl.appendChild(sh);
+            sSlots.forEach((sl) => {
+              const hasUp = Boolean(state.sfxAssetMap && state.sfxAssetMap[sl.key]);
+              const meta = (state.sfxMetaMap && state.sfxMetaMap[sl.key]) || null;
+              const sRow = document.createElement("div");
+              sRow.className = "plan-slot";
+              sRow.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-family:var(--mono);font-size:10px;color:#fbbf24;">SFX · ${escapeHtml(sl.type)}</span>
+                  <span class="plan-badge ${hasUp ? "confirmed" : "missing"}">${hasUp ? "Custom ✓" : "Built-in Synth"}</span>
+                </div>
+                <div class="row-sub">${hasUp && meta ? `${meta.trimmedDur.toFixed(2)}s (peak @ ${meta.peakOffset.toFixed(2)}s)` : "Upload MP3/WAV to replace built-in synth"}</div>
+                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap;">
+                  ${hasUp ? '<button class="btn mat-s-trim" type="button" style="height:26px;">🎯 Trim & Sync</button>' : ""}
+                  <button class="btn mat-s-test" type="button" style="height:26px;">▶ Test</button>
+                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasUp ? "🔄 Replace" : "📁 Upload SFX"}<input type="file" accept="audio/*" class="mat-s-file" hidden /></label>
+                </div>`;
+              const tb = sRow.querySelector(".mat-s-trim");
+              if (tb && meta) tb.onclick = () => {
+                (state.sfxCues || []).forEach((sc) => {
+                  if (String(sc.type || "").toLowerCase() === sl.key) {
+                    sc.offset = Number(meta.trimStart.toFixed(3));
+                    sc.duration = Number(meta.trimmedDur.toFixed(3));
+                  }
+                });
+                renderTimeline();
+                showToast(`Synced "${sl.type}" · ${meta.trimmedDur.toFixed(2)}s ✓`);
+              };
+              sRow.querySelector(".mat-s-test").onclick = () => { if (typeof auditionSfx === "function") auditionSfx(sl.type, Number(sfxVolSlider && sfxVolSlider.value) || 1); };
+              const sInp = sRow.querySelector(".mat-s-file");
+              if (typeof markFilePickerOpen === "function") sInp.addEventListener("click", markFilePickerOpen);
+              if (typeof markFilePickerClosedSoon === "function") sInp.addEventListener("cancel", markFilePickerClosedSoon);
+              sInp.onchange = (ev) => {
+                if (typeof markFilePickerClosedSoon === "function") markFilePickerClosedSoon();
+                const f = ev.target.files && ev.target.files[0];
+                ev.target.value = "";
+                if (!f) return;
+                if (f.size > 5 * 1024 * 1024) { showToast("SFX file bahut badi hai (>5MB) — chhoti clip use karein."); return; }
+                const run = async () => {
+                  try {
+                    const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+                    if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+                    if (state.sfxAssetMap && state.sfxAssetMap[sl.key]) state.sfxAssetMap[sl.key] = null;
+                    let ab = await f.arrayBuffer();
+                    const buf = await ctx.decodeAudioData(ab);
+                    ab = null;
+                    if (!state.sfxAssetMap) state.sfxAssetMap = {};
+                    if (!state.sfxMetaMap) state.sfxMetaMap = {};
+                    state.sfxAssetMap[sl.key] = buf;
+                    state.sfxAssetMap[`__name_${sl.key}`] = f.name;
+                    state.sfxMetaMap[sl.key] = window.analyzeSfxBuffer(buf);
+                    renderTimeline();
+                    scheduleMaterialCardRefresh();
+                    showToast(`SFX "${sl.type}" upgraded ✓`);
+                  } catch { showToast("SFX decode failed"); }
+                };
+                if (typeof enqueueAudioUpload === "function") enqueueAudioUpload(run); else run();
+              };
+              rowsEl.appendChild(sRow);
+            });
+          }
+
+          if (!state.brollCues.length && !mSlots.length && !_animSlots.length && !sSlots.length) {
+            rowsEl.innerHTML = '<div class="row-sub">No material slots in timeline yet. Apply a JSON recipe first.</div>';
+            return;
+          }
+          state.brollCues.forEach((cue, idx) => {
+            const resolved = resolveMediaForCue(cue);
+            const row = document.createElement("div");
+            row.className = "plan-slot";
+            row.innerHTML = `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span style="font-family:var(--mono);font-size:10px;color:var(--accent-2);">#${idx + 1} · ${fmt(cue.start)} → ${fmt(cue.end)} (${(cue.end - cue.start).toFixed(1)}s) · ${escapeHtml((cue.mediaType || "image").toUpperCase())} / ${escapeHtml(cue.layout || "fullscreen")} · ${escapeHtml(cue.aspectRatio || (cue.layout === "card-square" ? "4:5" : (cue.layout === "split-left" || cue.layout === "split-right" ? "1:1" : ((cue.layout === "split-top" || cue.layout === "split-bottom") ? (/9:16/.test(getVideoAspectLabel()) ? "1:1" : "16:5") : getVideoAspectLabel().split(" ")[0]))))}</span>
+                <span class="plan-badge ${resolved ? "confirmed" : "missing"}">${resolved ? "Uploaded ✓" : "Upload Needed"}</span>
+              </div>
+              <div class="row-title">${resolved ? "✅" : "📤 Upload:"} ${escapeHtml(cue.description || cue.purpose || "Visual Asset")}</div>
+              <div class="row-sub">${resolved ? `Current file: <b>${escapeHtml(resolved.name)}</b>` : (cue.purpose ? `Purpose: ${escapeHtml(cue.purpose)}` : "Click Upload to attach file for this exact time slot")}</div>
+              <div class="cue-editor-row" style="justify-content:flex-end;">
+                <button class="btn mat-copy-one" type="button" style="height:26px;">Copy Prompt</button>
+                <button class="btn mat-kit-one" type="button" style="height:26px;">📂 Folder</button>
+                <button class="btn btn-accent mat-up-one" type="button" style="height:26px;">${resolved ? "🔄 Replace" : "📁 Upload"}</button>
+              </div>`;
+            row.querySelector(".mat-copy-one").onclick = async () => {
+              const ok = await copyTextReliable(`${cue.description || "Visual"} (${cue.mediaType || "image"}, ${getVideoAspectLabel().split(" ")[0]})`);
+              showToast(ok ? `Copied prompt for #${idx + 1}` : "Copy failed");
+            };
+            row.querySelector(".mat-kit-one").onclick = () => openKitVisualPicker(idx);
+            row.querySelector(".mat-up-one").onclick = () => {
+              window._replaceTargetCue = { kind: "broll", idx };
+              $("slotReplaceInput").click();
+            };
+            rowsEl.appendChild(row);
+          });
+        }
+        let activeKitPickIdx = -1;
+        function renderKitVisualGrid(filterStr = "") {
+          const grid = $("kitPickerGrid");
+          if (!grid) return;
+          grid.replaceChildren();
+          const graphics = (state.assetKit && state.assetKit.graphics) || [];
+          if (!graphics.length) {
+            grid.innerHTML = '<div class="row-sub">No Local Asset Folder selected yet. Go to 3. Media → Select Folder.</div>';
+            return;
+          }
+          const q = String(filterStr || "").trim().toLowerCase();
+          const matched = q ? graphics.filter((g) => (g.relPath || g.name).toLowerCase().includes(q)) : graphics;
+          if (!matched.length) {
+            grid.innerHTML = '<div class="row-sub">No matching files in folder for this filter.</div>';
+            return;
+          }
+          matched.slice(0, 48).forEach((g) => {
+            const card = document.createElement("div");
+            card.className = "px-card";
+            const isImg = g.file && (g.file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(g.name));
+            const thumbUrl = g.thumbUrl || (g.file ? (g.thumbUrl = URL.createObjectURL(g.file)) : "");
+            card.innerHTML = `
+              ${isImg ? `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(g.name)}" style="width:100%;height:84px;object-fit:contain;background:#111;border-radius:6px;" />` : `<video src="${escapeHtml(thumbUrl)}" muted playsinline preload="metadata" style="width:100%;height:84px;object-fit:cover;border-radius:6px;background:#000;"></video>`}
+              <div class="row-sub" style="font-size:9.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(g.name)}</div>
+              <button class="btn btn-accent kit-use-btn" type="button" style="height:24px;">Use</button>`;
+            card.querySelector(".kit-use-btn").onclick = () => {
+              const cue = state.brollCues[activeKitPickIdx];
+              if (!cue || !g.file) return;
+              pushHistory();
+              let entry = state.brollFiles.find((bf) => bf.name === g.name);
+              if (!entry) {
+                const f = g.file;
+                const u = URL.createObjectURL(f);
+                const id = makeUid();
+                if (isImg) {
+                  const img = new Image();
+                  entry = { id, name: f.name, url: u, blob: f, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: false };
+                  img.onload = () => {
+                    try {
+                      const ac = document.createElement("canvas"); ac.width = 48; ac.height = 48;
+                      const ax = ac.getContext("2d"); ax.drawImage(img, 0, 0, 48, 48);
+                      const px = ax.getImageData(0, 0, 48, 48).data;
+                      for (let i = 3; i < px.length; i += 4) { if (px[i] < 240) { entry.hasAlpha = true; break; } }
+                    } catch {}
+                    renderOverlayAt(mainVideo.currentTime || 0);
+                  };
+                  img.src = u;
+                  if (typeof createImageBitmap === "function") createImageBitmap(f).then((bmp) => { entry.bitmap = bmp; }).catch(() => {});
+                } else {
+                  const v = document.createElement("video");
+                  v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata"; v.src = u;
+                  entry = { id, name: f.name, url: u, blob: f, isImage: false, videoEl: v, imgEl: null };
+                }
+                state.brollFiles.push(entry);
+              }
+              cue.brollId = entry.id;
+              cue.brollIndex = state.brollFiles.indexOf(entry) + 1;
+              cue.matchedFromKit = true;
+              cue.status = "confirmed";
+              saveKitAlias(cue.description || cue.searchQuery || "", g.name);
+              brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
+              renderMediaChipList();
+              saveBrollFilesToDB();
+              renderCueList();
+              renderTimeline();
+              renderOverlayAt(mainVideo.currentTime || 0);
+              scheduleAutosave();
+              $("kitPickerBox").style.display = "none";
+              openMaterialUploadCard();
+              showToast(`Attached & learned "${g.name}" ✓`);
+            };
+            grid.appendChild(card);
+          });
+        }
+        function openKitVisualPicker(cueIdx) {
+          activeKitPickIdx = cueIdx;
+          const box = $("kitPickerBox");
+          if (!box) return;
+          box.style.display = "flex";
+          const cue = state.brollCues[cueIdx];
+          if ($("kitPickerTitle")) $("kitPickerTitle").textContent = `Pick from Folder for #${cueIdx + 1}`;
+          if ($("kitPickerFilter")) $("kitPickerFilter").value = "";
+          renderKitVisualGrid("");
+        }
+        if ($("kitPickerFilter")) $("kitPickerFilter").addEventListener("input", (e) => renderKitVisualGrid(e.target.value));
+        if ($("kitPickerCloseBtn")) $("kitPickerCloseBtn").onclick = () => { $("kitPickerBox").style.display = "none"; };
+        if ($("openMatCardBtn")) $("openMatCardBtn").onclick = openMaterialUploadCard;
+        if ($("matCopyAllBtn")) $("matCopyAllBtn").onclick = async () => {
+          const missing = state.brollCues.filter((b) => !resolveMediaForCue(b));
+          const list = missing.length ? missing : state.brollCues;
+          if (!list.length) { showToast("No items to copy"); return; }
+          const txt = list.map((b, i) => `#${i + 1} [${(b.mediaType || "image").toUpperCase()}] (${fmt(b.start)}-${fmt(b.end)}): ${b.description || "Visual"}`).join("\n");
+          const ok = await copyTextReliable(txt);
+          showToast(ok ? `Copied ${list.length} material prompts!` : "Copy failed");
+        };
+
+        if ($("slotReplaceInput")) {
+          $("slotReplaceInput").addEventListener("change", () => {
+            const f = $("slotReplaceInput").files && $("slotReplaceInput").files[0];
+            const target = window._replaceTargetCue;
+            window._replaceTargetCue = null;
+            $("slotReplaceInput").value = "";
+            if (!f || !target) return;
+            const cue = state.brollCues[target.idx];
+            if (!cue) return;
+            if (!cue.cueId) cue.cueId = makeUid();
+            pushHistory();
+            const url = URL.createObjectURL(f);
+            const isImg = f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(f.name);
+            const oldIdx = cue.brollId ? state.brollFiles.findIndex((bf) => bf.id === cue.brollId) : -1;
+            const sharedElsewhere = cue.brollId ? state.brollCues.some((oc, oi) => oi !== target.idx && oc.brollId === cue.brollId) : false;
+            const useInPlace = oldIdx >= 0 && !sharedElsewhere;
+            const newId = useInPlace ? cue.brollId : makeUid();
+            let entry;
+            if (isImg) {
+              const img = new Image();
+              entry = { id: newId, assignedCueId: cue.cueId, name: f.name, url, blob: f, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: false };
+              img.onload = () => {
+                try {
+                  const ac = document.createElement("canvas"); ac.width = 48; ac.height = 48;
+                  const ax = ac.getContext("2d"); ax.drawImage(img, 0, 0, 48, 48);
+                  const d = ax.getImageData(0, 0, 48, 48).data;
+                  for (let i = 3; i < d.length; i += 4) { if (d[i] < 240) { entry.hasAlpha = true; break; } }
+                } catch {}
+                renderOverlayAt(mainVideo.currentTime || 0);
+              };
+              img.src = url;
+              if (typeof createImageBitmap === "function") createImageBitmap(f).then((bmp) => { entry.bitmap = bmp; }).catch(() => {});
+            } else {
+              const v = document.createElement("video");
+              v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata"; v.src = url;
+              entry = { id: newId, assignedCueId: cue.cueId, name: f.name, url, blob: f, isImage: false, videoEl: v, imgEl: null };
+            }
+            if (useInPlace) {
+              const prev = state.brollFiles[oldIdx];
+              if (prev && prev.url && prev.url.startsWith("blob:")) { try { URL.revokeObjectURL(prev.url); } catch {} }
+              if (prev && prev.bitmap && typeof prev.bitmap.close === "function") { try { prev.bitmap.close(); } catch {} }
+              if (prev && prev.nativeRelPath && isCapNative()) {
+                window.Capacitor.Plugins.Filesystem.deleteFile({ path: prev.nativeRelPath, directory: "DATA" }).catch(() => {});
+              }
+              state.brollFiles[oldIdx] = entry;
+              cue.brollIndex = oldIdx + 1;
+            } else {
+              state.brollFiles.push(entry);
+              cue.brollIndex = state.brollFiles.length;
+            }
+            cue.brollId = newId;
+            cue.status = "confirmed";
+            brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
+            renderMediaChipList();
+            saveBrollFilesToDB();
+            renderCueList();
+            renderTimeline();
+            if ($("winCueEditor").classList.contains("open") || (window.innerWidth >= 960 && state.selectedCue)) openCueEditor();
+            if ($("winMaterialCard") && $("winMaterialCard").classList.contains("open")) openMaterialUploadCard();
+            renderOverlayAt(mainVideo.currentTime || 0);
+            scheduleAutosave();
+            showToast(`Updated slot (${fmt(cue.start)}–${fmt(cue.end)}) with ${f.name}`);
+          });
+        }
+        ctxDupBtn.addEventListener("click", () => {
+          if (!state.selectedCue) return;
+          const { kind, idx } = state.selectedCue;
+          const arr = kind === "aroll" ? state.arollClips : kind === "broll" ? state.brollCues : kind === "popup" ? state.popupCues : kind === "cam" ? state.cameraCues : kind === "music" ? state.musicClips : state.sfxCues;
+          const orig = arr[idx];
+          if (!orig) return;
+          pushHistory();
+          const copy = JSON.parse(JSON.stringify(orig));
+          if (kind === "sfx") {
+            copy.time = Math.min(state.duration || 999, (Number(orig.time) || 0) + 0.8);
+          } else {
+            const span = Math.max(0.4, (Number(orig.end) || 3) - (Number(orig.start) || 0));
+            const ns = Number(orig.end) || 0;
+            copy.start = Number(ns.toFixed(2));
+            copy.end = Number((ns + span).toFixed(2));
+            if (orig.track != null) copy.track = orig.track;
+            if (orig.cueId) copy.cueId = makeUid();
+            if (copy.gfxData && orig.brollId) {
+              const origFo = resolveMediaForCue(orig);
+              if (origFo) {
+                const newFo = { ...origFo, id: "gfx_" + Math.random().toString(36).slice(2, 8), _gfxCacheKey: "" };
+                state.brollFiles.push(newFo);
+                copy.brollId = newFo.id;
+                copy.brollIndex = state.brollFiles.length;
+                renderEditableGfxToFileObj(newFo, copy.gfxData);
+              }
+            }
+          }
+          arr.push(copy);
+          state.selectedCue = { kind, idx: arr.length - 1 };
+          validateCues(); updateContextBar(); renderTimeline(); renderCueList();
+          showToast("Duplicated cue");
+        });
+        const nudgeSelected = (delta) => {
+          if (!state.selectedCue || state.selectedCue.kind === "aroll") return;
+          const { kind, idx } = state.selectedCue;
+          const arr = kind === "broll" ? state.brollCues : kind === "popup" ? state.popupCues : kind === "cam" ? state.cameraCues : state.sfxCues;
+          const item = arr[idx];
+          if (!item) return;
+          pushHistory();
+          if (kind === "sfx") item.time = Math.max(0, Math.min(state.duration || 999, (item.time || 0) + delta));
+          else {
+            const span = item.end - item.start;
+            item.start = Math.max(0, Math.min((state.duration || 999) - span, item.start + delta));
+            item.end = item.start + span;
+          }
+          validateCues(); renderTimeline(); renderCueList(); renderOverlayAt(mainVideo.currentTime || 0);
+        };
+
+        const deskInspDefaultHtml = $("deskInspectorBody") ? $("deskInspectorBody").innerHTML : "";
+        function resetDesktopInspector() {
+          if ($("deskInspTitle")) $("deskInspTitle").textContent = "Inspector";
+          if ($("deskInspClearSel")) $("deskInspClearSel").style.display = "none";
+          if ($("deskInspectorBody") && deskInspDefaultHtml) $("deskInspectorBody").innerHTML = deskInspDefaultHtml;
+        }
+        if ($("deskInspClearSel")) {
+          $("deskInspClearSel").onclick = () => {
+            state.selectedCue = null;
+            window._selectedSubTarget = null;
+            updateContextBar();
+            renderTimeline();
+            resetDesktopInspector();
+            renderOverlayAt(mainVideo.currentTime || 0);
+          };
+        }
+        function openCueEditor(focusPillId = null, focusTitle = "") {
+          const isDesk = window.innerWidth >= 960 && $("deskInspectorBody");
+          if (!state.selectedCue) {
+            $("winCueEditor").classList.remove("open");
+            if (isDesk) resetDesktopInspector();
+            return;
+          }
+          const { kind, idx } = state.selectedCue;
+          const arr = kind === "aroll" ? state.arollClips : kind === "broll" ? state.brollCues : kind === "popup" ? state.popupCues : kind === "cam" ? state.cameraCues : kind === "music" ? state.musicClips : state.sfxCues;
+          const item = arr[idx];
+          if (!item) {
+            state.selectedCue = null;
+            $("winCueEditor").classList.remove("open");
+            if (isDesk) resetDesktopInspector();
+            return;
+          }
+          const targetHost = isDesk ? $("deskInspectorBody") : cueEditor;
+          if (isDesk) {
+            $("winCueEditor").classList.remove("open");
+            if ($("deskInspTitle")) $("deskInspTitle").textContent = `Edit ${kind.toUpperCase()}`;
+            if ($("deskInspClearSel")) $("deskInspClearSel").style.display = "inline-block";
+          } else {
+            closeAllStudioWindows();
+            const wce = $("winCueEditor");
+            wce.classList.add("open");
+            wce.classList.remove("cc-single-mode", "cc-timing-only");
+            window._previewCropMode = (focusPillId === "arP_crp" || focusPillId === "brP_crp");
+            if (focusPillId === "__timing__") {
+              wce.classList.add("cc-timing-only");
+              if ($("winCueEditorTitle")) $("winCueEditorTitle").innerHTML = `Timing &amp; Track <span class="win-tag">${kind.toUpperCase()}</span>`;
+            } else if (focusPillId) {
+              wce.classList.add("cc-single-mode");
+              if ($("winCueEditorTitle")) $("winCueEditorTitle").innerHTML = `${escapeHtml(focusTitle || "Setting")} <span class="win-tag">${kind.toUpperCase()}</span>`;
+            } else {
+              if ($("winCueEditorTitle")) $("winCueEditorTitle").innerHTML = `Edit ${kind.toUpperCase()} <span class="win-tag">Inspector</span>`;
+            }
+          }
+          targetHost.replaceChildren();
+
+          const ensurePreviewInCue = () => {
+            if (kind === "sfx") return;
+            const cur = mainVideo.currentTime || 0;
+            if (cur < item.start || cur > item.end) {
+              const targetT = Math.min(state.duration || item.end, item.start + Math.min(0.25, (item.end - item.start) * 0.25));
+              mainVideo.currentTime = targetT;
+              updateTimelinePlayhead(targetT);
+              if (timeLabel) timeLabel.textContent = `${fmt(targetT)} / ${fmt(state.duration)}`;
+            }
+          };
+
+          const refreshAll = () => {
+            validateCues();
+            renderTimeline();
+            renderCueList();
+            renderOverlayAt(mainVideo.currentTime || 0);
+            scheduleAutosave();
+          };
+
+          // Universal per-cue Sync Shift bar (works for B-Roll, Popups, SFX, Camera, Music, A-Roll)
+          if (typeof item.start === "number" || typeof item.time === "number") {
+            const isTimeOnly = typeof item.start !== "number" && typeof item.time === "number";
+            const origKeyS = isTimeOnly ? "_origTime" : "_origStart";
+            if (typeof item[origKeyS] !== "number") item[origKeyS] = isTimeOnly ? item.time : item.start;
+            if (!isTimeOnly && typeof item.end === "number" && typeof item._origEnd !== "number") item._origEnd = item.end;
+            const shiftWrap = document.createElement("div");
+            shiftWrap.style.cssText = "display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0 0 8px 0;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.25);width:100%;box-sizing:border-box;";
+            const lblS = document.createElement("span");
+            lblS.textContent = "Sync Shift:";
+            lblS.style.cssText = "font-size:10.5px;color:#94a3b8;margin-right:2px;";
+            shiftWrap.appendChild(lblS);
+            const readoutS = document.createElement("span");
+            const updateReadout = () => {
+              const cur = isTimeOnly ? item.time : item.start;
+              const off = cur - item[origKeyS];
+              readoutS.textContent = (off >= 0 ? "+" : "") + off.toFixed(2) + "s";
+            };
+            readoutS.style.cssText = "font-size:10.5px;color:#38bdf8;margin-left:auto;font-weight:700;";
+            const applyCueShift = (delta, reset) => {
+              const maxD = Number(state.duration) > 0 ? Number(state.duration) : 99999;
+              if (isTimeOnly) {
+                item.time = reset ? item._origTime : Math.max(0, Math.min(maxD, Number((item.time + delta).toFixed(2))));
+              } else {
+                const durC = (typeof item._origEnd === "number") ? Math.max(0.05, item._origEnd - item._origStart) : 0;
+                const ns = reset ? item._origStart : Math.max(0, Math.min(Math.max(0, maxD - durC), Number((item.start + delta).toFixed(2))));
+                item.start = ns;
+                if (typeof item.end === "number") {
+                  item.end = reset ? item._origEnd : Number(Math.min(maxD, ns + durC).toFixed(2));
+                }
+              }
+              updateReadout();
+              if (typeof pushHistory === "function") try { pushHistory(); } catch {}
+              refreshAll();
+              if (typeof showToast === "function") {
+                showToast(reset ? `${kind.toUpperCase()} timing reset ✓` : (isTimeOnly ? `${kind.toUpperCase()} → ${item.time.toFixed(2)}s ✓` : `${kind.toUpperCase()} → ${item.start.toFixed(2)}s–${(item.end ?? item.start).toFixed(2)}s ✓`));
+              }
+            };
+            [["-0.5s", -0.5, false], ["-0.1s", -0.1, false], ["+0.1s", 0.1, false], ["+0.5s", 0.5, false], ["↺", 0, true]].forEach(([txt, d, rst]) => {
+              const b = document.createElement("button");
+              b.type = "button";
+              b.className = "btn";
+              b.textContent = txt;
+              b.style.cssText = "padding:3px 7px;font-size:10.5px;min-height:0;";
+              b.addEventListener("click", (ev) => { ev.stopPropagation(); applyCueShift(d, rst); });
+              shiftWrap.appendChild(b);
+            });
+            updateReadout();
+            shiftWrap.appendChild(readoutS);
+            targetHost.appendChild(shiftWrap);
+          }
+
+          if (kind === "aroll") {
+            const aSpd = Number(item.speed || 1);
+            const aVol = item.volume != null ? Number(item.volume) : 1;
+            const aSc = Number(item.scale || 1);
+            const aOp = item.opacity != null ? Number(item.opacity) : 1;
+            let isArPipMode = false;
+            const isLandRatioAr = getTargetAspectRatio() >= 1;
+            const defPipX0 = 0.82, defPipY0 = isLandRatioAr ? 0.80 : 0.18;
+            const defPipZm0 = isLandRatioAr ? 1.55 : 1.0;
+            const defPipInY0 = isLandRatioAr ? 0.48 : 0.22;
+            const initArX = typeof item.xPct === "number" ? item.xPct : 0.5;
+            const initArY = typeof item.yPct === "number" ? item.yPct : 0.5;
+            targetHost.innerHTML = `
+              <div class="cc-timing-pill">
+                <div class="cue-editor-row">
+                  <span style="color:var(--accent);font-weight:800;font-size:11px;">VID #${idx + 1}</span>
+                  <button class="cue-ed-btn" id="edSMinus">−0.2</button>
+                  <input class="cue-ed-inp" id="edStart" type="number" step="0.1" style="width:54px" value="${Number(item.start || 0).toFixed(1)}" />
+                  <button class="cue-ed-btn" id="edSPlus">+0.2</button>
+                </div>
+                <span style="color:var(--txt-3);font-weight:700;">→</span>
+                <div class="cue-editor-row">
+                  <button class="cue-ed-btn" id="edEMinus">−0.2</button>
+                  <input class="cue-ed-inp" id="edEnd" type="number" step="0.1" style="width:54px" value="${Number(item.end || 0).toFixed(1)}" />
+                  <button class="cue-ed-btn" id="edEPlus">+0.2</button>
+                </div>
+              </div>
+              <div class="cc-set-pills">
+                <button class="cc-set-pill active" type="button" data-pill="arP_pos">Position</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_sc">Zoom</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_crp">Crop</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_flip">Flip/Rot</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_msk">Mask</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_op">Opacity</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_clr">Color</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_lay">Layer</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_vol">Volume</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_spd">Speed</button>
+                <button class="cc-set-pill" type="button" data-pill="arP_kf">◆ Keyframe</button>
+              </div>
+              <div class="cc-set-stage">
+                <div class="cc-set-pane active" id="arP_spd"><div class="form-field"><label>Speed (<span id="edArSpdLbl">${aSpd.toFixed(2)}</span>x)</label><input id="edArSpeed" type="range" data-def="1" min="0.25" max="3.0" step="0.05" value="${aSpd}" /></div></div>
+                <div class="cc-set-pane" id="arP_vol"><div class="form-field"><label>Volume (<span id="edArVolLbl">${Math.round(aVol * 100)}</span>%)</label><input id="edArVol" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${aVol}" /></div></div>
+                <div class="cc-set-pane" id="arP_sc"><div class="form-field"><label>Zoom / Scale (<span id="edArScLbl">${aSc.toFixed(2)}</span>x)</label><input id="edArScale" type="range" data-def="1" min="0.2" max="3.0" step="0.05" value="${aSc}" /></div></div>
+                <div class="cc-set-pane" id="arP_op"><div class="form-field"><label>Opacity (<span id="edArOpLbl">${Math.round(aOp * 100)}</span>%)</label><input id="edArOp" type="range" data-def="1" min="0" max="1.0" step="0.05" value="${aOp}" /></div></div>
+                <div class="cc-set-pane" id="arP_crp"><div class="form-grid"><div class="form-field"><label>Crop Top (<span id="edCrpTLbl">${Number(item.cropT || 0)}</span>%)</label><input id="edCrpT" type="range" data-def="0" min="0" max="95" step="1" value="${Number(item.cropT || 0)}" /></div><div class="form-field"><label>Crop Bottom (<span id="edCrpBLbl">${Number(item.cropB || 0)}</span>%)</label><input id="edCrpB" type="range" data-def="0" min="0" max="95" step="1" value="${Number(item.cropB || 0)}" /></div><div class="form-field"><label>Crop Left (<span id="edCrpLLbl">${Number(item.cropL || 0)}</span>%)</label><input id="edCrpL" type="range" data-def="0" min="0" max="95" step="1" value="${Number(item.cropL || 0)}" /></div><div class="form-field"><label>Crop Right (<span id="edCrpRLbl">${Number(item.cropR || 0)}</span>%)</label><input id="edCrpR" type="range" data-def="0" min="0" max="95" step="1" value="${Number(item.cropR || 0)}" /></div></div></div>
+                <div class="cc-set-pane" id="arP_lay"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="row-sub">Layer Order (z = <strong id="edZLbl" style="color:var(--accent);">${Math.round(getClipZ(item, kind, idx))}</strong>)</span></div>
+                  <div class="form-grid">
+                    <button class="btn" id="edZBack" type="button">⬇ Send to Back</button>
+                    <button class="btn" id="edZFront" type="button">⬆ Bring to Front</button>
+                    <button class="btn" id="edZBackward" type="button">↓ Send Backward</button>
+                    <button class="btn" id="edZForward" type="button">↑ Bring Forward</button>
+                  </div></div>
+                <div class="cc-set-pane" id="arP_msk"><div class="form-grid"><div class="form-field full"><label>Clip Transition${((Number(item.end||0)-Number(item.start||0))<1.0) ? " <span style=\"color:#fbbf24;font-size:10px;\">(Blocked &lt;1.0s)</span>" : ""}</label><select class="form-sel" id="edArTrans"><option value="cut" ${!item.transition||item.transition==="cut"?"selected":""}>Cut (None)</option><option value="fade" ${item.transition==="fade"?"selected":""}>Fade</option><option value="dissolve" ${item.transition==="dissolve"?"selected":""}>Dissolve</option><option value="slide" ${item.transition==="slide"?"selected":""}>Slide</option><option value="slide-left" ${item.transition==="slide-left"?"selected":""}>Slide Left</option><option value="slide-up" ${item.transition==="slide-up"?"selected":""}>Slide Up</option><option value="slide-down" ${item.transition==="slide-down"?"selected":""}>Slide Down</option><option value="zoom" ${item.transition==="zoom"?"selected":""}>Zoom</option><option value="whip-pan" ${item.transition==="whip-pan"?"selected":""}>Whip Pan</option><option value="glitch" ${item.transition==="glitch"?"selected":""}>Glitch</option><option value="flash" ${item.transition==="flash"?"selected":""}>Flash</option></select></div><div class="form-field full"><label>Mask Shape</label><select class="form-sel" id="edArMask"><option value="none" ${!item.mask||item.mask==="none"||item.mask==="fullscreen"?"selected":""}>Full Screen (None)</option><option value="circle" ${item.mask==="circle"?"selected":""}>Circle</option><option value="rounded" ${item.mask==="rounded"?"selected":""}>Rounded</option><option value="pill" ${item.mask==="pill"?"selected":""}>Pill</option><option value="diamond" ${item.mask==="diamond"?"selected":""}>Diamond</option><option value="split-left" ${item.mask==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.mask==="split-right"?"selected":""}>Split Right</option><option value="split-up" ${item.mask==="split-up"?"selected":""}>Split Up</option><option value="split-down" ${item.mask==="split-down"?"selected":""}>Split Down</option></select></div><div class="form-field"><label>Mask Feather (<span id="edArMskFthLbl">${Number(item.maskFeather || 0)}</span>px)</label><input id="edArMskFth" type="range" data-def="0" min="0" max="48" step="1" value="${Number(item.maskFeather || 0)}" /></div></div></div>
+                <div class="cc-set-pane" id="arP_flip"><div class="form-grid"><div class="form-field"><label>Mirror / Flip</label><select class="form-sel" id="edArFlip"><option value="0" ${!item.flipH?"selected":""}>Normal</option><option value="1" ${item.flipH?"selected":""}>Mirror H</option></select></div><div class="form-field"><label>Rotate</label><select class="form-sel" id="edArRot"><option value="0" ${!item.rotate?"selected":""}>0°</option><option value="90" ${item.rotate===90?"selected":""}>90°</option><option value="180" ${item.rotate===180?"selected":""}>180°</option><option value="270" ${item.rotate===270?"selected":""}>270°</option></select></div></div></div>
+                <div class="cc-set-pane" id="arP_pos"><div style="display:flex;gap:6px;margin-bottom:6px;"><button class="btn btn-accent" id="arPosModeSplitBtn" type="button" style="flex:1;height:28px;font-size:11px;">Split / Full</button><button class="btn" id="arPosModePipBtn" type="button" style="flex:1;height:28px;font-size:11px;">PiP</button></div><div class="form-field full" style="margin-bottom:4px;"><label>A-Roll Layout</label><select class="form-sel" id="edArLay"><option value="auto" ${!item.layout||item.layout==="auto"?"selected":""}>Auto (Follow B-Roll)</option><option value="fullscreen" ${item.layout==="fullscreen"?"selected":""}>Fullscreen</option><option value="pip" ${item.layout==="pip"?"selected":""}>PIP (Rect)</option><option value="pip-circle" ${item.layout==="pip-circle"?"selected":""}>PIP (Circle)</option><option value="overlay" ${item.layout==="overlay"?"selected":""}>Overlay (Floating / Pill)</option><option value="split-top" ${item.layout==="split-top"?"selected":""}>Split Top</option><option value="split-bottom" ${item.layout==="split-bottom"?"selected":""}>Split Bottom</option><option value="split-left" ${item.layout==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.layout==="split-right"?"selected":""}>Split Right</option></select></div><div id="arPipOpts" style="display:none;margin:4px 0 6px;padding:6px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;">Outer Box</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>PIP Box Size (<span id="edArPipSzLbl">${Number(item.pipBoxScale || 1).toFixed(2)}</span>x)</label><input id="edArPipSz" type="range" data-def="1" min="0.55" max="1.75" step="0.05" value="${Number(item.pipBoxScale || 1)}" /></div></div><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);">Inner Camera (Face Crop)</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>Inner Zoom (<span id="edArPipZmLbl">${Number(item.pipInnerZoom != null ? item.pipInnerZoom : defPipZm0).toFixed(2)}</span>x)</label><input id="edArPipZm" type="range" data-def="${defPipZm0}" min="1.0" max="2.5" step="0.05" value="${Number(item.pipInnerZoom != null ? item.pipInnerZoom : defPipZm0)}" /></div><div class="form-field"><label>Inner X (<span id="edArPipInXLbl">${Math.round((1-(typeof item.pipInnerX==="number"?item.pipInnerX:0.5))*100)}</span>%)</label><input id="edArPipInX" type="range" min="0" max="1" step="0.02" data-def="0.5" value="${Number((1-(typeof item.pipInnerX==="number"?item.pipInnerX:0.5)).toFixed(2))}" /></div><div class="form-field"><label>Inner Y (<span id="edArPipInYLbl">${Math.round((typeof item.pipInnerY==="number"?item.pipInnerY:defPipInY0)*100)}</span>%)</label><input id="edArPipInY" type="range" min="0" max="1" step="0.02" data-def="${defPipInY0}" value="${typeof item.pipInnerY==="number"?item.pipInnerY:defPipInY0}" /></div></div><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);">Border Style</div><div class="form-grid"><div class="form-field"><label>Border Color</label><input class="form-inp" id="edArPipClr" type="color" value="${item.pipBorderColor || state.pipBorderColor || "#ffffff"}" /></div><div class="form-field"><label>Border Size (<span id="edArPipWLbl">${Number(item.pipBorderWidth != null ? item.pipBorderWidth : (state.pipBorderWidth ?? 2.5))}</span>px)</label><input id="edArPipW" type="range" data-def="2.5" min="0" max="10" step="0.5" value="${Number(item.pipBorderWidth != null ? item.pipBorderWidth : (state.pipBorderWidth ?? 2.5))}" /></div></div></div><div class="form-grid"><div class="form-field full"><label>X Position (<span id="edArPosXLbl">${Math.round(initArX*100)}</span>%)</label><input id="edArPosX" type="range" min="-50" max="150" step="1" data-def="${Math.round((isArPipMode?defPipX0:0.5)*100)}" value="${Math.round(initArX*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edArPosYLbl">${Math.round((1-initArY)*100)}</span>%)</label><input id="edArPosY" type="range" min="-50" max="150" step="1" data-def="${Math.round((1-(isArPipMode?defPipY0:0.5))*100)}" value="${Math.round((1-initArY)*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edArMoveL" type="button">←</button><button class="pos-nudge-btn" id="edArMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edArMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edArMoveR" type="button">→</button><button class="pos-nudge-btn" id="edArMoveReset" type="button" style="font-size:12px;">Center</button></div></div>
+                <div class="cc-set-pane" id="arP_kf"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="row-sub">Keyframes at playhead:</span><button class="btn btn-accent" id="edKfAddBtn" type="button" style="height:26px;font-size:10.5px;">+ Keyframe</button></div><div id="edKfList" style="display:flex;flex-direction:column;gap:4px;max-height:90px;overflow-y:auto;"></div></div>
+                <div class="cc-set-pane" id="arP_clr"><div class="form-grid"><div class="form-field full"><label>Clip LUT</label><select class="form-sel" id="edArLut"><option value="">Use A-Roll Default</option><option value="none" ${item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edArBrLbl">${Number(item.clrBright ?? state.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edArBr" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? state.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edArCtLbl">${Number(item.clrContrast ?? state.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edArCt" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? state.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edArSatLbl">${Number(item.clrSat ?? state.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edArSat" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? state.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edArWrmLbl">${Number(item.clrWarm ?? state.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edArWrm" type="range" data-def="0" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? state.clrWarm ?? 0)}" /></div><div class="form-field full"><label>Vignette (<span id="edArVigLbl">${Number(state.vignette || 0).toFixed(2)}</span>)</label><input id="edArVig" type="range" data-def="0" min="0" max="0.7" step="0.05" value="${Number(state.vignette || 0)}" /></div><div class="form-field full"><label>Custom Color Presets</label><div style="display:flex;gap:6px;margin-bottom:6px;"><input class="form-inp" id="edArGradeName" type="text" placeholder="Preset name (e.g. Warm Studio)" style="flex:1;min-width:90px;height:26px;font-size:11px;" /><button class="btn btn-accent" id="edArSaveGradeBtn" type="button" style="height:26px;font-size:10.5px;padding:2px 9px;white-space:nowrap;">💾 Save Preset</button></div><div class="cc-preset-row" id="edArGradePresets"></div></div><div class="form-field full"><button class="btn btn-accent" id="edArClrApplyTrackBtn" type="button" style="width:100%;">🎨 Apply Color Grade to All A-Roll Clips</button></div></div></div>
+              </div>
+              <div class="cue-editor-row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                <button class="btn" id="edArMute" type="button">${aVol === 0 ? "🔊 Unmute" : "🔇 Mute"}</button>
+                <button class="btn btn-accent" id="edApplyTrackBtn" type="button">Apply to Track</button>
+              </div>`;
+            $("edArMute").onclick = () => {
+              pushHistory();
+              item.volume = (item.volume === 0) ? 1 : 0;
+              openCueEditor();
+              refreshAll();
+            };
+            $("edArSpeed").oninput = (e) => { item.speed = parseFloat(e.target.value) || 1; $("edArSpdLbl").textContent = item.speed.toFixed(2); refreshAll(); };
+            $("edArVol").oninput = (e) => { item.volume = parseFloat(e.target.value); $("edArVolLbl").textContent = String(Math.round(item.volume * 100)); refreshAll(); };
+            $("edArScale").oninput = (e) => { item.scale = parseFloat(e.target.value) || 1; $("edArScLbl").textContent = item.scale.toFixed(2); refreshAll(); };
+            $("edArOp").oninput = (e) => { item.opacity = parseFloat(e.target.value); $("edArOpLbl").textContent = String(Math.round(item.opacity * 100)); refreshAll(); };
+            $("edArFlip").onchange = (e) => { pushHistory(); item.flipH = e.target.value === "1"; refreshAll(); };
+            $("edArRot").onchange = (e) => { pushHistory(); item.rotate = parseInt(e.target.value, 10) || 0; refreshAll(); };
+            const setArPosMode = (pipOn) => {
+              isArPipMode = Boolean(pipOn);
+              if ($("arPipOpts")) $("arPipOpts").style.display = isArPipMode ? "block" : "none";
+              if ($("arPosModeSplitBtn")) $("arPosModeSplitBtn").classList.toggle("btn-accent", !isArPipMode);
+              if ($("arPosModePipBtn")) $("arPosModePipBtn").classList.toggle("btn-accent", isArPipMode);
+              if ($("edArPosX")) $("edArPosX").dataset.def = String(Math.round((isArPipMode ? defPipX0 : 0.5) * 100));
+              if ($("edArPosY")) $("edArPosY").dataset.def = String(Math.round((isArPipMode ? defPipY0 : 0.5) * 100));
+              if (typeof syncArPosSliders === "function") syncArPosSliders();
+            };
+            if ($("arPosModeSplitBtn")) $("arPosModeSplitBtn").onclick = () => setArPosMode(false);
+            if ($("arPosModePipBtn")) $("arPosModePipBtn").onclick = () => setArPosMode(true);
+            if ($("edArLay")) $("edArLay").onchange = (e) => {
+              pushHistory();
+              item.layout = e.target.value;
+              if (item.layout === "pip-circle") item.pipShape = "circle";
+              else if (item.layout === "pip") item.pipShape = "rect";
+              else delete item.pipShape;
+              setArPosMode(item.layout === "pip" || item.layout === "pip-circle");
+              refreshAll();
+            };
+            if ($("edArPipSz")) $("edArPipSz").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBoxScale = parseFloat(e.target.value) || 1; syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipSzLbl")) $("edArPipSzLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipZm")) $("edArPipZm").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerZoom = parseFloat(e.target.value) || 1; syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipZmLbl")) $("edArPipZmLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipClr")) $("edArPipClr").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderColor = e.target.value; syncManualFramingToOverlaps("aroll", item, "pip"); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipW")) $("edArPipW").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderWidth = parseFloat(e.target.value) || 0; syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipWLbl")) $("edArPipWLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipInX")) $("edArPipInX").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); const uiV = parseFloat(e.target.value); item.pipInnerX = Math.max(0, Math.min(1, 1 - uiV)); syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipInXLbl")) $("edArPipInXLbl").textContent = String(Math.round(uiV * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipInY")) $("edArPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipInYLbl")) $("edArPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArTrans")) $("edArTrans").onchange = (e) => { pushHistory(); item.transition = e.target.value; item.manualTrans = true; refreshAll(); };
+            if ($("edArMask")) $("edArMask").onchange = (e) => { pushHistory(); item.mask = e.target.value; refreshAll(); };
+            const isArSplitMode = () => {
+              const lay = item.layout || "auto";
+              if (lay.startsWith("split-")) return true;
+              return state.brollCues.some((b) => (b.layout || "").startsWith("split-") && Number(b.end || 0) > Number(item.start || 0) + 0.02 && Number(b.start || 0) < Number(item.end || 0) - 0.02);
+            };
+            const defSplitY0 = (mainVideo && mainVideo.videoWidth > mainVideo.videoHeight) ? 0.45 : 0.14;
+            const syncArPosSliders = () => {
+              const spMode = !isArPipMode && isArSplitMode();
+              const curX = isArPipMode ? (typeof item.pipX === "number" ? item.pipX : defPipX0) : (spMode ? (typeof item.splitInnerX === "number" ? item.splitInnerX : 0.5) : (typeof item.xPct === "number" ? item.xPct : 0.5));
+              const curY = isArPipMode ? (typeof item.pipY === "number" ? item.pipY : defPipY0) : (spMode ? (typeof item.splitInnerY === "number" ? item.splitInnerY : defSplitY0) : (typeof item.yPct === "number" ? item.yPct : 0.5));
+              const xp = Math.round(curX * 100), yp = Math.round((spMode ? curY : (1 - curY)) * 100);
+              if ($("edArPosX")) $("edArPosX").value = String(xp);
+              if ($("edArPosY")) $("edArPosY").value = String(yp);
+              if ($("edArPosXLbl")) $("edArPosXLbl").textContent = String(xp);
+              if ($("edArPosYLbl")) $("edArPosYLbl").textContent = String(yp);
+            };
+            if ($("edArPosX")) $("edArPosX").oninput = (e) => {
+              const val = (parseFloat(e.target.value) || 0) / 100;
+              if (isArPipMode) { item.pipX = val; item.manualPip = true; item.manualPipAt = Date.now(); syncManualFramingToOverlaps("aroll", item, "pip"); }
+              else if (isArSplitMode()) { item.splitInnerX = Math.max(0, Math.min(1, val)); syncManualFramingToOverlaps("aroll", item, "split"); }
+              else { item.xPct = val; item.manualPos = true; }
+              if ($("edArPosXLbl")) $("edArPosXLbl").textContent = e.target.value;
+              flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            if ($("edArPosY")) $("edArPosY").oninput = (e) => {
+              const rawPct = (parseFloat(e.target.value) || 0) / 100;
+              if (isArPipMode) { item.pipY = 1 - rawPct; item.manualPip = true; item.manualPipAt = Date.now(); syncManualFramingToOverlaps("aroll", item, "pip"); }
+              else if (isArSplitMode()) { item.splitInnerY = Math.max(0, Math.min(1, rawPct)); syncManualFramingToOverlaps("aroll", item, "split"); }
+              else { item.yPct = 1 - rawPct; item.manualPos = true; }
+              if ($("edArPosYLbl")) $("edArPosYLbl").textContent = e.target.value;
+              flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            const nudgeArPos = (dx, dy) => {
+              pushHistory();
+              const spMode = !isArPipMode && isArSplitMode();
+              const baseX = isArPipMode ? (typeof item.pipX === "number" ? item.pipX : defPipX0) : (spMode ? (typeof item.splitInnerX === "number" ? item.splitInnerX : 0.5) : (typeof item.xPct === "number" ? item.xPct : 0.5));
+              const baseY = isArPipMode ? (typeof item.pipY === "number" ? item.pipY : defPipY0) : (spMode ? (typeof item.splitInnerY === "number" ? item.splitInnerY : defSplitY0) : (typeof item.yPct === "number" ? item.yPct : 0.5));
+              let nx = spMode ? Math.max(0, Math.min(1, baseX + dx)) : Math.max(-0.5, Math.min(1.5, baseX + dx));
+              let ny = spMode ? Math.max(0, Math.min(1, baseY + dy)) : Math.max(-0.5, Math.min(1.5, baseY + dy));
+              if (Math.abs(nx - 0.5) < 0.025) nx = 0.5;
+              if (!spMode && Math.abs(ny - 0.5) < 0.025) ny = 0.5;
+              if (isArPipMode) { item.pipX = nx; item.pipY = ny; item.manualPip = true; item.manualPipAt = Date.now(); syncManualFramingToOverlaps("aroll", item, "pip"); }
+              else if (spMode) { item.splitInnerX = nx; item.splitInnerY = ny; syncManualFramingToOverlaps("aroll", item, "split"); }
+              else { item.xPct = nx; item.yPct = ny; item.manualPos = true; }
+              syncArPosSliders();
+              flashCenterGuide(item);
+              refreshAll();
+            };
+            $("edArMoveL").onclick = () => nudgeArPos(-0.06, 0);
+            $("edArMoveR").onclick = () => nudgeArPos(0.06, 0);
+            $("edArMoveU").onclick = () => nudgeArPos(0, -0.06);
+            $("edArMoveD").onclick = () => nudgeArPos(0, 0.06);
+            $("edArMoveReset").onclick = () => {
+              pushHistory();
+              if (isArPipMode) { item.pipX = 0.5; item.pipY = 0.5; }
+              else if (isArSplitMode()) { delete item.splitInnerX; delete item.splitInnerY; delete item.splitInnerZoom; }
+              else { delete item.xPct; delete item.yPct; delete item.manualPos; }
+              syncArPosSliders(); flashCenterGuide(item, 1400); refreshAll();
+            };
+            if ($("edArLut")) $("edArLut").onchange = (e) => { pushHistory(); if (!e.target.value) delete item.colorGrade; else item.colorGrade = e.target.value; refreshAll(); };
+            if ($("edArBr")) $("edArBr").oninput = (e) => { item.clrBright = parseFloat(e.target.value) || 1; if ($("edArBrLbl")) $("edArBrLbl").textContent = item.clrBright.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArCt")) $("edArCt").oninput = (e) => { item.clrContrast = parseFloat(e.target.value) || 1; if ($("edArCtLbl")) $("edArCtLbl").textContent = item.clrContrast.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArSat")) $("edArSat").oninput = (e) => { item.clrSat = parseFloat(e.target.value); if ($("edArSatLbl")) $("edArSatLbl").textContent = item.clrSat.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArWrm")) $("edArWrm").oninput = (e) => { item.clrWarm = parseFloat(e.target.value) || 0; if ($("edArWrmLbl")) $("edArWrmLbl").textContent = item.clrWarm.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArVig")) $("edArVig").oninput = (e) => { state.vignette = parseFloat(e.target.value) || 0; if ($("edArVigLbl")) $("edArVigLbl").textContent = state.vignette.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            const renderArGradePresets = () => {
+              const host = $("edArGradePresets");
+              if (!host) return;
+              const list = loadCustomColorGrades();
+              host.innerHTML = list.length ? "" : `<span style="font-size:11px;color:var(--muted);">No saved presets</span>`;
+              list.forEach((p, pi) => {
+                const chip = document.createElement("span");
+                chip.className = "cc-preset-chip";
+                chip.textContent = p.name;
+                chip.onclick = () => {
+                  pushHistory();
+                  item.colorGrade = p.colorGrade || "none";
+                  item.clrBright = Number(p.clrBright ?? 1);
+                  item.clrContrast = Number(p.clrContrast ?? 1);
+                  item.clrSat = Number(p.clrSat ?? 1);
+                  item.clrWarm = Number(p.clrWarm ?? 0);
+                  if ($("edArLut")) $("edArLut").value = item.colorGrade;
+                  if ($("edArBr")) { $("edArBr").value = String(item.clrBright); if ($("edArBrLbl")) $("edArBrLbl").textContent = item.clrBright.toFixed(2); }
+                  if ($("edArCt")) { $("edArCt").value = String(item.clrContrast); if ($("edArCtLbl")) $("edArCtLbl").textContent = item.clrContrast.toFixed(2); }
+                  if ($("edArSat")) { $("edArSat").value = String(item.clrSat); if ($("edArSatLbl")) $("edArSatLbl").textContent = item.clrSat.toFixed(2); }
+                  if ($("edArWrm")) { $("edArWrm").value = String(item.clrWarm); if ($("edArWrmLbl")) $("edArWrmLbl").textContent = item.clrWarm.toFixed(2); }
+                  refreshAll();
+                  showToast(`Preset "${p.name}" applied ✓`);
+                };
+                const del = document.createElement("button");
+                del.type = "button";
+                del.className = "cc-preset-del";
+                del.textContent = "×";
+                del.onclick = (ev) => {
+                  ev.stopPropagation();
+                  saveCustomColorGrades(loadCustomColorGrades().filter((_, idx2) => idx2 !== pi));
+                  renderArGradePresets();
+                };
+                chip.appendChild(del);
+                host.appendChild(chip);
+              });
+            };
+            renderArGradePresets();
+            if ($("edArSaveGradeBtn")) $("edArSaveGradeBtn").onclick = () => {
+              const rawNm = $("edArGradeName") ? $("edArGradeName").value.trim() : "";
+              const nm = rawNm || ("My Grade " + (loadCustomColorGrades().length + 1));
+              const list = loadCustomColorGrades().filter((x) => x.name.toLowerCase() !== nm.trim().toLowerCase());
+              list.unshift({
+                name: nm.trim(),
+                colorGrade: item.colorGrade || state.colorGrade || "none",
+                clrBright: Number(item.clrBright ?? state.clrBright ?? 1),
+                clrContrast: Number(item.clrContrast ?? state.clrContrast ?? 1),
+                clrSat: Number(item.clrSat ?? state.clrSat ?? 1),
+                clrWarm: Number(item.clrWarm ?? state.clrWarm ?? 0),
+              });
+              saveCustomColorGrades(list);
+              if ($("edArGradeName")) $("edArGradeName").value = "";
+              renderArGradePresets();
+              showToast(`Preset "${nm}" saved ✓`);
+            };
+            if ($("edArClrApplyTrackBtn")) $("edArClrApplyTrackBtn").onclick = () => {
+              pushHistory();
+              const clrKeys = ["colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm"];
+              state.arollClips.forEach((c) => {
+                clrKeys.forEach((k) => { if (item[k] !== undefined) c[k] = item[k]; else delete c[k]; });
+              });
+              if (item.colorGrade !== undefined) {
+                state.colorGrade = item.colorGrade || "none";
+                if (colorGradeSelect) colorGradeSelect.value = state.colorGrade;
+              }
+              if (item.clrBright !== undefined) state.clrBright = item.clrBright;
+              if (item.clrContrast !== undefined) state.clrContrast = item.clrContrast;
+              if (item.clrSat !== undefined) state.clrSat = item.clrSat;
+              if (item.clrWarm !== undefined) state.clrWarm = item.clrWarm;
+              refreshAll();
+              showToast(`Color grade applied to all ${state.arollClips.length} A-Roll clips ✓`);
+            };
+          } else if (kind === "sfx") {
+            targetHost.innerHTML = `
+              <div class="cue-editor-row">
+                <span style="color:var(--accent);font-weight:700;">SFX</span>
+                <button class="cue-ed-btn" id="edTMinus">−0.2s</button>
+                <input class="cue-ed-inp" id="edTime" type="number" step="0.1" style="width:58px" value="${Number(item.time || 0).toFixed(1)}" />
+                <button class="cue-ed-btn" id="edTPlus">+0.2s</button>
+                <select class="form-sel" id="edSfxPresetSel" style="width:120px">
+                  <option value="">Pick SFX...</option>
+                  <optgroup label="Whoosh / Slide"><option value="whoosh-fast">whoosh-fast</option><option value="whoosh-deep">whoosh-deep</option><option value="cinematic-whoosh">cinematic-whoosh</option><option value="swoosh-up">swoosh-up</option><option value="swoosh-down">swoosh-down</option><option value="whip-pan">whip-pan</option><option value="slide-sfx">slide-sfx</option><option value="transition-sweep">transition-sweep</option><option value="zoom-whoosh">zoom-whoosh</option></optgroup>
+                  <optgroup label="Impact / Drop"><option value="subdrop">subdrop</option><option value="bass-drop">bass-drop</option><option value="boom-deep">boom-deep</option><option value="trailer-boom">trailer-boom</option><option value="cinematic-hit">cinematic-hit</option><option value="riser-short">riser-short</option><option value="riser-long">riser-long</option></optgroup>
+                  <optgroup label="Pop / UI / Chime"><option value="pop-bubble">pop-bubble</option><option value="pop-soft">pop-soft</option><option value="click-ui">click-ui</option><option value="snap">snap</option><option value="ding-bright">ding-bright</option><option value="bell-soft">bell-soft</option><option value="sparkle">sparkle</option><option value="magic-chime">magic-chime</option></optgroup>
+                  <optgroup label="Paper / Camera / Glitch"><option value="paper-flip">paper-flip</option><option value="paper-tear">paper-tear</option><option value="camera-snap">camera-snap</option><option value="shutter">shutter</option><option value="glitch-short">glitch-short</option><option value="zap">zap</option></optgroup>
+                </select>
+                <input class="cue-ed-inp" id="edSfxType" style="width:76px" value="${escapeHtml(item.type || "pop")}" />
+                <button class="cue-ed-btn" id="edTestSfx">🔊</button>
+                <button class="cue-ed-btn" id="edDupSfx" title="Duplicate SFX">+Dup</button>
+                <button class="cue-ed-btn" id="edDel" style="color:#f87171;">Del</button>
+              </div>
+              <div class="cc-insp-card"><div class="form-field"><label>Volume (<span id="edSfxVolLbl">${Math.round((item.volume != null ? Number(item.volume) : 1) * 100)}</span>%)</label><input id="edSfxVol" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${item.volume != null ? Number(item.volume) : 1}" /></div>
+              </div>`;
+            $("edTMinus").onclick = () => { pushHistory(); item.time = Math.max(0, Number(item.time || 0) - 0.2); openCueEditor(); refreshAll(); };
+            $("edTPlus").onclick = () => { pushHistory(); item.time = Math.min(state.duration || 999, Number(item.time || 0) + 0.2); openCueEditor(); refreshAll(); };
+            $("edTime").onchange = (e) => { pushHistory(); item.time = Math.max(0, parseFloat(e.target.value) || 0); refreshAll(); };
+            if ($("edSfxPresetSel")) {
+              $("edSfxPresetSel").value = item.type || "";
+              $("edSfxPresetSel").onchange = (e) => { if (!e.target.value) return; pushHistory(); item.type = e.target.value; if ($("edSfxType")) $("edSfxType").value = item.type; auditionSfx(item.type, item.volume != null ? Number(item.volume) : 1); refreshAll(); };
+            }
+            $("edSfxType").onchange = (e) => { pushHistory(); item.type = e.target.value.trim() || "pop"; auditionSfx(item.type, item.volume != null ? Number(item.volume) : 1); refreshAll(); };
+            $("edTestSfx").onclick = () => auditionSfx(item.type || "pop", item.volume != null ? Number(item.volume) : 1);
+            if ($("edDupSfx")) $("edDupSfx").onclick = () => {
+              pushHistory();
+              state.sfxCues.push({ ...item, time: Number(item.time || 0) });
+              state.selectedCue = { kind: "sfx", idx: state.sfxCues.length - 1 };
+              openCueEditor(); refreshAll();
+              showToast("SFX duplicated on new lane");
+            };
+            if ($("edSfxVol")) $("edSfxVol").oninput = (e) => { item.volume = parseFloat(e.target.value); if ($("edSfxVolLbl")) $("edSfxVolLbl").textContent = String(Math.round(item.volume * 100)); refreshAll(); };
+          } else if (kind === "popup") {
+            const defBg = (item.style === "hook" || item.style === "callout") ? "#0f1016" : "#00e5ff";
+            const defTxt = (item.style === "hook" || item.style === "callout") ? "#ffffff" : "#000000";
+            targetHost.innerHTML = `
+              <div class="cc-timing-pill">
+                <div class="cue-editor-row">
+                  <button class="cue-ed-btn" id="edSMinus">−0.2</button>
+                  <input class="cue-ed-inp" id="edStart" type="number" step="0.1" style="width:54px" value="${Number(item.start || 0).toFixed(1)}" />
+                  <button class="cue-ed-btn" id="edSPlus">+0.2</button>
+                </div>
+                <span style="color:var(--txt-3);font-weight:700;">→</span>
+                <div class="cue-editor-row">
+                  <button class="cue-ed-btn" id="edEMinus">−0.2</button>
+                  <input class="cue-ed-inp" id="edEnd" type="number" step="0.1" style="width:54px" value="${Number(item.end || 0).toFixed(1)}" />
+                  <button class="cue-ed-btn" id="edEPlus">+0.2</button>
+                </div>
+              </div>
+              <div class="cc-set-pills">
+                <button class="cc-set-pill active" type="button" data-pill="popP_txt">Text</button>
+                <button class="cc-set-pill" type="button" data-pill="popP_pos">Position</button>
+                <button class="cc-set-pill" type="button" data-pill="popP_fnt">Font &amp; Size</button>
+                <button class="cc-set-pill" type="button" data-pill="popP_clr">Colors &amp; BG</button>
+                <button class="cc-set-pill" type="button" data-pill="popP_out">Outline &amp; Shadow</button>
+                <button class="cc-set-pill" type="button" data-pill="popP_anim">Anim &amp; Icon</button>
+                <button class="cc-set-pill" type="button" data-pill="popP_cpy">Copy Style</button>
+                <button class="cc-set-pill" type="button" data-pill="popP_kf">◆ Keyframe</button>
+              </div>
+              <div class="cc-set-stage">
+                <div class="cc-set-pane active" id="popP_txt"><div class="form-grid"><div class="form-field"><label>Title</label><textarea class="form-inp" id="edTitle" rows="2" placeholder="Enter ya | se new line" style="height:auto !important;min-height:46px;resize:vertical;line-height:1.3;">${escapeHtml(item.title || "")}</textarea></div><div class="form-field"><label>Subtitle</label><textarea class="form-inp" id="edSub" rows="2" placeholder="Enter ya | se new line" style="height:auto !important;min-height:46px;resize:vertical;line-height:1.3;">${escapeHtml(item.subtitle || "")}</textarea></div><div class="form-field"><label>Style</label><select class="form-sel" id="edStyle"><option value="kinetic" ${item.style==="kinetic"?"selected":""}>kinetic (no card)</option><option value="editorial" ${item.style==="editorial"?"selected":""}>editorial (underline)</option><option value="editorial-stack" ${item.style==="editorial-stack"?"selected":""}>editorial-stack (hero middle)</option><option value="minimal" ${item.style==="minimal"?"selected":""}>minimal (floating)</option><option value="badge" ${item.style==="badge"?"selected":""}>badge (card)</option><option value="hook" ${item.style==="hook"?"selected":""}>hook (card)</option><option value="callout" ${item.style==="callout"?"selected":""}>callout (card)</option><option value="cta" ${item.style==="cta"?"selected":""}>cta (card)</option><option value="social" ${item.style==="social"?"selected":""}>social (icon + @handle)</option><option value="stat" ${item.style==="stat"?"selected":""}>stat (metric card)</option><option value="quote" ${item.style==="quote"?"selected":""}>quote (editorial)</option><option value="checklist" ${item.style==="checklist"?"selected":""}>checklist (✓ card)</option><option value="hero" ${item.style==="hero"?"selected":""}>hero (big keyword)</option><option value="script-mix" ${item.style==="script-mix"?"selected":""}>script-mix (sans + script)</option><option value="serif-mix" ${item.style==="serif-mix"?"selected":""}>serif-mix (sans + serif)</option><option value="contrast" ${item.style==="contrast"?"selected":""}>contrast (wide + giant)</option><option value="glow" ${item.style==="glow"?"selected":""}>glow (neon glow)</option><option value="marker" ${item.style==="marker"?"selected":""}>marker (highlight strip)</option><option value="gradient" ${item.style==="gradient"?"selected":""}>gradient (2-tone fill)</option><option value="outline-mix" ${item.style==="outline-mix"?"selected":""}>outline-mix (hollow + solid)</option><option value="shadow-3d" ${item.style==="shadow-3d"?"selected":""}>shadow-3d (3D punch)</option><option value="glass" ${item.style==="glass"?"selected":""}>glass (frosted card)</option><option value="underline-fx" ${item.style==="underline-fx"?"selected":""}>underline-fx (accent line)</option><option value="bracket" ${item.style==="bracket"?"selected":""}>bracket ([ KEYWORD ])</option><option value="mint-hero" ${item.style==="mint-hero"?"selected":""}>mint-hero (white + mint)</option><option value="donut-stat" ${item.style==="donut-stat"?"selected":""}>donut-stat (progress ring)</option></select></div><div class="form-field"><label>Highlight Word(s)</label><input class="form-inp" id="edHighlightWord" placeholder="e.g. THIS or *word*" value="${escapeHtml(item.highlight || "")}" /></div></div></div>
+                <div class="cc-set-pane" id="popP_fnt"><div class="form-grid"><div class="form-field full"><label>Font</label><select class="form-sel" id="edFont"><option value="Inter" ${!item.font||item.font==="Inter"?"selected":""}>Inter Sans</option><option value="Impact" ${item.font==="Impact"?"selected":""}>Impact Bold</option><option value="Anton" ${item.font==="Anton"?"selected":""}>Anton</option><option value="Bebas Neue" ${item.font==="Bebas Neue"?"selected":""}>Bebas Neue</option><option value="Oswald" ${item.font==="Oswald"?"selected":""}>Oswald</option><option value="Archivo Black" ${item.font==="Archivo Black"?"selected":""}>Archivo Black</option><option value="Teko" ${item.font==="Teko"?"selected":""}>Teko</option><option value="Russo One" ${item.font==="Russo One"?"selected":""}>Russo One</option><option value="Righteous" ${item.font==="Righteous"?"selected":""}>Righteous</option><option value="Bangers" ${item.font==="Bangers"?"selected":""}>Bangers</option><option value="Black Ops One" ${item.font==="Black Ops One"?"selected":""}>Black Ops One</option><option value="Montserrat" ${item.font==="Montserrat"?"selected":""}>Montserrat</option><option value="Poppins" ${item.font==="Poppins"?"selected":""}>Poppins</option><option value="Space Grotesk" ${item.font==="Space Grotesk"?"selected":""}>Space Grotesk</option><option value="Syne" ${item.font==="Syne"?"selected":""}>Syne</option><option value="Outfit" ${item.font==="Outfit"?"selected":""}>Outfit</option><option value="DM Sans" ${item.font==="DM Sans"?"selected":""}>DM Sans</option><option value="Plus Jakarta Sans" ${item.font==="Plus Jakarta Sans"?"selected":""}>Plus Jakarta Sans</option><option value="Sora" ${item.font==="Sora"?"selected":""}>Sora</option><option value="Rubik" ${item.font==="Rubik"?"selected":""}>Rubik</option><option value="Manrope" ${item.font==="Manrope"?"selected":""}>Manrope</option><option value="Playfair Display" ${item.font==="Playfair Display"?"selected":""}>Playfair Display</option><option value="Cinzel" ${item.font==="Cinzel"?"selected":""}>Cinzel</option><option value="Cormorant Garamond" ${item.font==="Cormorant Garamond"?"selected":""}>Cormorant Garamond</option><option value="DM Serif Display" ${item.font==="DM Serif Display"?"selected":""}>DM Serif Display</option><option value="Lora" ${item.font==="Lora"?"selected":""}>Lora</option><option value="Georgia" ${item.font==="Georgia"?"selected":""}>Editorial Serif</option><option value="Roboto Condensed" ${item.font==="Roboto Condensed"?"selected":""}>Roboto Condensed</option><option value="Mono" ${item.font==="Mono"?"selected":""}>JetBrains Mono</option><option value="Space Mono" ${item.font==="Space Mono"?"selected":""}>Space Mono</option><option value="Caveat" ${item.font==="Caveat"?"selected":""}>Caveat (Script)</option><option value="Permanent Marker" ${item.font==="Permanent Marker"?"selected":""}>Permanent Marker</option><option value="Pacifico" ${item.font==="Pacifico"?"selected":""}>Pacifico</option></select></div><div class="form-field full"><label>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"Icon Size":"Size"} (<span id="edFontSizeLbl">${((window._selectedSubTarget==="icon"&&item.socialPlatform)?(item.iconScale||1):(item.fontSize||1)).toFixed(2)}</span>x)</label><input id="edFontSize" type="range" data-def="1" min="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"0.5":"0.7"}" max="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"2.2":"1.5"}" step="0.05" value="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?(item.iconScale||1):(item.fontSize||1)}" /></div><div class="form-field"><label>Highlight Font</label><select class="form-sel" id="edHlFont"><option value="" ${!item.highlightFont?"selected":""}>Auto (Style Default)</option><option value="Inter" ${item.highlightFont==="Inter"?"selected":""}>Inter Sans</option><option value="Impact" ${item.highlightFont==="Impact"?"selected":""}>Impact Bold</option><option value="Anton" ${item.highlightFont==="Anton"?"selected":""}>Anton</option><option value="Bebas Neue" ${item.highlightFont==="Bebas Neue"?"selected":""}>Bebas Neue</option><option value="Oswald" ${item.highlightFont==="Oswald"?"selected":""}>Oswald</option><option value="Archivo Black" ${item.highlightFont==="Archivo Black"?"selected":""}>Archivo Black</option><option value="Teko" ${item.highlightFont==="Teko"?"selected":""}>Teko</option><option value="Russo One" ${item.highlightFont==="Russo One"?"selected":""}>Russo One</option><option value="Righteous" ${item.highlightFont==="Righteous"?"selected":""}>Righteous</option><option value="Bangers" ${item.highlightFont==="Bangers"?"selected":""}>Bangers</option><option value="Black Ops One" ${item.highlightFont==="Black Ops One"?"selected":""}>Black Ops One</option><option value="Montserrat" ${item.highlightFont==="Montserrat"?"selected":""}>Montserrat</option><option value="Poppins" ${item.highlightFont==="Poppins"?"selected":""}>Poppins</option><option value="Space Grotesk" ${item.highlightFont==="Space Grotesk"?"selected":""}>Space Grotesk</option><option value="Syne" ${item.highlightFont==="Syne"?"selected":""}>Syne</option><option value="Outfit" ${item.highlightFont==="Outfit"?"selected":""}>Outfit</option><option value="DM Sans" ${item.highlightFont==="DM Sans"?"selected":""}>DM Sans</option><option value="Plus Jakarta Sans" ${item.highlightFont==="Plus Jakarta Sans"?"selected":""}>Plus Jakarta Sans</option><option value="Sora" ${item.highlightFont==="Sora"?"selected":""}>Sora</option><option value="Rubik" ${item.highlightFont==="Rubik"?"selected":""}>Rubik</option><option value="Manrope" ${item.highlightFont==="Manrope"?"selected":""}>Manrope</option><option value="Playfair Display" ${item.highlightFont==="Playfair Display"?"selected":""}>Playfair Display</option><option value="Cinzel" ${item.highlightFont==="Cinzel"?"selected":""}>Cinzel</option><option value="Cormorant Garamond" ${item.highlightFont==="Cormorant Garamond"?"selected":""}>Cormorant Garamond</option><option value="DM Serif Display" ${item.highlightFont==="DM Serif Display"?"selected":""}>DM Serif Display</option><option value="Lora" ${item.highlightFont==="Lora"?"selected":""}>Lora</option><option value="Georgia" ${item.highlightFont==="Georgia"?"selected":""}>Editorial Serif</option><option value="Roboto Condensed" ${item.highlightFont==="Roboto Condensed"?"selected":""}>Roboto Condensed</option><option value="Mono" ${item.highlightFont==="Mono"?"selected":""}>JetBrains Mono</option><option value="Space Mono" ${item.highlightFont==="Space Mono"?"selected":""}>Space Mono</option><option value="Caveat" ${item.highlightFont==="Caveat"?"selected":""}>Caveat (Script)</option><option value="Permanent Marker" ${item.highlightFont==="Permanent Marker"?"selected":""}>Permanent Marker</option><option value="Pacifico" ${item.highlightFont==="Pacifico"?"selected":""}>Pacifico</option></select></div><div class="form-field full"><label>Highlight Word Size (<span id="edHlScaleLbl">${Number(item.highlightScale || 1.45).toFixed(2)}</span>x)</label><input id="edHlScale" type="range" data-def="1.45" min="0.8" max="2.5" step="0.05" value="${Number(item.highlightScale || 1.45)}" /></div><div class="form-field"><label>Weight</label><select class="form-sel" id="edWeight"><option value="600" ${item.fontWeight==="600"?"selected":""}>SemiBold</option><option value="700" ${item.fontWeight==="700"?"selected":""}>Bold</option><option value="800" ${!item.fontWeight||item.fontWeight==="800"?"selected":""}>ExtraBold</option><option value="900" ${item.fontWeight==="900"?"selected":""}>Black</option></select></div><div class="form-field"><label>Case</label><select class="form-sel" id="edTransform"><option value="none" ${!item.textTransform||item.textTransform==="none"?"selected":""}>Normal</option><option value="uppercase" ${item.textTransform==="uppercase"?"selected":""}>UPPERCASE</option><option value="lowercase" ${item.textTransform==="lowercase"?"selected":""}>lowercase</option><option value="capitalize" ${item.textTransform==="capitalize"?"selected":""}>Title Case</option></select></div><div class="form-field full"><label>Letter Spacing (<span id="edSpacingLbl">${Number(item.letterSpacing || 0)}</span>px)</label><input id="edSpacing" type="range" data-def="0" min="-4" max="16" step="0.5" value="${Number(item.letterSpacing || 0)}" /></div><div class="form-field full"><label>Line / Stack Spacing (<span id="edLineGapLbl">${Number(item.lineSpacing != null ? item.lineSpacing : 1).toFixed(2)}</span>x)</label><input id="edLineGap" type="range" data-def="1" min="0.7" max="1.8" step="0.05" value="${Number(item.lineSpacing != null ? item.lineSpacing : 1)}" /></div><div class="form-field"><label>Align</label><select class="form-sel" id="edAlign"><option value="center" ${!item.textAlign||item.textAlign==="center"?"selected":""}>Center</option><option value="left" ${item.textAlign==="left"?"selected":""}>Left</option><option value="right" ${item.textAlign==="right"?"selected":""}>Right</option></select></div></div></div>
+                <div class="cc-set-pane" id="popP_clr"><div class="form-grid"><div class="form-field"><label>Text</label><input class="form-inp" id="edTxtClr" type="color" value="${item.textColor || defTxt}" /></div><div class="form-field"><label>Background</label><input class="form-inp" id="edBgClr" type="color" value="${item.bgColor || defBg}" /></div><div class="form-field"><label>Highlight Color</label><input class="form-inp" id="edHighlightClr" type="color" value="${item.highlightColor || "#fde047"}" /></div><div class="form-field full"><label>BG Opacity (<span id="edBgOpLbl">${Math.round((item.bgOpacity != null ? item.bgOpacity : 0.94) * 100)}</span>%)</label><input id="edBgOp" type="range" data-def="0.94" min="0" max="1" step="0.05" value="${item.bgOpacity != null ? item.bgOpacity : 0.94}" /></div></div></div>
+                <div class="cc-set-pane" id="popP_out"><div class="form-grid"><div class="form-field full"><label>Outline (<span id="edStWidthLbl">${item.strokeWidth != null ? Number(item.strokeWidth) : (item.textStroke ? 3 : 0)}</span>px)</label><input id="edStWidth" type="range" data-def="0" min="0" max="8" step="0.5" value="${item.strokeWidth != null ? Number(item.strokeWidth) : (item.textStroke ? 3 : 0)}" /></div><div class="form-field"><label>Outline Color</label><input class="form-inp" id="edStClr" type="color" value="${item.strokeColor || "#000000"}" /></div><div class="form-field"><label>Shadow Color</label><input class="form-inp" id="edShClr" type="color" value="${item.shadowColor || "#000000"}" /></div><div class="form-field full"><label>Shadow (<span id="edShBlurLbl">${item.shadowBlur != null ? Number(item.shadowBlur) : 10}</span>px)</label><input id="edShBlur" type="range" data-def="10" min="0" max="24" step="1" value="${item.shadowBlur != null ? Number(item.shadowBlur) : 10}" /></div></div></div>
+                <div class="cc-set-pane" id="popP_anim"><div class="form-grid"><div class="form-field"><label>Animation</label><select class="form-sel" id="edAnim"><option value="pop" ${item.anim==="pop"?"selected":""}>pop</option><option value="word-pop" ${item.anim==="word-pop"?"selected":""}>word-pop</option><option value="elastic" ${item.anim==="elastic"?"selected":""}>elastic</option><option value="slide-up" ${item.anim==="slide-up"?"selected":""}>slide-up</option><option value="slide-left" ${item.anim==="slide-left"?"selected":""}>slide-left</option><option value="flip-up" ${item.anim==="flip-up"?"selected":""}>flip-up</option><option value="blur-fade" ${item.anim==="blur-fade"?"selected":""}>blur-fade</option><option value="glitch-in" ${item.anim==="glitch-in"?"selected":""}>glitch-in</option><option value="typewriter" ${item.anim==="typewriter"?"selected":""}>typewriter</option><option value="bounce" ${item.anim==="bounce"?"selected":""}>bounce</option><option value="paper-roll" ${item.anim==="paper-roll"?"selected":""}>paper-roll</option><option value="paper-cut" ${item.anim==="paper-cut"?"selected":""}>paper-cut</option><option value="fade" ${item.anim==="fade"?"selected":""}>fade</option></select></div><div class="form-field"><label>Icon / Social</label><select class="form-sel" id="edSocialPlatform"><option value="" ${!item.socialPlatform?"selected":""}>None</option><option value="instagram" ${item.socialPlatform==="instagram"?"selected":""}>Instagram</option><option value="youtube" ${item.socialPlatform==="youtube"?"selected":""}>YouTube</option><option value="tiktok" ${item.socialPlatform==="tiktok"?"selected":""}>TikTok</option><option value="x" ${item.socialPlatform==="x"?"selected":""}>X</option><option value="linkedin" ${item.socialPlatform==="linkedin"?"selected":""}>LinkedIn</option><option value="whatsapp" ${item.socialPlatform==="whatsapp"?"selected":""}>WhatsApp</option><option value="telegram" ${item.socialPlatform==="telegram"?"selected":""}>Telegram</option><option value="website" ${item.socialPlatform==="website"?"selected":""}>Website</option><option value="check" ${item.socialPlatform==="check"?"selected":""}>Check ✓</option><option value="star" ${item.socialPlatform==="star"?"selected":""}>Star ★</option><option value="fire" ${item.socialPlatform==="fire"?"selected":""}>Fire 🔥</option><option value="arrow-up" ${item.socialPlatform==="arrow-up"?"selected":""}>Arrow ↗</option></select></div><div class="form-field full"><label>Text SFX <button type="button" class="cue-ed-btn" id="edTestPopSfx" style="height:18px;padding:0 5px;">🔊</button></label><select class="form-sel" id="edPopSfx">${[["none","None"],["pop-bubble","pop-bubble"],["whoosh-fast","whoosh-fast"],["whoosh-deep","whoosh-deep"],["cinematic-whoosh","cinematic-whoosh"],["swoosh-up","swoosh-up"],["swoosh-down","swoosh-down"],["whip-pan","whip-pan"],["slide-sfx","slide-sfx"],["transition-sweep","transition-sweep"],["zoom-whoosh","zoom-whoosh"],["subdrop","subdrop"],["bass-drop","bass-drop"],["boom-deep","boom-deep"],["riser-short","riser-short"],["click-ui","click-ui"],["snap","snap"],["ding-bright","ding-bright"],["bell-soft","bell-soft"],["sparkle","sparkle"],["paper-flip","paper-flip"],["paper-tear","paper-tear"],["camera-snap","camera-snap"],["shutter","shutter"],["glitch-short","glitch-short"],["zap","zap"]].map(([v,lbl])=>`<option value="${v}" ${(item.sfx||"none")===v||(v==="pop-bubble"&&item.sfx==="pop")?"selected":""}>${lbl}</option>`).join("")}${item.sfx && !["none","pop-bubble","whoosh-fast","whoosh-deep","cinematic-whoosh","swoosh-up","swoosh-down","whip-pan","slide-sfx","transition-sweep","zoom-whoosh","subdrop","bass-drop","boom-deep","riser-short","click-ui","snap","ding-bright","bell-soft","sparkle","paper-flip","paper-tear","camera-snap","shutter","glitch-short","zap","pop"].includes(item.sfx) ? `<option value="${escapeHtml(item.sfx)}" selected>${escapeHtml(item.sfx)}</option>` : ""}</select></div></div></div>
+                <div class="cc-set-pane" id="popP_pos"><div class="form-grid"><div class="form-field"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field"><label>Track Layer</label><input class="form-inp" id="edTrack" type="number" min="0" max="5" value="${Number(item.track)||0}" /></div><div class="form-field full"><label>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"Icon X":"X Position"} (<span id="edPosXLbl">${(window._selectedSubTarget==="icon"&&item.socialPlatform)?Math.round(Number(item.iconOffX||0)):Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"px":"%"})</label><input id="edPosX" type="range" min="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"-160":"-50"}" max="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"160":"150"}" step="1" data-def="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"0":"50"}" value="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?Math.round(Number(item.iconOffX||0)):Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"Icon Y":"Y Position"} (<span id="edPosYLbl">${(window._selectedSubTarget==="icon"&&item.socialPlatform)?Math.round(Number(item.iconOffY||0)):Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"px":"%"})</label><input id="edPosY" type="range" min="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"-100":"-50"}" max="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"100":"150"}" step="1" data-def="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"0":String(Math.round((1-(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100))}" value="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?Math.round(Number(item.iconOffY||0)):Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div>
+                <div class="cc-set-pane" id="popP_kf"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="row-sub">Keyframes at playhead:</span><button class="btn btn-accent" id="edKfAddBtn" type="button" style="height:26px;font-size:10.5px;">+ Keyframe</button></div><div id="edKfList" style="display:flex;flex-direction:column;gap:4px;max-height:90px;overflow-y:auto;"></div></div>
+                <div class="cc-set-pane" id="popP_cpy"><div class="form-field"><label>Copy Style From Timeline</label><div style="display:flex;gap:5px;"><select class="form-sel" id="edCopyFromSel" style="flex:1;"><option value="">Select timeline text...</option>${state.popupCues.map((op, oi) => oi === idx ? "" : `<option value="${oi}">#${oi + 1} "${escapeHtml((op.title || "Text").slice(0, 18))}"</option>`).join("")}</select><button class="btn" id="edCopyStyleBtn" type="button">Copy</button><button class="btn" id="edPasteStyleBtn" type="button" ${state.copiedTypographyStyle ? "" : "disabled"}>Paste</button></div></div></div>
+              </div>
+              <div class="cue-editor-row" style="justify-content:space-between;">
+                <button class="btn" id="edApplyTrackBtn" type="button">Apply to Track</button>
+                <button class="btn btn-accent" id="edApplyAllText" type="button">Apply All</button>
+              </div>
+              </div>`;
+            const applyCopiedStyleObj = (srcStyle) => {
+              if (!srcStyle) return;
+              pushHistory();
+              ["style", "font", "manualFont", "fontSize", "highlightFont", "highlightScale", "fontWeight", "letterSpacing", "lineSpacing", "textTransform", "textAlign", "textColor", "bgColor", "bgOpacity", "textStroke", "strokeWidth", "strokeColor", "shadowBlur", "shadowColor", "shadowOffsetY", "highlightColor", "anim", "position", "iconScale", "iconOffX", "iconOffY"].forEach((k) => {
+                if (srcStyle[k] !== undefined) item[k] = srcStyle[k];
+              });
+              openCueEditor();
+              refreshAll();
+            };
+            $("edTitle").oninput = (e) => { item.title = e.target.value; refreshAll(); };
+            $("edSub").oninput = (e) => { item.subtitle = e.target.value; refreshAll(); };
+            $("edStyle").onchange = (e) => { pushHistory(); item.style = e.target.value; refreshAll(); };
+            $("edPos").onchange = (e) => { pushHistory(); item.position = e.target.value; delete item.xPct; delete item.yPct; if (typeof syncCuePosSliders === "function") syncCuePosSliders(); flashCenterGuide(item, 1400); refreshAll(); };
+            $("edAnim").onchange = (e) => { pushHistory(); item.anim = e.target.value; refreshAll(); };
+            $("edFont").onchange = (e) => { pushHistory(); item.font = e.target.value; item.manualFont = true; refreshAll(); };
+            $("edTrack").onchange = (e) => { pushHistory(); item.track = Math.max(0, parseInt(e.target.value, 10) || 0); state.textTracks = Math.max(state.textTracks, item.track + 1); refreshAll(); };
+            $("edFontSize").oninput = (e) => {
+              const v = parseFloat(e.target.value) || 1;
+              if (window._selectedSubTarget === "icon" && item.socialPlatform) {
+                item.iconScale = v;
+              } else {
+                item.fontSize = v;
+              }
+              if ($("edFontSizeLbl")) $("edFontSizeLbl").textContent = v.toFixed(2);
+              refreshAll();
+            };
+            if ($("edHlFont")) $("edHlFont").onchange = (e) => { pushHistory(); item.highlightFont = e.target.value; item.manualFont = true; refreshAll(); };
+            if ($("edHlScale")) $("edHlScale").oninput = (e) => { item.highlightScale = parseFloat(e.target.value) || 1.45; if ($("edHlScaleLbl")) $("edHlScaleLbl").textContent = item.highlightScale.toFixed(2); refreshAll(); };
+            $("edWeight").onchange = (e) => { pushHistory(); item.fontWeight = e.target.value; refreshAll(); };
+            $("edTransform").onchange = (e) => { pushHistory(); item.textTransform = e.target.value; refreshAll(); };
+            $("edSpacing").oninput = (e) => { item.letterSpacing = parseFloat(e.target.value) || 0; if ($("edSpacingLbl")) $("edSpacingLbl").textContent = String(item.letterSpacing); refreshAll(); };
+            if ($("edLineGap")) $("edLineGap").oninput = (e) => { item.lineSpacing = parseFloat(e.target.value) || 1; if ($("edLineGapLbl")) $("edLineGapLbl").textContent = item.lineSpacing.toFixed(2); refreshAll(); };
+            $("edAlign").onchange = (e) => { pushHistory(); item.textAlign = e.target.value; refreshAll(); };
+            $("edTxtClr").oninput = (e) => { item.textColor = e.target.value; refreshAll(); };
+            $("edBgClr").oninput = (e) => { item.bgColor = e.target.value; refreshAll(); };
+            $("edBgOp").oninput = (e) => { item.bgOpacity = parseFloat(e.target.value); if ($("edBgOpLbl")) $("edBgOpLbl").textContent = String(Math.round(item.bgOpacity * 100)); refreshAll(); };
+            $("edStWidth").oninput = (e) => { item.strokeWidth = parseFloat(e.target.value) || 0; item.textStroke = item.strokeWidth > 0; if ($("edStWidthLbl")) $("edStWidthLbl").textContent = String(item.strokeWidth); refreshAll(); };
+            $("edStClr").oninput = (e) => { item.strokeColor = e.target.value; refreshAll(); };
+            $("edShBlur").oninput = (e) => { item.shadowBlur = parseFloat(e.target.value) || 0; if ($("edShBlurLbl")) $("edShBlurLbl").textContent = String(item.shadowBlur); refreshAll(); };
+            $("edShClr").oninput = (e) => { item.shadowColor = e.target.value; refreshAll(); };
+            $("edHighlightWord").oninput = (e) => { item.highlight = e.target.value; refreshAll(); };
+            $("edHighlightClr").oninput = (e) => { item.highlightColor = e.target.value; refreshAll(); };
+            $("edSocialPlatform").onchange = (e) => {
+              pushHistory();
+              item.socialPlatform = e.target.value;
+              if (!e.target.value && window._selectedSubTarget === "icon") window._selectedSubTarget = null;
+              if (e.target.value && (!item.style || item.style === "kinetic")) item.style = "social";
+              refreshAll();
+            };
+            if ($("edPopSfx")) {
+              $("edPopSfx").onchange = (e) => { pushHistory(); item.sfx = e.target.value; auditionSfx(item.sfx); refreshAll(); };
+            }
+            if ($("edTestPopSfx")) {
+              $("edTestPopSfx").onclick = () => { auditionSfx(item.sfx || "pop-bubble"); };
+            }
+            $("edCopyFromSel").onchange = (e) => {
+              const sIdx = parseInt(e.target.value, 10);
+              if (!Number.isFinite(sIdx) || !state.popupCues[sIdx]) return;
+              applyCopiedStyleObj(state.popupCues[sIdx]);
+              showToast(`Copied style from #${sIdx + 1} "${state.popupCues[sIdx].title || "Text"}"!`);
+            };
+            $("edCopyStyleBtn").onclick = () => {
+              state.copiedTypographyStyle = {
+                style: item.style, font: item.font, manualFont: item.manualFont, fontSize: item.fontSize, highlightFont: item.highlightFont, highlightScale: item.highlightScale, fontWeight: item.fontWeight,
+                letterSpacing: item.letterSpacing, lineSpacing: item.lineSpacing, textTransform: item.textTransform, textAlign: item.textAlign,
+                textColor: item.textColor, bgColor: item.bgColor, bgOpacity: item.bgOpacity,
+                textStroke: item.textStroke, strokeWidth: item.strokeWidth, strokeColor: item.strokeColor, shadowBlur: item.shadowBlur, shadowColor: item.shadowColor, shadowOffsetY: item.shadowOffsetY, highlightColor: item.highlightColor, anim: item.anim, position: item.position,
+              };
+              if ($("edPasteStyleBtn")) $("edPasteStyleBtn").disabled = false;
+              showToast("Typography style copied! Select another text & click Paste.");
+            };
+            $("edPasteStyleBtn").onclick = () => {
+              if (!state.copiedTypographyStyle) return;
+              applyCopiedStyleObj(state.copiedTypographyStyle);
+              showToast("Pasted typography style!");
+            };
+            $("edApplyAllText").onclick = () => {
+              pushHistory();
+              state.popupCues.forEach((p) => {
+                p.textColor = item.textColor || $("edTxtClr").value;
+                p.bgColor = item.bgColor || $("edBgClr").value;
+                p.bgOpacity = item.bgOpacity != null ? item.bgOpacity : parseFloat($("edBgOp").value);
+                p.fontSize = item.fontSize || 1;
+                p.highlightFont = item.highlightFont || "";
+                p.highlightScale = item.highlightScale;
+                p.fontWeight = item.fontWeight || "800";
+                p.letterSpacing = Number(item.letterSpacing || 0);
+                p.lineSpacing = item.lineSpacing != null ? Number(item.lineSpacing) : 1;
+                p.manualFont = Boolean(item.manualFont);
+                p.textTransform = item.textTransform || "none";
+                p.textAlign = item.textAlign || "center";
+                p.textStroke = Boolean(item.textStroke); p.strokeWidth = item.strokeWidth; p.strokeColor = item.strokeColor; p.shadowBlur = item.shadowBlur; p.shadowColor = item.shadowColor;
+                p.highlightColor = item.highlightColor || "#fde047";
+                p.anim = item.anim || "pop";
+                p.font = item.font || "Inter";
+                p.style = item.style || "badge";
+                p.position = item.position || "bottom";
+              });
+              refreshAll();
+              showToast(`Applied style to all ${state.popupCues.length} texts!`);
+            };
+          } else if (kind === "broll") {
+            const mediaOpts = state.brollFiles.length
+              ? state.brollFiles.map((f, fi) => `<option value="${f.id}" ${(item.brollId === f.id || (!item.brollId && (item.brollIndex || 1) === fi + 1)) ? "selected" : ""}>#${fi + 1} ${escapeHtml(f.name.slice(0, 22))}</option>`).join("")
+              : `<option value="">#${item.brollIndex || 1} (No media loaded)</option>`;
+            targetHost.innerHTML = `
+              <div class="cue-editor-row">
+                <button class="cue-ed-btn" id="edSMinus">−0.2</button>
+                <input class="cue-ed-inp" id="edStart" type="number" step="0.1" style="width:54px" value="${Number(item.start || 0).toFixed(1)}" />
+                <button class="cue-ed-btn" id="edSPlus">+0.2</button>
+                <span>→</span>
+                <button class="cue-ed-btn" id="edEMinus">−0.2</button>
+                <input class="cue-ed-inp" id="edEnd" type="number" step="0.1" style="width:54px" value="${Number(item.end || 0).toFixed(1)}" />
+                <button class="cue-ed-btn" id="edEPlus">+0.2</button>
+              </div>
+              <div class="cc-set-pills">
+                ${item.gfxData ? `<button class="cc-set-pill active" type="button" data-pill="brP_gfx">Graphic</button>` : ""}
+                <button class="cc-set-pill ${item.gfxData ? "" : "active"}" type="button" data-pill="brP_med">Layout</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_pos">Position</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_sc">Scale</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_crp">Crop</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_flip">Flip/Rot</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_msk">Mask &amp; Trans</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_op">Opacity</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_clr">Color</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_lay">Layer</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_kf">◆ Keyframe</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_spd">Speed</button>
+                <button class="cc-set-pill" type="button" data-pill="brP_sfx">SFX</button>
+              </div>
+              <div class="cc-set-stage">
+                ${item.gfxData ? `<div class="cc-set-pane active" id="brP_gfx"><div class="form-grid"><div class="form-field"><label>Text</label><input class="form-inp" id="edGfxText" value="${escapeHtml(item.gfxData.label || "")}" /></div><div class="form-field"><label>Font</label><select class="form-sel" id="edGfxFont"><option value="Inter" ${item.gfxData.font==="Inter"?"selected":""}>Inter</option><option value="Bebas Neue" ${item.gfxData.font==="Bebas Neue"?"selected":""}>Bebas Neue</option><option value="Anton" ${item.gfxData.font==="Anton"?"selected":""}>Anton</option><option value="Montserrat" ${item.gfxData.font==="Montserrat"?"selected":""}>Montserrat</option><option value="Poppins" ${item.gfxData.font==="Poppins"?"selected":""}>Poppins</option><option value="Playfair Display" ${item.gfxData.font==="Playfair Display"?"selected":""}>Playfair Display</option><option value="Oswald" ${item.gfxData.font==="Oswald"?"selected":""}>Oswald</option><option value="Caveat" ${item.gfxData.font==="Caveat"?"selected":""}>Caveat</option><option value="Space Grotesk" ${item.gfxData.font==="Space Grotesk"?"selected":""}>Space Grotesk</option></select></div><div class="form-field"><label>Text Size (<span id="edGfxTxtSzLbl">${Number(item.gfxData.textScale || 1).toFixed(2)}</span>x)</label><input id="edGfxTxtSz" type="range" data-def="1" min="0.5" max="1.6" step="0.05" value="${Number(item.gfxData.textScale || 1)}" /></div><div class="form-field"><label>BG Opacity (<span id="edGfxBgOpLbl">${Math.round((item.gfxData.bgOpacity != null ? item.gfxData.bgOpacity : 0.88) * 100)}</span>%)</label><input id="edGfxBgOp" type="range" data-def="0.88" min="0" max="1" step="0.05" value="${item.gfxData.bgOpacity != null ? item.gfxData.bgOpacity : 0.88}" /></div><div class="form-field"><label>Icon</label><input class="form-inp" id="edGfxIconClr" type="color" value="${item.gfxData.iconColor || "#00e5ff"}" /></div><div class="form-field"><label>Text</label><input class="form-inp" id="edGfxTxtClr" type="color" value="${item.gfxData.textColor || "#ffffff"}" /></div><div class="form-field"><label>BG</label><input class="form-inp" id="edGfxBgClr" type="color" value="${item.gfxData.bgColor || "#0c0d12"}" /></div><div class="form-field"><label>Border</label><input class="form-inp" id="edGfxBdrClr" type="color" value="${item.gfxData.borderColor || "#00e5ff"}" /></div></div></div>` : ""}
+                <div class="cc-set-pane ${item.gfxData ? "" : "active"}" id="brP_med"><div class="form-grid"><div class="form-field full"><label>Media <button class="btn" id="edPickGfxBtn" type="button" style="height:20px;padding:0 7px;color:var(--accent);">✨ GFX</button> <button type="button" class="cue-ed-btn" id="edUploadReplaceBtn" style="height:20px;padding:0 7px;color:var(--accent);">${resolveMediaForCue(item) ? "🔄 Replace" : "📁 Upload"}</button></label><select class="form-sel" id="edMediaPick">${mediaOpts}</select></div><div class="form-field"><label>Layout</label><select class="form-sel" id="edLay"><option value="fullscreen" ${item.layout==="fullscreen"?"selected":""}>fullscreen</option><option value="overlay" ${item.layout==="overlay"?"selected":""}>overlay</option><option value="card-square" ${item.layout==="card-square"?"selected":""}>Square Card</option><option value="pip" ${item.layout==="pip"?"selected":""}>PiP (Square)</option><option value="pip-circle" ${item.layout==="pip-circle"?"selected":""}>PiP (Circle)</option><option value="split-top" ${item.layout==="split-top"?"selected":""}>Split Top</option><option value="split-bottom" ${item.layout==="split-bottom"?"selected":""}>Split Bottom</option><option value="split-left" ${item.layout==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.layout==="split-right"?"selected":""}>Split Right</option></select></div><div class="form-field"><label>Fit</label><select class="form-sel" id="edFit"><option value="cover" ${item.fit!=="contain"?"selected":""}>Cover (Fill)</option><option value="contain" ${item.fit==="contain"?"selected":""}>Contain (Full)</option></select></div><div class="form-field"><label>Start Trim (s)</label><input class="form-inp" id="edInPt" type="number" min="0" step="0.2" value="${Number(item.inPoint || 0).toFixed(1)}" /></div><div id="brPipOpts" style="grid-column:1/-1;display:${(!item.layout||item.layout==="fullscreen"||item.layout==="pip"||item.layout==="pip-circle")?"block":"none"};padding:6px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;">Outer Box</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>PIP Box Size (<span id="edPipBoxLbl">${Number(item.pipBoxScale || 1).toFixed(2)}</span>x)</label><input id="edPipBox" type="range" data-def="1" min="0.55" max="1.75" step="0.05" value="${Number(item.pipBoxScale || 1)}" /></div></div></div><div id="brInnerOpts" style="grid-column:1/-1;display:${(!item.layout||item.layout==="fullscreen"||item.layout==="pip"||item.layout==="pip-circle"||item.layout==="card-square"||item.layout==="overlay")?"block":"none"};padding:6px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;">Inner Image / Camera (Zoom &amp; Pan)</div><div class="form-grid"><div class="form-field full"><label>Inner Zoom (<span id="edPipInZLbl">${Number(item.pipInnerZoom != null ? item.pipInnerZoom : ((item.layout==="overlay"||item.layout==="card-square") ? 1.0 : (getTargetAspectRatio() >= 1 ? 1.55 : 1.0))).toFixed(2)}</span>x)</label><input id="edPipInZ" type="range" data-def="${(item.layout==="overlay"||item.layout==="card-square") ? 1.0 : (getTargetAspectRatio() >= 1 ? 1.55 : 1.0)}" min="0.65" max="2.5" step="0.05" value="${Number(item.pipInnerZoom != null ? item.pipInnerZoom : ((item.layout==="overlay"||item.layout==="card-square") ? 1.0 : (getTargetAspectRatio() >= 1 ? 1.55 : 1.0)))}" /></div><div class="form-field"><label>Inner X (<span id="edPipInXLbl">${Math.round((1 - (item.pipInnerX ?? 0.5)) * 100)}</span>%)</label><input id="edPipInX" type="range" data-def="0.5" min="0" max="1" step="0.02" value="${Number((1 - (item.pipInnerX ?? 0.5)).toFixed(2))}" /></div><div class="form-field"><label>Inner Y (<span id="edPipInYLbl">${Math.round((item.pipInnerY ?? ((item.layout==="overlay"||item.layout==="card-square") ? 0.5 : (getTargetAspectRatio() >= 1 ? 0.48 : 0.22))) * 100)}</span>%)</label><input id="edPipInY" type="range" data-def="${(item.layout==="overlay"||item.layout==="card-square") ? 0.5 : (getTargetAspectRatio() >= 1 ? 0.48 : 0.22)}" min="0" max="1" step="0.02" value="${Number(item.pipInnerY ?? ((item.layout==="overlay"||item.layout==="card-square") ? 0.5 : (getTargetAspectRatio() >= 1 ? 0.48 : 0.22)))}" /></div></div></div><div id="brBorderOpts" style="grid-column:1/-1;display:${(!item.layout||item.layout==="fullscreen"||item.layout==="pip"||item.layout==="pip-circle"||item.layout==="card-square"||item.layout==="overlay")?"block":"none"};padding:6px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;">Border &amp; Corner Style</div><div class="form-grid"><div class="form-field"><label>Border Color</label><input class="form-inp" id="edPipClr" type="color" value="${item.pipBorderColor || state.pipBorderColor || "#ffffff"}" /></div><div class="form-field"><label>Border Size (<span id="edPipWLbl">${Number(item.pipBorderWidth ?? state.pipBorderWidth ?? 2)}</span>px)</label><input id="edPipW" type="range" data-def="2" min="0" max="8" step="0.5" value="${Number(item.pipBorderWidth ?? state.pipBorderWidth ?? 2)}" /></div><div class="form-field full"><label>Corner Curve (<span id="edCardRadLbl">${Number(item.cardRadius != null ? item.cardRadius : (item.mask==="circle" ? 50 : item.mask==="rounded" ? 14 : item.layout==="card-square" ? 6 : 0))}</span>%)</label><input id="edCardRad" type="range" data-def="14" min="0" max="50" step="1" value="${Number(item.cardRadius != null ? item.cardRadius : (item.mask==="circle" ? 50 : item.mask==="rounded" ? 14 : item.layout==="card-square" ? 6 : 0))}" /></div></div></div><div id="brSplitOpts" class="form-field full" style="display:${(item.layout && item.layout.startsWith("split-"))?"flex":"none"};"><label>Split Soft Blend (<span id="edSplitBlendLbl">${Number(item.splitBlend ?? 0)}</span>px)</label><input id="edSplitBlend" type="range" data-def="0" min="0" max="48" step="2" value="${Number(item.splitBlend ?? 0)}" /></div></div></div>
+                <div class="cc-set-pane" id="brP_sc"><div class="form-field"><label>Scale (<span id="edScaleLbl">${(item.overlayScale || 1).toFixed(2)}</span>x)</label><input id="edScale" type="range" data-def="1" min="0.2" max="3.0" step="0.05" value="${item.overlayScale || 1}" /></div></div>
+                <div class="cc-set-pane" id="brP_op"><div class="form-field"><label>Opacity (<span id="edOpLbl">${Math.round((item.opacity != null ? item.opacity : 1) * 100)}</span>%)</label><input id="edOp" type="range" data-def="1" min="0" max="1" step="0.05" value="${item.opacity != null ? item.opacity : 1}" /></div></div>
+                <div class="cc-set-pane" id="brP_spd"><div class="form-field"><label>Speed (<span id="edSpeedLbl">${(item.speed||1).toFixed(2)}</span>x)</label><input id="edSpeed" type="range" data-def="1" min="0.25" max="3.0" step="0.05" value="${item.speed || 1}" /></div></div>
+                <div class="cc-set-pane" id="brP_crp"><div class="form-grid"><div class="form-field"><label>Crop Top (<span id="edCrpTLbl">${Number(item.cropT || 0)}</span>%)</label><input id="edCrpT" type="range" data-def="0" min="0" max="95" step="1" value="${Number(item.cropT || 0)}" /></div><div class="form-field"><label>Crop Bottom (<span id="edCrpBLbl">${Number(item.cropB || 0)}</span>%)</label><input id="edCrpB" type="range" data-def="0" min="0" max="95" step="1" value="${Number(item.cropB || 0)}" /></div><div class="form-field"><label>Crop Left (<span id="edCrpLLbl">${Number(item.cropL || 0)}</span>%)</label><input id="edCrpL" type="range" data-def="0" min="0" max="95" step="1" value="${Number(item.cropL || 0)}" /></div><div class="form-field"><label>Crop Right (<span id="edCrpRLbl">${Number(item.cropR || 0)}</span>%)</label><input id="edCrpR" type="range" data-def="0" min="0" max="95" step="1" value="${Number(item.cropR || 0)}" /></div></div></div>
+                <div class="cc-set-pane" id="brP_lay"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span class="row-sub">Layer Order (z = <strong id="edZLbl" style="color:var(--accent);">${Math.round(getClipZ(item, kind, idx))}</strong>)</span></div>
+                  <div class="form-grid">
+                    <div class="form-field full"><label>Track Layer (0–5)</label><input class="form-inp" id="edTrack" type="number" min="0" max="5" value="${Number(item.track)||0}" /></div>
+                    <button class="btn" id="edZBack" type="button">⬇ Send to Back</button>
+                    <button class="btn" id="edZFront" type="button">⬆ Bring to Front</button>
+                    <button class="btn" id="edZBackward" type="button">↓ Send Backward</button>
+                    <button class="btn" id="edZForward" type="button">↑ Bring Forward</button>
+                  </div></div>
+                <div class="cc-set-pane" id="brP_msk"><div class="form-grid"><div class="form-field"><label>Mask</label><select class="form-sel" id="edMask"><option value="none" ${!item.mask||item.mask==="none"||item.mask==="fullscreen"?"selected":""}>Full Screen (None)</option><option value="circle" ${item.mask==="circle"?"selected":""}>Circle</option><option value="rounded" ${item.mask==="rounded"?"selected":""}>Rounded</option><option value="pill" ${item.mask==="pill"?"selected":""}>Pill</option><option value="diamond" ${item.mask==="diamond"?"selected":""}>Diamond</option><option value="split-left" ${item.mask==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.mask==="split-right"?"selected":""}>Split Right</option><option value="split-up" ${item.mask==="split-up"?"selected":""}>Split Up</option><option value="split-down" ${item.mask==="split-down"?"selected":""}>Split Down</option></select></div><div class="form-field"><label>Transition${((Number(item.end||0)-Number(item.start||0))<1.0) ? " <span style=\"color:#fbbf24;font-size:10px;\">(Blocked &lt;1.0s)</span>" : ""}</label><select class="form-sel" id="edTrans"><option value="zoom" ${item.transition==="zoom"?"selected":""}>zoom</option><option value="whip-pan" ${item.transition==="whip-pan"?"selected":""}>whip-pan</option><option value="paper-roll" ${item.transition==="paper-roll"?"selected":""}>paper-roll</option><option value="paper-cut" ${item.transition==="paper-cut"?"selected":""}>paper-cut</option><option value="dissolve" ${item.transition==="dissolve"?"selected":""}>dissolve</option><option value="fade" ${item.transition==="fade"?"selected":""}>fade</option><option value="slide" ${item.transition==="slide"?"selected":""}>slide (right)</option><option value="slide-left" ${item.transition==="slide-left"?"selected":""}>slide-left</option><option value="slide-up" ${item.transition==="slide-up"?"selected":""}>slide-up</option><option value="slide-down" ${item.transition==="slide-down"?"selected":""}>slide-down</option><option value="glitch" ${item.transition==="glitch"?"selected":""}>glitch</option><option value="iris-circle" ${item.transition==="iris-circle"?"selected":""}>iris-circle</option><option value="curtain" ${item.transition==="curtain"?"selected":""}>curtain</option><option value="spin-zoom" ${item.transition==="spin-zoom"?"selected":""}>spin-zoom</option><option value="blur-in" ${item.transition==="blur-in"?"selected":""}>blur-in</option><option value="light-leak" ${item.transition==="light-leak"?"selected":""}>light-leak</option><option value="flash" ${item.transition==="flash"?"selected":""}>flash</option><option value="film-roll" ${item.transition==="film-roll"?"selected":""}>film-roll</option><option value="bw-fade" ${item.transition==="bw-fade"?"selected":""}>bw-fade</option><option value="cut" ${item.transition==="cut"?"selected":""}>cut</option></select></div><div class="form-field full"><label>Mask Feather (<span id="edBrMskFthLbl">${Number(item.maskFeather || 0)}</span>px)</label><input id="edBrMskFth" type="range" data-def="0" min="0" max="48" step="1" value="${Number(item.maskFeather || 0)}" /></div></div></div>
+                <div class="cc-set-pane" id="brP_sfx"><div class="form-field"><label>SFX <button type="button" class="cue-ed-btn" id="edTestSfx" style="height:18px;padding:0 5px;">🔊</button></label><select class="form-sel" id="edSfx">${[["none","None"],["whoosh-fast","whoosh-fast"],["whoosh-deep","whoosh-deep"],["cinematic-whoosh","cinematic-whoosh"],["swoosh-up","swoosh-up"],["swoosh-down","swoosh-down"],["whip-pan","whip-pan"],["slide-sfx","slide-sfx"],["transition-sweep","transition-sweep"],["zoom-whoosh","zoom-whoosh"],["subdrop","subdrop"],["bass-drop","bass-drop"],["boom-deep","boom-deep"],["trailer-boom","trailer-boom"],["riser-short","riser-short"],["pop-bubble","pop-bubble"],["click-ui","click-ui"],["snap","snap"],["ding-bright","ding-bright"],["bell-soft","bell-soft"],["sparkle","sparkle"],["paper-flip","paper-flip"],["paper-tear","paper-tear"],["camera-snap","camera-snap"],["shutter","shutter"],["glitch-short","glitch-short"],["zap","zap"]].map(([v,lbl])=>`<option value="${v}" ${item.sfx===v||(v==="whoosh-fast"&&item.sfx==="whoosh")?"selected":""}>${lbl}</option>`).join("")}${item.sfx && !["none","whoosh-fast","whoosh-deep","cinematic-whoosh","swoosh-up","swoosh-down","whip-pan","slide-sfx","transition-sweep","zoom-whoosh","subdrop","bass-drop","boom-deep","trailer-boom","riser-short","pop-bubble","click-ui","snap","ding-bright","bell-soft","sparkle","paper-flip","paper-tear","camera-snap","shutter","glitch-short","zap","whoosh"].includes(item.sfx) ? `<option value="${escapeHtml(item.sfx)}" selected>${escapeHtml(item.sfx)}</option>` : ""}</select></div></div>
+                <div class="cc-set-pane" id="brP_flip"><div class="form-grid"><div class="form-field"><label>Mirror / Flip</label><select class="form-sel" id="edFlip"><option value="0" ${!item.flipH?"selected":""}>Normal</option><option value="1" ${item.flipH?"selected":""}>Mirror H</option></select></div><div class="form-field"><label>Rotate</label><select class="form-sel" id="edRot"><option value="0" ${!item.rotate?"selected":""}>0°</option><option value="90" ${item.rotate===90?"selected":""}>90°</option><option value="180" ${item.rotate===180?"selected":""}>180°</option><option value="270" ${item.rotate===270?"selected":""}>270°</option></select></div></div></div>
+
+                <div class="cc-set-pane" id="brP_pos"><div style="display:flex;gap:6px;margin-bottom:8px;"><button class="btn btn-accent" id="brSubPosBtn" type="button" style="flex:1;height:28px;font-size:11px;">Position</button><button class="btn" id="brSubPipBtn" type="button" style="flex:1;height:28px;font-size:11px;">PiP</button><button class="btn" id="brSubHlBtn" type="button" style="flex:1;height:28px;font-size:11px;">Highlight</button></div><div id="brSubPosPane"><div class="form-grid"><div class="form-field full"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field full"><label>X Position (<span id="edPosXLbl">${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>%)</label><input id="edPosX" type="range" min="-50" max="150" step="1" data-def="50" value="${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edPosYLbl">${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>%)</label><input id="edPosY" type="range" min="-50" max="150" step="1" data-def="${String(Math.round((1-(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100))}" value="${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div><div id="edHlWrap" style="display:none;margin-top:4px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;"><span style="font-size:11px;font-weight:700;color:var(--txt-2);">Item Highlights</span><div style="display:flex;gap:4px;"><button class="cue-ed-btn" id="edHlAddBtn" type="button">+ Add</button><button class="cue-ed-btn" id="edHlDelBtn" type="button" style="color:#f87171;">Del</button><button class="cue-ed-btn" id="edHlClrBtn" type="button" style="color:#fca5a5;">Clear</button></div></div><div id="edHlEmpty" style="display:none;padding:10px;border:1px dashed rgba(255,255,255,.16);border-radius:8px;text-align:center;"><div style="font-size:11px;color:var(--txt-3);margin-bottom:6px;">Is B-Roll par abhi koi highlight nahi hai.</div><button class="btn btn-accent" id="edHlEmptyAddBtn" type="button" style="width:100%;height:30px;font-size:11.5px;">+ Add Highlight (Spotlight / Box / Circle)</button></div><div id="edHlControls" style="display:none;"><div class="form-grid"><div class="form-field"><label>Item</label><select class="form-sel" id="edHlIdx"></select></div><div class="form-field"><label>Shape</label><select class="form-sel" id="edHlStyle"><option value="spotlight">Spotlight (Box)</option><option value="spotlight-circle">Spotlight (Circle)</option><option value="box">Box (Normal)</option><option value="circle">Circle (Normal)</option><option value="pop">Pop</option></select></div><div class="form-field full"><label>Shadow Dim (<span id="edHlDimLbl">55</span>%)</label><input id="edHlDim" type="range" min="0" max="85" step="5" value="55" /></div><div class="form-field"><label>X (<span id="edHlXLbl">25</span>%)</label><input id="edHlX" type="range" min="0" max="90" step="1" value="25" /></div><div class="form-field"><label>Y (<span id="edHlYLbl">75</span>%)</label><input id="edHlY" type="range" min="10" max="100" step="1" value="75" /></div><div class="form-field"><label>Width (<span id="edHlWLbl">25</span>%)</label><input id="edHlW" type="range" min="8" max="95" step="1" value="25" /></div><div class="form-field"><label>Height (<span id="edHlHLbl">25</span>%)</label><input id="edHlH" type="range" min="8" max="95" step="1" value="25" /></div><div class="form-field"><label>Border (<span id="edHlBwLbl">3</span>px)</label><input id="edHlBw" type="range" min="0" max="8" step="0.5" value="3" /></div><div class="form-field"><label>Border Color</label><input id="edHlClr" type="color" value="#fde047" style="width:100%;height:30px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--bg-2);" /></div></div></div></div></div>
+                <div class="cc-set-pane" id="brP_kf"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="row-sub">Keyframes at playhead:</span><button class="btn btn-accent" id="edKfAddBtn" type="button" style="height:26px;font-size:10.5px;">+ Keyframe</button></div><div id="edKfList" style="display:flex;flex-direction:column;gap:4px;max-height:90px;overflow-y:auto;"></div></div>
+                <div class="cc-set-pane" id="brP_clr"><div class="form-grid"><div class="form-field full"><label>Media LUT (This Clip Only)</label><select class="form-sel" id="edBrLut"><option value="none" ${!item.colorGrade||item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edBrBrLbl">${Number(item.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edBrBr" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edBrCtLbl">${Number(item.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edBrCt" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edBrSatLbl">${Number(item.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edBrSat" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edBrWrmLbl">${Number(item.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edBrWrm" type="range" data-def="0" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? 0)}" /></div><div class="form-field full"><label>Custom Color Presets</label><div style="display:flex;gap:6px;margin-bottom:6px;"><input class="form-inp" id="edBrGradeName" type="text" placeholder="Preset name (e.g. Warm Studio)" style="flex:1;min-width:90px;height:26px;font-size:11px;" /><button class="btn btn-accent" id="edBrSaveGradeBtn" type="button" style="height:26px;font-size:10.5px;padding:2px 9px;white-space:nowrap;">💾 Save Preset</button></div><div class="cc-preset-row" id="edBrGradePresets"></div></div></div></div>
+              </div>
+              <div class="cue-editor-row" style="justify-content:flex-end;">
+                <button class="btn" id="edAddTextOnBrollBtn" type="button">+ Text Here</button>
+                <button class="btn btn-accent" id="edApplyTrackBtn" type="button">Apply to All on Track</button>
+              </div>`;
+            if ($("edAddTextOnBrollBtn")) $("edAddTextOnBrollBtn").onclick = () => {
+              pushHistory();
+              state.popupCues.push({
+                start: Number(item.start || 0),
+                end: Number(item.end || ((item.start || 0) + 2.5)),
+                title: "KEY POINT",
+                subtitle: "",
+                style: "kinetic",
+                position: "bottom",
+                sfx: "pop",
+              });
+              state.selectedCue = { kind: "popup", idx: state.popupCues.length - 1 };
+              validateCues(); renderTimeline(); renderCueList();
+              openCueEditor();
+              renderOverlayAt(mainVideo.currentTime || 0);
+              showToast("Manual Text added — customize now");
+            };
+            if ($("edPickGfxBtn")) { $("edPickGfxBtn").onclick = () => openGraphicsLibrary(idx); }
+            if (item.gfxData) {
+              const syncGfx = () => {
+                const fo = resolveMediaForCue(item);
+                if (fo) renderEditableGfxToFileObj(fo, item.gfxData);
+                scheduleAutosave();
+              };
+              if ($("edGfxText")) $("edGfxText").oninput = (e) => { item.gfxData.label = e.target.value; syncGfx(); };
+              if ($("edGfxFont")) $("edGfxFont").onchange = (e) => { pushHistory(); item.gfxData.font = e.target.value; syncGfx(); };
+              if ($("edGfxTxtSz")) $("edGfxTxtSz").oninput = (e) => { item.gfxData.textScale = parseFloat(e.target.value) || 1; if ($("edGfxTxtSzLbl")) $("edGfxTxtSzLbl").textContent = item.gfxData.textScale.toFixed(2); syncGfx(); };
+              if ($("edGfxBgOp")) $("edGfxBgOp").oninput = (e) => { item.gfxData.bgOpacity = parseFloat(e.target.value); if ($("edGfxBgOpLbl")) $("edGfxBgOpLbl").textContent = String(Math.round(item.gfxData.bgOpacity * 100)); syncGfx(); };
+              if ($("edGfxIconClr")) $("edGfxIconClr").oninput = (e) => { item.gfxData.iconColor = e.target.value; syncGfx(); };
+              if ($("edGfxTxtClr")) $("edGfxTxtClr").oninput = (e) => { item.gfxData.textColor = e.target.value; syncGfx(); };
+              if ($("edGfxBgClr")) $("edGfxBgClr").oninput = (e) => { item.gfxData.bgColor = e.target.value; syncGfx(); };
+              if ($("edGfxBdrClr")) $("edGfxBdrClr").oninput = (e) => { item.gfxData.borderColor = e.target.value; syncGfx(); };
+            }
+            if ($("edUploadReplaceBtn")) {
+              $("edUploadReplaceBtn").onclick = () => {
+                window._replaceTargetCue = { kind: "broll", idx };
+                $("slotReplaceInput").click();
+              };
+            }
+            $("edMediaPick").onchange = (e) => {
+              const fid = e.target.value;
+              const fIdx = state.brollFiles.findIndex((f) => f.id === fid);
+              if (fIdx >= 0) {
+                pushHistory();
+                item.brollId = fid;
+                item.brollIndex = fIdx + 1;
+                refreshAll();
+              }
+            };
+            $("edLay").onchange = (e) => {
+              pushHistory();
+              item.layout = e.target.value;
+              if (item.layout === "pip-circle") { item.pipShape = "circle"; item.manualPip = true; item.manualPipAt = Date.now(); }
+              else if (item.layout === "pip") { item.pipShape = "rect"; item.manualPip = true; item.manualPipAt = Date.now(); }
+              else if (item.layout === "fullscreen") { delete item.pipShape; }
+              if (kind === "broll") autoSegmentArollAtCues();
+              item.manualLayout = true;
+              if ($("brPipOpts")) $("brPipOpts").style.display = (!item.layout || item.layout === "fullscreen" || item.layout === "pip" || item.layout === "pip-circle") ? "block" : "none";
+              if ($("brBorderOpts")) $("brBorderOpts").style.display = (!item.layout || item.layout === "fullscreen" || item.layout === "pip" || item.layout === "pip-circle" || item.layout === "card-square" || item.layout === "overlay") ? "block" : "none";
+              if ($("brInnerOpts")) $("brInnerOpts").style.display = (!item.layout || item.layout === "fullscreen" || item.layout === "pip" || item.layout === "pip-circle" || item.layout === "card-square" || item.layout === "overlay") ? "block" : "none";
+              if ($("brSplitOpts")) $("brSplitOpts").style.display = (item.layout && item.layout.startsWith("split-")) ? "flex" : "none";
+              refreshAll();
+            };
+            $("edPos").onchange = (e) => { pushHistory(); item.position = e.target.value; delete item.xPct; delete item.yPct; if (typeof syncCuePosSliders === "function") syncCuePosSliders(); flashCenterGuide(item, 1400); refreshAll(); };
+            $("edTrans").onchange = (e) => {
+              pushHistory();
+              item.transition = e.target.value;
+              const trSfxMap = { "whip-pan": "whip-pan", "slide": "whoosh-fast", "slide-left": "slide-sfx", "slide-up": "swoosh-up", "slide-down": "swoosh-down", "zoom": "zoom-whoosh", "spin-zoom": "cinematic-whoosh", "paper-roll": "paper-flip", "paper-cut": "paper-tear", "glitch": "glitch-short", "flash": "camera-snap", "light-leak": "sparkle", "fade": "whoosh-fast", "dissolve": "bell-soft", "blur-in": "whoosh-fast", "cut": "none" };
+              if (trSfxMap[item.transition] && (!item.sfx || item.sfx === "whoosh" || item.sfx === "whoosh-fast" || item.sfx === "none")) {
+                item.sfx = trSfxMap[item.transition];
+                if ($("edSfx")) $("edSfx").value = item.sfx;
+              }
+              refreshAll();
+            };
+            $("edMask").onchange = (e) => { pushHistory(); item.mask = e.target.value; refreshAll(); };
+            $("edTrack").onchange = (e) => { pushHistory(); item.track = Math.max(0, parseInt(e.target.value, 10) || 0); state.mediaTracks = Math.max(state.mediaTracks, item.track + 1); refreshAll(); };
+            $("edSfx").onchange = (e) => { pushHistory(); item.sfx = e.target.value; auditionSfx(item.sfx); refreshAll(); };
+            $("edTestSfx").onclick = () => auditionSfx(item.sfx || "whoosh");
+            $("edScale").oninput = (e) => { item.overlayScale = parseFloat(e.target.value) || 1; if ($("edScaleLbl")) $("edScaleLbl").textContent = item.overlayScale.toFixed(2); refreshAll(); };
+            $("edOp").oninput = (e) => { item.opacity = parseFloat(e.target.value); if ($("edOpLbl")) $("edOpLbl").textContent = String(Math.round(item.opacity * 100)); refreshAll(); };
+            $("edSpeed").oninput = (e) => { item.speed = parseFloat(e.target.value) || 1; if ($("edSpeedLbl")) $("edSpeedLbl").textContent = item.speed.toFixed(2); refreshAll(); };
+            if ($("edFit")) $("edFit").onchange = (e) => { pushHistory(); item.fit = e.target.value; refreshAll(); };
+            $("edInPt").onchange = (e) => { pushHistory(); item.inPoint = Math.max(0, parseFloat(e.target.value) || 0); refreshAll(); };
+            $("edFlip").onchange = (e) => { pushHistory(); item.flipH = e.target.value === "1"; refreshAll(); };
+            $("edRot").onchange = (e) => { pushHistory(); item.rotate = parseInt(e.target.value, 10) || 0; refreshAll(); };
+            if ($("edPipClr")) $("edPipClr").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderColor = e.target.value; if ($("pipBorderClrInp")) $("pipBorderClrInp").value = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edBrLut")) $("edBrLut").onchange = (e) => { pushHistory(); item.colorGrade = e.target.value; refreshAll(); };
+            if ($("edBrBr")) $("edBrBr").oninput = (e) => { item.clrBright = parseFloat(e.target.value) || 1; if ($("edBrBrLbl")) $("edBrBrLbl").textContent = item.clrBright.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edBrCt")) $("edBrCt").oninput = (e) => { item.clrContrast = parseFloat(e.target.value) || 1; if ($("edBrCtLbl")) $("edBrCtLbl").textContent = item.clrContrast.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edBrSat")) $("edBrSat").oninput = (e) => { item.clrSat = parseFloat(e.target.value); if ($("edBrSatLbl")) $("edBrSatLbl").textContent = item.clrSat.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edBrWrm")) $("edBrWrm").oninput = (e) => { item.clrWarm = parseFloat(e.target.value) || 0; if ($("edBrWrmLbl")) $("edBrWrmLbl").textContent = item.clrWarm.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            const renderBrGradePresets = () => {
+              const host = $("edBrGradePresets");
+              if (!host) return;
+              const list = loadCustomColorGrades();
+              host.innerHTML = list.length ? "" : `<span style="font-size:11px;color:var(--muted);">No saved presets</span>`;
+              list.forEach((p, pi) => {
+                const chip = document.createElement("span");
+                chip.className = "cc-preset-chip";
+                chip.textContent = p.name;
+                chip.onclick = () => {
+                  pushHistory();
+                  item.colorGrade = p.colorGrade || "none";
+                  item.clrBright = Number(p.clrBright ?? 1);
+                  item.clrContrast = Number(p.clrContrast ?? 1);
+                  item.clrSat = Number(p.clrSat ?? 1);
+                  item.clrWarm = Number(p.clrWarm ?? 0);
+                  if ($("edBrLut")) $("edBrLut").value = item.colorGrade;
+                  if ($("edBrBr")) { $("edBrBr").value = String(item.clrBright); if ($("edBrBrLbl")) $("edBrBrLbl").textContent = item.clrBright.toFixed(2); }
+                  if ($("edBrCt")) { $("edBrCt").value = String(item.clrContrast); if ($("edBrCtLbl")) $("edBrCtLbl").textContent = item.clrContrast.toFixed(2); }
+                  if ($("edBrSat")) { $("edBrSat").value = String(item.clrSat); if ($("edBrSatLbl")) $("edBrSatLbl").textContent = item.clrSat.toFixed(2); }
+                  if ($("edBrWrm")) { $("edBrWrm").value = String(item.clrWarm); if ($("edBrWrmLbl")) $("edBrWrmLbl").textContent = item.clrWarm.toFixed(2); }
+                  refreshAll();
+                  showToast(`Preset "${p.name}" applied ✓`);
+                };
+                const del = document.createElement("button");
+                del.type = "button";
+                del.className = "cc-preset-del";
+                del.textContent = "×";
+                del.onclick = (ev) => {
+                  ev.stopPropagation();
+                  saveCustomColorGrades(loadCustomColorGrades().filter((_, idx2) => idx2 !== pi));
+                  renderBrGradePresets();
+                };
+                chip.appendChild(del);
+                host.appendChild(chip);
+              });
+            };
+            renderBrGradePresets();
+            if ($("edBrSaveGradeBtn")) $("edBrSaveGradeBtn").onclick = () => {
+              const rawNm = $("edBrGradeName") ? $("edBrGradeName").value.trim() : "";
+              const nm = rawNm || ("My Grade " + (loadCustomColorGrades().length + 1));
+              const list = loadCustomColorGrades().filter((x) => x.name.toLowerCase() !== nm.trim().toLowerCase());
+              list.unshift({
+                name: nm.trim(),
+                colorGrade: item.colorGrade || "none",
+                clrBright: Number(item.clrBright ?? 1),
+                clrContrast: Number(item.clrContrast ?? 1),
+                clrSat: Number(item.clrSat ?? 1),
+                clrWarm: Number(item.clrWarm ?? 0),
+              });
+              saveCustomColorGrades(list);
+              if ($("edBrGradeName")) $("edBrGradeName").value = "";
+              renderBrGradePresets();
+              showToast(`Preset "${nm}" saved ✓`);
+            };
+            if ($("edPipBox")) $("edPipBox").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBoxScale = parseFloat(e.target.value) || 1; syncManualFramingToOverlaps("broll", item, "pip"); if ($("edPipBoxLbl")) $("edPipBoxLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInZ")) $("edPipInZ").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerZoom = parseFloat(e.target.value) || 1; syncManualFramingToOverlaps("broll", item, "pip"); if ($("edPipInZLbl")) $("edPipInZLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInX")) $("edPipInX").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); const uiV = parseFloat(e.target.value); item.pipInnerX = Math.max(0, Math.min(1, 1 - uiV)); syncManualFramingToOverlaps("broll", item, "pip"); if ($("edPipInXLbl")) $("edPipInXLbl").textContent = String(Math.round(uiV * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInY")) $("edPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); syncManualFramingToOverlaps("broll", item, "pip"); if ($("edPipInYLbl")) $("edPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edSplitBlend")) $("edSplitBlend").oninput = (e) => { item.splitBlend = parseFloat(e.target.value) || 0; if ($("edSplitBlendLbl")) $("edSplitBlendLbl").textContent = String(item.splitBlend); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipW")) $("edPipW").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edPipWLbl")) $("edPipWLbl").textContent = String(item.pipBorderWidth); if ($("pipBorderWidthInp")) $("pipBorderWidthInp").value = String(item.pipBorderWidth); if ($("pipBorderWidthLbl")) $("pipBorderWidthLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edCardRad")) $("edCardRad").oninput = (e) => { item.cardRadius = parseFloat(e.target.value) || 0; if ($("edCardRadLbl")) $("edCardRadLbl").textContent = String(item.cardRadius); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            const curHl = () => {
+              const list = Array.isArray(item.highlights) ? item.highlights : [];
+              if (!list.length) return null;
+              const selEl = $("edHlIdx");
+              const rawV = typeof item._selHlIdx === "number" ? item._selHlIdx : (selEl ? parseInt(selEl.value, 10) : 0);
+              const ci = Math.max(0, Math.min(list.length - 1, Number.isFinite(rawV) ? rawV : 0));
+              item._selHlIdx = ci;
+              return list[ci] || null;
+            };
+            const ensureHlVisible = (h, forceCenter = false) => {
+              if (!h) return;
+              const hs = Number(h.start || 0), he = Number(h.end || hs + 0.5);
+              const ct = Number(mainVideo.currentTime || 0);
+              if (forceCenter || ct < hs || ct > he) {
+                const jt = Math.max(0, Math.min(state.duration || he, (hs + he) * 0.5));
+                if (mainVideo) mainVideo.currentTime = jt;
+                if (typeof updateTimelinePlayhead === "function") updateTimelinePlayhead(jt);
+                if (timeLabel) timeLabel.textContent = `${fmt(jt)} / ${fmt(state.duration || 0)}`;
+                if (typeof renderOverlayAt === "function") renderOverlayAt(jt);
+              }
+            };
+            const syncHlUi = (preferActive = false) => {
+              const list = Array.isArray(item.highlights) ? item.highlights : [];
+              const box = $("edHlControls");
+              if (!box) return;
+              if (!list.length) { box.style.display = "none"; if ($("edHlEmpty")) $("edHlEmpty").style.display = "block"; return; }
+              box.style.display = "block"; if ($("edHlEmpty")) $("edHlEmpty").style.display = "none";
+              const sel = $("edHlIdx");
+              let curI = typeof item._selHlIdx === "number"
+                ? Math.max(0, Math.min(list.length - 1, item._selHlIdx))
+                : Math.max(0, Math.min(list.length - 1, parseInt(sel && sel.value, 10) || 0));
+              if (preferActive && typeof item._selHlIdx !== "number") {
+                const ct = Number(mainVideo.currentTime || 0);
+                const actIdx = list.findIndex((hl) => hl && ct >= Number(hl.start || 0) && ct <= Number(hl.end || 0));
+                if (actIdx >= 0) curI = actIdx;
+              }
+              item._selHlIdx = curI;
+              if (sel) {
+                const nextHtml = list.map((h, hi) => `<option value="${hi}" ${hi===curI?"selected":""}>#${hi+1} ${escapeHtml(h.word || "Item")}</option>`).join("");
+                if (sel.innerHTML !== nextHtml) sel.innerHTML = nextHtml;
+                sel.value = String(curI);
+              }
+              const h = list[curI];
+              if ($("edHlStyle")) $("edHlStyle").value = h.style || "spotlight";
+              const dv = Math.round((h.dim != null ? Number(h.dim) : (h.style === "spotlight" || h.style === "spotlight-circle" || !h.style ? 0.55 : 0)) * 100);
+              if ($("edHlDim")) $("edHlDim").value = String(dv);
+              if ($("edHlDimLbl")) $("edHlDimLbl").textContent = String(dv);
+              const xv = Math.round(Number(h.x ?? 0.25) * 100), yv = Math.round((1 - Number(h.y ?? 0.25)) * 100);
+              const wv = Math.round(Number(h.w ?? 0.25) * 100), hv = Math.round(Number(h.h ?? 0.25) * 100);
+              const bwv = h.borderWidth != null ? Number(h.borderWidth) : (h.style === "pop" ? 2.5 : 3);
+              const clrv = /^#[0-9a-f]{6}$/i.test(String(h.color || "")) ? String(h.color) : "#fde047";
+              if ($("edHlX")) $("edHlX").value = String(xv); if ($("edHlXLbl")) $("edHlXLbl").textContent = String(xv);
+              if ($("edHlY")) $("edHlY").value = String(yv); if ($("edHlYLbl")) $("edHlYLbl").textContent = String(yv);
+              if ($("edHlW")) $("edHlW").value = String(wv); if ($("edHlWLbl")) $("edHlWLbl").textContent = String(wv);
+              if ($("edHlH")) $("edHlH").value = String(hv); if ($("edHlHLbl")) $("edHlHLbl").textContent = String(hv);
+              if ($("edHlBw")) $("edHlBw").value = String(bwv); if ($("edHlBwLbl")) $("edHlBwLbl").textContent = String(bwv);
+              if ($("edHlClr")) $("edHlClr").value = clrv;
+            };
+            const setBrPosSub = (mode) => {
+              if ($("brSubPosBtn")) $("brSubPosBtn").className = mode === "pos" ? "btn btn-accent" : "btn";
+              if ($("brSubPipBtn")) $("brSubPipBtn").className = mode === "pip" ? "btn btn-accent" : "btn";
+              if ($("brSubHlBtn")) $("brSubHlBtn").className = mode === "hl" ? "btn btn-accent" : "btn";
+              if ($("brSubPosPane")) $("brSubPosPane").style.display = mode === "pos" ? "block" : "none";
+              if ($("edHlWrap")) $("edHlWrap").style.display = mode === "hl" ? "block" : "none";
+            };
+            if ($("brSubPosBtn")) $("brSubPosBtn").onclick = () => setBrPosSub("pos");
+            if ($("brSubHlBtn")) $("brSubHlBtn").onclick = () => {
+              setBrPosSub("hl");
+              syncHlUi(true);
+              const h = curHl();
+              if (h) ensureHlVisible(h);
+            };
+            if ($("brSubPipBtn")) $("brSubPipBtn").onclick = () => {
+              const medPill = targetHost.querySelector('[data-pill="brP_med"]');
+              if (medPill) medPill.click();
+              const po = $("brPipOpts");
+              if (po) { po.style.display = "block"; po.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+            };
+            syncHlUi(true);
+            if ($("edHlIdx")) $("edHlIdx").onchange = (e) => {
+              const nextIdx = parseInt(e.target.value, 10);
+              item._selHlIdx = Number.isFinite(nextIdx) ? nextIdx : 0;
+              syncHlUi(false);
+              const h = curHl();
+              if (h) ensureHlVisible(h, true);
+            };
+            if ($("edHlEmptyAddBtn")) $("edHlEmptyAddBtn").onclick = () => { if ($("edHlAddBtn")) $("edHlAddBtn").click(); };
+            if ($("edHlAddBtn")) $("edHlAddBtn").onclick = () => {
+              pushHistory();
+              if (!Array.isArray(item.highlights)) item.highlights = [];
+              const curT = Math.max(Number(item.start || 0), Math.min(Number(item.end || 0) - 0.3, mainVideo.currentTime || Number(item.start || 0)));
+              item.highlights.push({ word: "Item " + (item.highlights.length + 1), start: curT, end: Math.min(Number(item.end || curT + 1.5), curT + 1.5), x: 0.25, y: 0.25, w: 0.25, h: 0.25, style: "spotlight", dim: 0.55, borderWidth: 3, color: "#fde047" });
+              item._selHlIdx = item.highlights.length - 1;
+              if ($("edHlIdx")) {
+                $("edHlIdx").innerHTML = item.highlights.map((h, hi) => `<option value="${hi}">#${hi+1} ${escapeHtml(h.word || "Item")}</option>`).join("");
+                $("edHlIdx").value = String(item._selHlIdx);
+              }
+              syncHlUi(false);
+              ensureHlVisible(curHl(), true);
+              renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            if ($("edHlDelBtn")) $("edHlDelBtn").onclick = () => {
+              if (!Array.isArray(item.highlights) || !item.highlights.length) return;
+              pushHistory();
+              const ci = Math.max(0, typeof item._selHlIdx === "number" ? item._selHlIdx : (parseInt($("edHlIdx") && $("edHlIdx").value, 10) || 0));
+              item.highlights.splice(ci, 1);
+              item._selHlIdx = Math.max(0, Math.min(item.highlights.length - 1, ci));
+              if ($("edHlIdx")) $("edHlIdx").value = String(item._selHlIdx);
+              syncHlUi(true); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            if ($("edHlClrBtn")) $("edHlClrBtn").onclick = () => {
+              if (!Array.isArray(item.highlights) || !item.highlights.length) return;
+              pushHistory(); item.highlights = []; delete item._selHlIdx; syncHlUi(false); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            if ($("edHlStyle")) $("edHlStyle").onchange = (e) => {
+              const h = curHl(); if (!h) return;
+              h.style = e.target.value;
+              const defDim = (h.style === "spotlight" || h.style === "spotlight-circle") ? 0.55 : 0;
+              h.dim = defDim;
+              if ($("edHlDim")) $("edHlDim").value = String(Math.round(defDim * 100));
+              if ($("edHlDimLbl")) $("edHlDimLbl").textContent = String(Math.round(defDim * 100));
+              renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            if ($("edHlDim")) $("edHlDim").oninput = (e) => { const h = curHl(); if (!h) return; h.dim = (parseFloat(e.target.value) || 0) / 100; if ($("edHlDimLbl")) $("edHlDimLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlX")) $("edHlX").oninput = (e) => { const h = curHl(); if (!h) return; h.x = (parseFloat(e.target.value) || 0) / 100; if ($("edHlXLbl")) $("edHlXLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlY")) $("edHlY").oninput = (e) => { const h = curHl(); if (!h) return; h.y = 1 - (parseFloat(e.target.value) || 0) / 100; if ($("edHlYLbl")) $("edHlYLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlW")) $("edHlW").oninput = (e) => { const h = curHl(); if (!h) return; h.w = (parseFloat(e.target.value) || 10) / 100; if ($("edHlWLbl")) $("edHlWLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlH")) $("edHlH").oninput = (e) => { const h = curHl(); if (!h) return; h.h = (parseFloat(e.target.value) || 10) / 100; if ($("edHlHLbl")) $("edHlHLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlBw")) $("edHlBw").oninput = (e) => { const h = curHl(); if (!h) return; h.borderWidth = parseFloat(e.target.value) || 0; if ($("edHlBwLbl")) $("edHlBwLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlClr")) $("edHlClr").oninput = (e) => { const h = curHl(); if (!h) return; h.color = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+          } else if (kind === "music") {
+            const mVol = item.volume != null ? Number(item.volume) : (Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10);
+            const mOff = Number(item.offset != null ? item.offset : (state.musicOffset || 0));
+            targetHost.innerHTML = `
+              <div class="cc-timing-pill">
+                <div class="cue-editor-row">
+                  <button class="cue-ed-btn" id="edSMinus">−0.2</button>
+                  <input class="cue-ed-inp" id="edStart" type="number" step="0.1" style="width:54px" value="${Number(item.start || 0).toFixed(1)}" />
+                  <button class="cue-ed-btn" id="edSPlus">+0.2</button>
+                </div>
+                <span style="color:var(--txt-3);font-weight:700;">→</span>
+                <div class="cue-editor-row">
+                  <button class="cue-ed-btn" id="edEMinus">−0.2</button>
+                  <input class="cue-ed-inp" id="edEnd" type="number" step="0.1" style="width:54px" value="${Number(item.end || 0).toFixed(1)}" />
+                  <button class="cue-ed-btn" id="edEPlus">+0.2</button>
+                </div>
+              </div>
+              <div class="cc-insp-card">
+                <div class="form-field full"><label>Base Music Volume (<span id="edMVolLbl">${Math.round(mVol * 100)}</span>%)</label><input id="edMVol" type="range" data-def="0.1" min="0" max="2.0" step="0.02" value="${mVol}" /></div>
+                <div class="form-field full"><label>Track Offset (<span id="edMOffLbl">${mOff.toFixed(1)}</span>s)</label><input id="edMOff" type="range" data-def="0" min="0" max="60" step="0.5" value="${mOff}" /></div>
+                <div class="form-field full" style="margin-top:6px;border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                    <label style="margin:0;">Volume Keyframes (${Array.isArray(item.keyframes) ? item.keyframes.length : 0})</label>
+                    <button class="cue-ed-btn" id="edMKfAdd" type="button" style="color:var(--accent);">+ Add @ Playhead</button>
+                  </div>
+                  <div id="edMKfList" style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;"></div>
+                </div>
+              </div>
+              <div class="cue-editor-row" style="justify-content:flex-end;">
+                <button class="cue-ed-btn" id="edDel" style="color:#f87171;">Delete</button>
+              </div>`;
+            if ($("edMVol")) $("edMVol").oninput = (e) => {
+              const v = parseFloat(e.target.value);
+              item.volume = Number.isFinite(v) ? v : 0.10;
+              if ($("edMVolLbl")) $("edMVolLbl").textContent = String(Math.round(item.volume * 100));
+              if (musicVolSlider) musicVolSlider.value = String(item.volume);
+              if ($("musicVolLbl")) $("musicVolLbl").textContent = `${Math.round(item.volume * 100)}%`;
+              if (previewMusicNodes.length) {
+                previewMusicNodes.forEach((n) => {
+                  if (n.mc === item) {
+                    n.baseVol = item.volume;
+                    if (n.duckGain) n.duckGain.gain.value = item.volume * (n.norm || 1) * (n.duckMult != null ? n.duckMult : 1);
+                  }
+                });
+              } else if (previewMusicGain) {
+                previewMusicGain.gain.value = item.volume;
+              }
+              scheduleAutosave();
+            };
+            if ($("edMOff")) $("edMOff").oninput = (e) => {
+              item.offset = parseFloat(e.target.value) || 0;
+              state.musicOffset = item.offset;
+              item._waveKey = "";
+              if ($("edMOffLbl")) $("edMOffLbl").textContent = item.offset.toFixed(1);
+              renderTimeline();
+              scheduleAutosave();
+            };
+            const renderMusicKfList = () => {
+              const box = $("edMKfList");
+              if (!box) return;
+              const kfs = Array.isArray(item.keyframes) ? item.keyframes.slice().sort((a, b) => a.time - b.time) : [];
+              if (!kfs.length) {
+                box.innerHTML = '<div style="font-size:11px;color:var(--txt-3);">No keyframes yet. Playhead jahan chahiye wahan rakh kar + Add dabao.</div>';
+                return;
+              }
+              box.innerHTML = kfs.map((kf, ki) => `
+                <div style="display:flex;align-items:center;gap:6px;font-size:11px;background:rgba(255,255,255,0.04);padding:3px 6px;border-radius:6px;">
+                  <button type="button" class="cue-ed-btn m-kf-seek" data-ki="${ki}" style="padding:2px 5px;min-width:46px;">${Number(kf.time || 0).toFixed(1)}s</button>
+                  <input type="range" class="m-kf-vol" data-ki="${ki}" min="0" max="2.0" step="0.02" value="${Number(kf.volume != null ? kf.volume : mVol)}" style="flex:1;" />
+                  <span class="m-kf-lbl" style="min-width:34px;text-align:right;">${Math.round(Number(kf.volume != null ? kf.volume : mVol) * 100)}%</span>
+                  <button type="button" class="cue-ed-btn m-kf-del" data-ki="${ki}" style="color:#f87171;padding:2px 5px;">✕</button>
+                </div>`).join("");
+              box.querySelectorAll(".m-kf-seek").forEach((b) => {
+                b.onclick = () => {
+                  const kf = kfs[Number(b.dataset.ki)];
+                  if (!kf) return;
+                  if (mainVideo) mainVideo.currentTime = kf.time;
+                  updateTimelinePlayhead(kf.time);
+                  renderOverlayAt(kf.time);
+                };
+              });
+              box.querySelectorAll(".m-kf-vol").forEach((inp) => {
+                inp.oninput = (ev) => {
+                  const kf = kfs[Number(inp.dataset.ki)];
+                  if (!kf) return;
+                  const nv = parseFloat(ev.target.value);
+                  kf.volume = Number.isFinite(nv) ? nv : 0.10;
+                  const lbl = inp.parentElement && inp.parentElement.querySelector(".m-kf-lbl");
+                  if (lbl) lbl.textContent = `${Math.round(kf.volume * 100)}%`;
+                  updatePreviewMusicDucking(mainVideo ? mainVideo.currentTime : 0, true);
+                  scheduleAutosave();
+                };
+              });
+              box.querySelectorAll(".m-kf-del").forEach((b) => {
+                b.onclick = () => {
+                  const kf = kfs[Number(b.dataset.ki)];
+                  if (!kf || !Array.isArray(item.keyframes)) return;
+                  const idxRm = item.keyframes.indexOf(kf);
+                  if (idxRm >= 0) item.keyframes.splice(idxRm, 1);
+                  updatePreviewMusicDucking(mainVideo ? mainVideo.currentTime : 0, true);
+                  renderTimeline();
+                  renderMusicKfList();
+                  scheduleAutosave();
+                };
+              });
+            };
+            renderMusicKfList();
+            if ($("edMKfAdd")) $("edMKfAdd").onclick = () => {
+              const curT = mainVideo ? Number(mainVideo.currentTime || 0) : getPlayheadTime();
+              const cs = Number(item.start || 0), ce = Number(item.end || state.duration || 30);
+              const kt = Math.max(cs, Math.min(ce, curT));
+              if (!Array.isArray(item.keyframes)) item.keyframes = [];
+              const existing = item.keyframes.find((k) => Math.abs(Number(k.time || 0) - kt) < 0.12);
+              if (existing) {
+                existing.volume = getMusicKeyframeVolAt(item, kt);
+              } else {
+                item.keyframes.push({ time: Number(kt.toFixed(2)), volume: Number(getMusicKeyframeVolAt(item, kt).toFixed(2)) });
+                item.keyframes.sort((a, b) => a.time - b.time);
+              }
+              updatePreviewMusicDucking(kt, true);
+              renderTimeline();
+              openCueEditor();
+              scheduleAutosave();
+            };
+          } else {
+            targetHost.innerHTML = `
+              <div class="cue-editor-row">
+                <button class="cue-ed-btn" id="edSMinus">−0.2</button>
+                <input class="cue-ed-inp" id="edStart" type="number" step="0.1" style="width:54px" value="${Number(item.start || 0).toFixed(1)}" />
+                <button class="cue-ed-btn" id="edSPlus">+0.2</button>
+                <span>→</span>
+                <button class="cue-ed-btn" id="edEMinus">−0.2</button>
+                <input class="cue-ed-inp" id="edEnd" type="number" step="0.1" style="width:54px" value="${Number(item.end || 0).toFixed(1)}" />
+                <button class="cue-ed-btn" id="edEPlus">+0.2</button>
+              </div>
+              <div class="form-grid">
+                <div class="form-field"><label>Effect</label><select class="form-sel" id="edEff"><option value="push-in" ${item.effect==="push-in"?"selected":""}>push-in</option><option value="punch-in" ${item.effect==="punch-in"?"selected":""}>punch-in</option><option value="punch-out" ${item.effect==="punch-out"?"selected":""}>punch-out</option><option value="pull-out" ${item.effect==="pull-out"?"selected":""}>pull-out</option></select></div>
+                <div class="form-field"><label>Intensity</label><input class="form-inp" id="edInt" type="number" step="0.02" min="1.02" max="1.35" value="${item.intensity || 1.12}" /></div>
+              </div>
+              <div class="cue-editor-row" style="justify-content:flex-end;">
+                <button class="cue-ed-btn" id="edDel" style="color:#f87171;">Delete</button>
+              </div>`;
+            $("edEff").onchange = (e) => { pushHistory(); item.effect = e.target.value; refreshAll(); };
+            $("edInt").onchange = (e) => { pushHistory(); item.intensity = parseFloat(e.target.value) || 1.12; refreshAll(); };
+          }
+
+          const defPosPct = (pos) => {
+            const p = String(pos || "center");
+            const dx = (p === "top-left" || p === "bottom-left") ? 0.22 : (p === "top-right" || p === "bottom-right") ? 0.78 : 0.5;
+            const dy = (p === "top" || p === "top-left" || p === "top-right") ? 0.18 : (p === "bottom" || p === "bottom-left" || p === "bottom-right") ? 0.75 : 0.5;
+            return [dx, dy];
+          };
+          const getCurrentPosPct = () => {
+            const rb = window._renderedBoxes && window._renderedBoxes[`${kind}_${idx}`];
+            const cw = overlayCanvas ? (overlayCanvas.clientWidth || overlayCanvas.width || 0) : 0;
+            const ch = overlayCanvas ? (overlayCanvas.clientHeight || overlayCanvas.height || 0) : 0;
+            const vbox = (typeof getRenderedVideoBox === "function" && cw > 1 && ch > 1) ? getRenderedVideoBox(cw, ch) : null;
+            if (rb && vbox && vbox.w > 1 && vbox.h > 1) {
+              return [
+                Math.max(-0.5, Math.min(1.5, (rb.x + rb.w * 0.5 - vbox.x) / vbox.w)),
+                Math.max(-0.5, Math.min(1.5, (rb.y + rb.h * 0.5 - vbox.y) / vbox.h))
+              ];
+            }
+            return defPosPct(item.position);
+          };
+          const isIconSub = () => kind === "popup" && window._selectedSubTarget === "icon" && item.socialPlatform;
+          const syncCuePosSliders = () => {
+            if (isIconSub()) {
+              const ix = Math.round(Number(item.iconOffX || 0));
+              const iy = -Math.round(Number(item.iconOffY || 0));
+              if ($("edPosX")) $("edPosX").value = String(ix);
+              if ($("edPosY")) $("edPosY").value = String(iy);
+              if ($("edPosXLbl")) $("edPosXLbl").textContent = String(ix);
+              if ($("edPosYLbl")) $("edPosYLbl").textContent = String(iy);
+              return;
+            }
+            const [dx, dy] = getCurrentPosPct();
+            const xp = Math.round((typeof item.xPct === "number" ? item.xPct : dx) * 100);
+            const yp = Math.round((1 - (typeof item.yPct === "number" ? item.yPct : dy)) * 100);
+            if ($("edPosX")) $("edPosX").value = String(xp);
+            if ($("edPosY")) $("edPosY").value = String(yp);
+            if ($("edPosXLbl")) $("edPosXLbl").textContent = String(xp);
+            if ($("edPosYLbl")) $("edPosYLbl").textContent = String(yp);
+          };
+          if ($("edPosX") || $("edPosY")) syncCuePosSliders();
+          if ($("edPosX")) $("edPosX").oninput = (e) => { if (kind === "broll" && (item.layout === "pip" || item.layout === "pip-circle")) item.manualPipPos = true;
+            if (isIconSub()) {
+              item.iconOffX = parseFloat(e.target.value) || 0;
+              if ($("edPosXLbl")) $("edPosXLbl").textContent = String(Math.round(item.iconOffX));
+              refreshAll();
+              return;
+            }
+            if (typeof item.yPct !== "number") item.yPct = getCurrentPosPct()[1];
+            item.xPct = (parseFloat(e.target.value) || 0) / 100;
+            if ($("edPosXLbl")) $("edPosXLbl").textContent = e.target.value;
+            flashCenterGuide(item, 900);
+            refreshAll();
+          };
+          if ($("edPosY")) $("edPosY").oninput = (e) => { if (kind === "broll" && (item.layout === "pip" || item.layout === "pip-circle")) item.manualPipPos = true;
+            if (isIconSub()) {
+              const uiIy = parseFloat(e.target.value) || 0;
+              item.iconOffY = -uiIy;
+              if ($("edPosYLbl")) $("edPosYLbl").textContent = String(Math.round(uiIy));
+              refreshAll();
+              return;
+            }
+            if (typeof item.xPct !== "number") item.xPct = getCurrentPosPct()[0];
+            item.yPct = 1 - (parseFloat(e.target.value) || 0) / 100;
+            if ($("edPosYLbl")) $("edPosYLbl").textContent = e.target.value;
+            flashCenterGuide(item, 900);
+            refreshAll();
+          };
+          const moveCue = (dx, dy) => {
+            pushHistory();
+            if (isIconSub()) {
+              item.iconOffX = Math.max(-160, Math.min(160, Math.round(Number(item.iconOffX || 0) + dx * 120)));
+              item.iconOffY = Math.max(-100, Math.min(100, Math.round(Number(item.iconOffY || 0) + dy * 120)));
+              syncCuePosSliders();
+              refreshAll();
+              return;
+            }
+            const [dpx, dpy] = getCurrentPosPct();
+            if (typeof item.xPct !== "number") item.xPct = dpx;
+            if (typeof item.yPct !== "number") item.yPct = dpy;
+            if (kind === "broll" && (item.layout === "pip" || item.layout === "pip-circle")) item.manualPipPos = true;
+            item.xPct = Math.max(-0.5, Math.min(1.5, item.xPct + dx));
+            item.yPct = Math.max(-0.5, Math.min(1.5, item.yPct + dy));
+            syncCuePosSliders();
+            flashCenterGuide(item, 900);
+            refreshAll();
+          };
+          if ($("edMoveL")) $("edMoveL").onclick = () => moveCue(-0.03, 0);
+          if ($("edMoveR")) $("edMoveR").onclick = () => moveCue(0.03, 0);
+          if ($("edMoveU")) $("edMoveU").onclick = () => moveCue(0, -0.03);
+          if ($("edMoveD")) $("edMoveD").onclick = () => moveCue(0, 0.03);
+          if ($("edMoveReset")) $("edMoveReset").onclick = () => {
+            pushHistory();
+            if (isIconSub()) { delete item.iconOffX; delete item.iconOffY; syncCuePosSliders(); refreshAll(); return; }
+            delete item.xPct; delete item.yPct; delete item.manualPipPos; delete item.pipX; delete item.pipY;
+            syncCuePosSliders(); flashCenterGuide(item, 1400); refreshAll();
+          };
+          if ($("edSMinus")) $("edSMinus").onclick = () => { pushHistory(); item.start = Math.max(0, Number(item.start || 0) - 0.2); openCueEditor(); refreshAll(); };
+          if ($("edSPlus")) $("edSPlus").onclick = () => { pushHistory(); item.start = Math.min((item.end || 999) - 0.2, Number(item.start || 0) + 0.2); openCueEditor(); refreshAll(); };
+          if ($("edEMinus")) $("edEMinus").onclick = () => { pushHistory(); item.end = Math.max((item.start || 0) + 0.2, Number(item.end || 0) - 0.2); openCueEditor(); refreshAll(); };
+          if ($("edEPlus")) $("edEPlus").onclick = () => { pushHistory(); item.end = Math.min(state.duration || 999, Number(item.end || 0) + 0.2); openCueEditor(); refreshAll(); };
+          if ($("edStart")) $("edStart").onchange = (e) => { pushHistory(); item.start = Math.max(0, parseFloat(e.target.value) || 0); if (kind === "broll") autoSegmentArollAtCues(); refreshAll(); };
+          if ($("edEnd")) $("edEnd").onchange = (e) => { pushHistory(); const maxD = state.duration > 0 ? state.duration : 9999; item.end = Math.min(maxD, Math.max(item.start + 0.2, parseFloat(e.target.value) || item.start + 1)); if (kind === "broll") autoSegmentArollAtCues(); refreshAll(); };
+                    const renderKfList = () => {
+                      const listEl = $("edKfList");
+                      if (!listEl || !item) return;
+                      const kfs = Array.isArray(item.keyframes) ? [...item.keyframes].sort((a, b) => Number(a.time || 0) - Number(b.time || 0)) : [];
+                      if (!kfs.length) { listEl.innerHTML = `<div class="row-sub">No keyframes yet. Move playhead and tap + Keyframe.</div>`; return; }
+                      listEl.replaceChildren();
+                      kfs.forEach((kf) => {
+                        const row = document.createElement("div");
+                        row.className = "cue-item";
+                        row.style.padding = "4px 8px";
+                        row.innerHTML = `<span style="font-family:var(--mono);color:var(--accent);font-weight:700;">◆ ${Number(kf.time || 0).toFixed(2)}s</span><span class="row-sub">Sc:${Number(kf.scale || 1).toFixed(2)}x</span><div style="display:flex;gap:4px;"><button class="cue-ed-btn" type="button" style="height:22px;padding:0 6px;">Go</button><button class="cue-ed-btn" type="button" style="height:22px;padding:0 6px;color:var(--danger);">✕</button></div>`;
+                        const [goB, delB] = row.querySelectorAll("button");
+                        goB.onclick = () => { if (mainVideo) mainVideo.currentTime = Number(kf.time || 0); updateTimelinePlayhead(Number(kf.time || 0)); renderOverlayAt(Number(kf.time || 0)); };
+                        delB.onclick = () => { pushHistory(); item.keyframes.splice(item.keyframes.indexOf(kf), 1); renderKfList(); refreshAll(); };
+                        listEl.appendChild(row);
+                      });
+                    };
+                    if ($("edKfAddBtn")) {
+                      renderKfList();
+                      $("edKfAddBtn").onclick = () => {
+                        pushHistory();
+                        if (!Array.isArray(item.keyframes)) item.keyframes = [];
+                        const kt = Math.max(Number(item.start || 0), Math.min(Number(item.end || state.duration || 60), getPlayheadTime()));
+                        const snapKf = {
+                          time: Number(kt.toFixed(2)),
+                          scale: Number(item.scale || item.overlayScale || 1),
+                          xPct: typeof item.xPct === "number" ? item.xPct : 0.5,
+                          yPct: typeof item.yPct === "number" ? item.yPct : 0.5,
+                          opacity: item.opacity != null ? Number(item.opacity) : 1,
+                          rotate: Number(item.rotate || 0),
+                        };
+                        const existingIdx = item.keyframes.findIndex((k) => Math.abs(Number(k.time || 0) - snapKf.time) < 0.08);
+                        if (existingIdx >= 0) item.keyframes[existingIdx] = snapKf;
+                        else item.keyframes.push(snapKf);
+                        renderKfList();
+                        refreshAll();
+                        showToast(`Keyframe saved @ ${snapKf.time.toFixed(2)}s`);
+                      };
+                    }
+                    if ($("edApplyTrackBtn")) {
+            $("edApplyTrackBtn").onclick = () => {
+              pushHistory();
+              let count = 0;
+              if (kind === "aroll") {
+                const keys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "manualPip", "manualPipAt", "splitInnerX", "splitInnerY", "splitInnerZoom", "xPct", "yPct", "manualPos", "pipX", "pipY"];
+                state.arollClips.forEach((c) => {
+                  keys.forEach((k) => { if (item[k] !== undefined) c[k] = item[k]; else delete c[k]; });
+                  count++;
+                });
+                showToast(`Applied settings to all ${count} clips on VID track!`);
+              } else if (kind === "broll") {
+                const trk = Number(item.track) || 0;
+                const keys = ["layout", "position", "transition", "mask", "overlayScale", "opacity", "speed", "flipH", "rotate", "sfx", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipX", "pipY", "pipBorderColor", "pipBorderWidth", "manualPip", "manualPipAt"];
+                state.brollCues.forEach((c) => {
+                  if ((Number(c.track) || 0) !== trk) return;
+                  keys.forEach((k) => { if (item[k] !== undefined) c[k] = item[k]; });
+                  if (item.gfxData && c.gfxData) {
+                    ["font", "textScale", "iconColor", "textColor", "bgColor", "bgOpacity", "borderColor"].forEach((gk) => { c.gfxData[gk] = item.gfxData[gk]; });
+                    const fo = resolveMediaForCue(c);
+                    if (fo) renderEditableGfxToFileObj(fo, c.gfxData);
+                  }
+                  count++;
+                });
+                showToast(`Applied settings to all ${count} clips on M${trk + 1} track!`);
+              } else if (kind === "popup") {
+                const trk = Number(item.track) || 0;
+                const keys = ["style", "font", "fontSize", "fontWeight", "letterSpacing", "textTransform", "textAlign", "textColor", "bgColor", "bgOpacity", "textStroke", "strokeWidth", "strokeColor", "shadowBlur", "shadowColor", "shadowOffsetY", "highlightColor", "anim", "position"];
+                state.popupCues.forEach((c) => {
+                  if ((Number(c.track) || 0) !== trk) return;
+                  keys.forEach((k) => { if (item[k] !== undefined) c[k] = item[k]; });
+                  count++;
+                });
+                showToast(`Applied style to all ${count} clips on T${trk + 1} track!`);
+              }
+              refreshAll();
+            };
+          }
+                    [["edCrpT", "cropT", "edCrpTLbl"], ["edCrpB", "cropB", "edCrpBLbl"], ["edCrpL", "cropL", "edCrpLLbl"], ["edCrpR", "cropR", "edCrpRLbl"]].forEach(([eid, key, lid]) => {
+            if ($(eid)) $(eid).oninput = (e) => { item[key] = parseFloat(e.target.value) || 0; if ($(lid)) $(lid).textContent = String(item[key]); refreshAll(); };
+          });
+          if ($("edArMskFth")) $("edArMskFth").oninput = (e) => { item.maskFeather = parseFloat(e.target.value) || 0; if ($("edArMskFthLbl")) $("edArMskFthLbl").textContent = String(item.maskFeather); refreshAll(); };
+          if ($("edBrMskFth")) $("edBrMskFth").oninput = (e) => { item.maskFeather = parseFloat(e.target.value) || 0; if ($("edBrMskFthLbl")) $("edBrMskFthLbl").textContent = String(item.maskFeather); refreshAll(); };
+                    const getAllLayerZ = () => {
+            const zs = [];
+            state.arollClips.forEach((c, ci) => zs.push(getClipZ(c, "aroll", ci)));
+            state.brollCues.forEach((c, ci) => zs.push(getClipZ(c, "broll", ci)));
+            return zs.length ? zs : [0];
+          };
+          const setClipZ = (newZ) => {
+            pushHistory();
+            item.zOrder = newZ;
+            if ($("edZLbl")) $("edZLbl").textContent = String(Math.round(newZ));
+            refreshAll();
+          };
+          if ($("edZBack")) $("edZBack").onclick = () => { setClipZ(Math.min(...getAllLayerZ()) - 1); showToast("Sent to Back"); };
+          if ($("edZFront")) $("edZFront").onclick = () => { setClipZ(Math.max(...getAllLayerZ()) + 1); showToast("Brought to Front"); };
+          if ($("edZBackward")) $("edZBackward").onclick = () => { setClipZ(getClipZ(item, kind, idx) - 1); showToast("Sent Backward"); };
+          if ($("edZForward")) $("edZForward").onclick = () => { setClipZ(getClipZ(item, kind, idx) + 1); showToast("Brought Forward"); };
+          enhanceRangeSliders(targetHost);
+          enhanceColorInputs(targetHost);
+          if (focusPillId) { const fp = targetHost.querySelector(`.cc-set-pill[data-pill="${focusPillId}"]`); if (fp) fp.click(); }
+          if ($("edDel")) $("edDel").onclick = () => {
+            if (kind === "aroll" && state.arollClips.length <= 1) { showToast("Cannot delete the only A-Roll clip"); return; }
+            pushHistory();
+            arr.splice(idx, 1);
+            state.selectedCue = null;
+            $("winCueEditor").classList.remove("open");
+            if (isDesk) resetDesktopInspector();
+            refreshAll();
+          };
+        }
+
+        function renderCueList() {
+          cueList.replaceChildren();
+          const all = [
+            ...state.brollCues.map((c, i) => ({ kind: "broll", i, label: `Media #${c.brollIndex || 1} [${c.transition || "fade"} / ${c.sfx || "none"}]`, time: `${fmt(c.start)}-${fmt(c.end)}`, jump: c.start })),
+            ...state.popupCues.map((c, i) => ({ kind: "popup", i, label: `Text: "${c.title}" [${c.sfx || "none"}]`, time: `${fmt(c.start)}-${fmt(c.end)}`, jump: c.start })),
+            ...state.sfxCues.map((c, i) => ({ kind: "sfx", i, label: `SFX: ${c.type}`, time: fmt(c.time), jump: c.time })),
+            ...state.cameraCues.map((c, i) => ({ kind: "cam", i, label: `Cam: ${c.effect || "push-in"} (${(c.intensity || 1.12).toFixed(2)}x)`, time: `${fmt(c.start)}-${fmt(c.end)}`, jump: c.start })),
+          ];
+          all.sort((a, b) => a.jump - b.jump);
+          if (!all.length) {
+            cueList.innerHTML = '<div class="row-sub">No cues loaded yet.</div>';
+            return;
+          }
+          all.forEach((row) => {
+            const div = document.createElement("div");
+            div.className = "cue-item";
+            div.innerHTML = `<div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span class="cue-tag">${escapeHtml(row.time)}</span> ${escapeHtml(row.label)}</div>`;
+            const btns = document.createElement("div");
+            btns.style.display = "flex"; btns.style.gap = "4px";
+            const go = document.createElement("button"); go.className = "btn"; go.style.height = "22px"; go.textContent = "Go";
+            go.onclick = () => { closeAllStudioWindows(); mainVideo.currentTime = row.jump; renderOverlayAt(row.jump); };
+            const del = document.createElement("button"); del.className = "btn btn-danger-soft"; del.style.height = "22px"; del.textContent = "×";
+            del.onclick = () => {
+              pushHistory();
+              if (row.kind === "broll") state.brollCues.splice(row.i, 1);
+              else if (row.kind === "popup") state.popupCues.splice(row.i, 1);
+              else if (row.kind === "sfx") state.sfxCues.splice(row.i, 1);
+              else state.cameraCues.splice(row.i, 1);
+              renderCueList();
+              renderOverlayAt(mainVideo.currentTime || 0);
+            };
+            btns.append(go, del);
+            div.appendChild(btns);
+            cueList.appendChild(div);
+          });
+        }
+
+        let pendingAddKind = null;
+        function addCueAtPlayhead(kind) {
+          pushHistory();
+          const t = Number(getPlayheadTime().toFixed(2));
+          const maxD = state.duration || 60;
+          let newIdx = 0;
+          if (kind === "broll") {
+            const f0 = state.brollFiles[0] || {};
+            state.brollCues.push({
+              start: t,
+              end: Math.min(maxD, Number((t + 3.0).toFixed(2))),
+              brollIndex: 1,
+              brollId: f0.id || null,
+              layout: "fullscreen",
+              position: "center",
+              transition: "zoom",
+              sfx: "none",
+            });
+            newIdx = state.brollCues.length - 1;
+          } else if (kind === "popup") {
+            state.popupCues.push({
+              start: t,
+              end: Math.min(maxD, Number((t + 2.5).toFixed(2))),
+              title: "KEY POINT",
+              subtitle: "",
+              style: "kinetic",
+              position: "bottom",
+              sfx: "pop",
+            });
+            newIdx = state.popupCues.length - 1;
+          } else if (kind === "sfx") {
+            state.sfxCues.push({ time: t, type: "pop" });
+            newIdx = state.sfxCues.length - 1;
+          } else {
+            state.cameraCues.push({
+              start: t,
+              end: Math.min(maxD, Number((t + 3.0).toFixed(2))),
+              effect: "push-in",
+              intensity: 1.12,
+            });
+            newIdx = state.cameraCues.length - 1;
+          }
+          validateCues();
+          if (kind === "broll" || kind === "cam") autoSegmentArollAtCues();
+          closeAllStudioWindows();
+          state.selectedCue = { kind, idx: newIdx };
+          validateCues();
+          renderTimeline();
+          renderCueList();
+          renderOverlayAt(mainVideo.currentTime || 0);
+          scheduleAutosave();
+          openCueEditor();
+          showToast("Added — customize below");
+        }
+        addBrollCueBtn.addEventListener("click", () => addCueAtPlayhead("broll"));
+        addPopupCueBtn.addEventListener("click", () => addCueAtPlayhead("popup"));
+        addSfxCueBtn.addEventListener("click", () => addCueAtPlayhead("sfx"));
+        if ($("quickSfxPlayBtn")) $("quickSfxPlayBtn").addEventListener("click", () => {
+          const sel = $("quickSfxSel");
+          auditionSfx(sel ? sel.value : "pop-bubble", Number(sfxVolSlider && sfxVolSlider.value) || 1);
+        });
+        if ($("quickSfxAddBtn")) $("quickSfxAddBtn").addEventListener("click", () => {
+          const sel = $("quickSfxSel");
+          const sType = sel ? sel.value : "pop-bubble";
+          const t = getPlayheadTime();
+          pushHistory();
+          state.sfxCues.push({ time: t, type: sType, volume: 1 });
+          state.selectedCue = { kind: "sfx", idx: state.sfxCues.length - 1 };
+          validateCues(); closeAllStudioWindows(); renderTimeline(); renderCueList(); scheduleAutosave(); openCueEditor();
+          auditionSfx(sType, 1);
+          showToast(`Added SFX: ${sType}`);
+        });
+        addCamCueBtn.addEventListener("click", () => addCueAtPlayhead("cam"));
+
+        // 9 Built-in Studio SFX Synthesizer
+        function scheduleSynthSfx(audioCtx, destNode, type, atTime, vol = 1.0) {
+          const sfxV = Math.max(0, Number(vol));
+          if (sfxV <= 0.001) return;
+          if (Math.abs(sfxV - 1.0) > 0.01 && audioCtx && typeof audioCtx.createGain === "function") {
+            const gWrap = audioCtx.createGain();
+            gWrap.gain.value = sfxV;
+            gWrap.connect(destNode);
+            destNode = gWrap;
+          }
+          const tKey = String(type || "").toLowerCase();
+          const customBuf = state.decodedSfxMap && (state.decodedSfxMap[tKey] || state.decodedSfxMap[tKey.replace(/\.[^.]+$/, "")]);
+          if (customBuf) {
+            try {
+              const src = audioCtx.createBufferSource();
+              src.buffer = customBuf;
+              src.connect(destNode);
+              src.start(Math.max(0, atTime));
+              return;
+            } catch (e) { console.warn("Custom SFX playback fallback:", e); }
+          }
+          if (!type || type === "none") return;
+          const SFX_105_ALIASES = {
+            "whoosh":"whoosh","whoosh-fast":"whoosh","whoosh-slow":"whoosh","whoosh-deep":"whoosh","whoosh-air":"whoosh",
+            "swoosh":"swoosh","swoosh-up":"swoosh","swoosh-down":"swoosh","swish":"swoosh","whip":"swoosh",
+            "whip-pan":"swoosh","air-pass":"whoosh","wind-swipe":"whoosh","slide-sfx":"swoosh","zoom-whoosh":"whoosh",
+            "transition-sweep":"whoosh","cinematic-whoosh":"whoosh","reverse-whoosh":"rise","glitch-whoosh":"glitch","fly-by":"whoosh",
+            "pop":"pop","pop-soft":"pop","pop-bubble":"pop","pop-double":"pop","bloop":"pop",
+            "click":"click","click-ui":"click","tap":"click","tick":"click","typewriter-key":"click",
+            "keyboard-tap":"click","mouse-click":"click","switch":"click","toggle":"click","blip":"pop",
+            "snap":"snap","finger-snap":"snap","clap-snap":"snap","plop":"pop","drop-pop":"pop",
+            "boom":"boom","boom-deep":"boom","hit":"boom","thud":"boom","punch":"boom",
+            "bass-drop":"subdrop","subdrop":"subdrop","sub-hit":"subdrop","slam":"boom","smash":"boom",
+            "kick-impact":"boom","cinematic-hit":"boom","trailer-boom":"boom","heartbeat":"subdrop","pulse-thump":"subdrop",
+            "stomp":"boom","low-impact":"subdrop","echo-boom":"boom","drop-heavy":"subdrop","thump":"subdrop",
+            "rise":"rise","riser-short":"rise","riser-long":"rise","swell":"rise","build-up":"rise",
+            "glitch":"glitch","glitch-short":"glitch","static":"glitch","zap":"glitch","cyber-buzz":"glitch",
+            "warp":"rise","rewind":"glitch","digital-blip":"glitch","error-buzz":"glitch","telemetry":"click",
+            "ding":"ding","ding-bright":"ding","bell":"bell","bell-soft":"bell","chime":"bell",
+            "sparkle":"sparkle","magic-chime":"sparkle","twinkle":"sparkle","success-ding":"ding","level-up":"sparkle",
+            "coin":"ding","correct":"ding","ping":"ding","marimba":"pop","glass-ting":"bell",
+            "paper":"paper","paper-roll":"paper","paper-flip":"paper","page-turn":"paper","card-slide":"paper",
+            "rip":"rip","paper-tear":"rip","crumple":"rip","cut-snip":"rip","scissors":"rip",
+            "shutter":"shutter","camera-snap":"shutter","flash-pop":"shutter","polaroid":"shutter","film-click":"click"
+          };
+          const resolvedType = SFX_105_ALIASES[tKey] || (tKey.includes("whoosh") || tKey.includes("swipe") ? "whoosh" : tKey.includes("boom") || tKey.includes("impact") ? "boom" : tKey.includes("ding") || tKey.includes("coin") ? "ding" : tKey.includes("paper") || tKey.includes("page") ? "paper" : tKey.includes("glitch") ? "glitch" : tKey.includes("click") || tKey.includes("tap") ? "click" : tKey);
+          if (type === "custom" && state.decodedCustomSfx) {
+            const s = audioCtx.createBufferSource();
+            s.buffer = state.decodedCustomSfx;
+            const g = audioCtx.createGain(); g.gain.value = 0.75;
+            s.connect(g); g.connect(destNode);
+            s.start(atTime);
+            return;
+          }
+          const sr = audioCtx.sampleRate;
+          const makeNoise = (dur) => {
+            const buf = audioCtx.createBuffer(1, Math.ceil(sr * dur), sr);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+            const src = audioCtx.createBufferSource(); src.buffer = buf; return src;
+          };
+          if (resolvedType === "whoosh" || resolvedType === "swoosh") {
+            const dur = resolvedType === "swoosh" ? 0.42 : 0.52;
+            const n = makeNoise(dur);
+            const f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = resolvedType === "swoosh" ? 3.2 : 1.8;
+            f.frequency.setValueAtTime(resolvedType === "swoosh" ? 380 : 220, atTime);
+            f.frequency.exponentialRampToValueAtTime(resolvedType === "swoosh" ? 3200 : 1800, atTime + dur * 0.44);
+            f.frequency.exponentialRampToValueAtTime(280, atTime + dur);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.001, atTime); g.gain.linearRampToValueAtTime(0.42, atTime + dur * 0.44); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + dur);
+          } else if (resolvedType === "pop") {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = "sine"; osc.frequency.setValueAtTime(520, atTime); osc.frequency.exponentialRampToValueAtTime(140, atTime + 0.09);
+            g.gain.setValueAtTime(0.45, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.09);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.1);
+          } else if (resolvedType === "paper") {
+            const n = makeNoise(0.46);
+            const f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.frequency.setValueAtTime(1400, atTime); f.frequency.exponentialRampToValueAtTime(3600, atTime + 0.22); f.Q.value = 1.4;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.001, atTime); g.gain.linearRampToValueAtTime(0.34, atTime + 0.20); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.46);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.46);
+          } else if (resolvedType === "rip") {
+            const n = makeNoise(0.22);
+            const f = audioCtx.createBiquadFilter(); f.type = "highpass"; f.frequency.setValueAtTime(2200, atTime);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.45, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.22);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.22);
+          } else if (resolvedType === "shutter") {
+            const n = makeNoise(0.06);
+            const f = audioCtx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 2800;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.5, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.05);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.06);
+          } else if (resolvedType === "bell") {
+            [880, 1320, 1760].forEach((freq, idx) => {
+              const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+              osc.type = "sine"; osc.frequency.setValueAtTime(freq, atTime);
+              g.gain.setValueAtTime(0.20 / (idx + 1), atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.75);
+              osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.76);
+            });
+          } else if (resolvedType === "subdrop") {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = "sine"; osc.frequency.setValueAtTime(110, atTime); osc.frequency.exponentialRampToValueAtTime(34, atTime + 0.65);
+            g.gain.setValueAtTime(0.58, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.68);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.68);
+          } else if (resolvedType === "sparkle") {
+            [1200, 1600, 2100, 2600].forEach((freq, idx) => {
+              const t0 = atTime + idx * 0.045;
+              const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+              osc.type = "triangle"; osc.frequency.setValueAtTime(freq, t0);
+              g.gain.setValueAtTime(0.16, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+              osc.connect(g); g.connect(destNode); osc.start(t0); osc.stop(t0 + 0.26);
+            });
+          } else if (resolvedType === "click" || resolvedType === "snap") {
+            const dur = resolvedType === "snap" ? 0.06 : 0.03;
+            const n = makeNoise(dur), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+            f.type = "highpass"; f.frequency.value = resolvedType === "snap" ? 1800 : 2800;
+            g.gain.setValueAtTime(0.5, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + dur);
+          } else if (resolvedType === "boom") {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = "sine"; osc.frequency.setValueAtTime(115, atTime); osc.frequency.exponentialRampToValueAtTime(32, atTime + 0.55);
+            g.gain.setValueAtTime(0.75, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.65);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.66);
+          } else if (resolvedType === "rise") {
+            const dur = 0.65, n = makeNoise(dur), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+            f.type = "bandpass"; f.Q.value = 4; f.frequency.setValueAtTime(220, atTime); f.frequency.exponentialRampToValueAtTime(2600, atTime + dur);
+            g.gain.setValueAtTime(0.01, atTime); g.gain.linearRampToValueAtTime(0.38, atTime + dur * 0.9); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + dur);
+          } else if (resolvedType === "ding") {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = "sine"; osc.frequency.setValueAtTime(1046.5, atTime);
+            g.gain.setValueAtTime(0.35, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.55);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.56);
+          } else if (resolvedType === "glitch") {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = "sawtooth"; osc.frequency.setValueAtTime(880, atTime); osc.frequency.setValueAtTime(220, atTime + 0.04); osc.frequency.setValueAtTime(1320, atTime + 0.08);
+            g.gain.setValueAtTime(0.28, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.14);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.15);
+          }
+        }
+
+        function getTargetAspectRatio() {
+          const sel = $("previewRatioSel") ? $("previewRatioSel").value : "auto";
+          if (sel === "9:16") return 9 / 16;
+          if (sel === "16:9") return 16 / 9;
+          if (sel === "1:1") return 1 / 1;
+          if (sel === "4:5") return 4 / 5;
+          const vw = mainVideo.videoWidth || 9;
+          const vh = mainVideo.videoHeight || 16;
+          return vw / vh;
+        }
+        function updateStageAspectBox() {
+          const inner = overlayCanvas.parentElement;
+          const wrap = inner && inner.parentElement;
+          if (!wrap || !inner) return;
+          const ww = wrap.clientWidth || wrap.getBoundingClientRect().width;
+          const wh = wrap.clientHeight || wrap.getBoundingClientRect().height;
+          if (ww < 20 || wh < 20) return;
+          const targetAr = getTargetAspectRatio();
+          let fw = ww;
+          let fh = fw / targetAr;
+          if (fh > wh) {
+            fh = wh;
+            fw = fh * targetAr;
+          }
+          inner.style.flex = "0 0 auto";
+          inner.style.width = `${Math.max(40, Math.round(fw))}px`;
+          inner.style.height = `${Math.max(40, Math.round(fh))}px`;
+          mainVideo.style.width = "100%";
+          mainVideo.style.height = "100%";
+          mainVideo.style.objectFit = "cover";
+          overlayCanvas.style.width = "100%";
+          overlayCanvas.style.height = "100%";
+        }
+        function resizeOverlay() {
+          updateStageAspectBox();
+          _cachedTlWidth = 0;
+          const cw = overlayCanvas.clientWidth || overlayCanvas.getBoundingClientRect().width;
+          const ch = overlayCanvas.clientHeight || overlayCanvas.getBoundingClientRect().height;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          overlayCanvas.width = Math.max(1, Math.round(cw * dpr));
+          overlayCanvas.height = Math.max(1, Math.round(ch * dpr));
+          oCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        const syncFsControls = (t) => {
+          const d = state.duration || 0;
+          if ($("fsTimeLbl")) $("fsTimeLbl").textContent = `${fmt(t)} / ${fmt(d)}`;
+          if ($("fsSeekSlider") && d > 0 && !window._fsSeeking) {
+            $("fsSeekSlider").value = String(Math.round((t / d) * 1000));
+          }
+          if ($("fsPlayBtn")) $("fsPlayBtn").textContent = mainVideo && !mainVideo.paused ? "❚❚" : "▶";
+        };
+        const togglePreviewFullscreen = () => {
+          const wrap = document.querySelector(".stage-wrap");
+          if (!wrap) return;
+          wrap.classList.toggle("is-fs");
+          syncFsControls(mainVideo.currentTime || 0);
+          setTimeout(() => { resizeOverlay(); renderOverlayAt(mainVideo.currentTime || 0); }, 60);
+        };
+        if ($("fsPreviewBtn")) $("fsPreviewBtn").onclick = togglePreviewFullscreen;
+        if ($("fsExitBtn")) $("fsExitBtn").onclick = togglePreviewFullscreen;
+        if ($("fsPlayBtn")) $("fsPlayBtn").onclick = () => { if (!playBtn.disabled) playBtn.click(); };
+        if ($("fsSeekSlider")) {
+          $("fsSeekSlider").addEventListener("pointerdown", () => { window._fsSeeking = true; if (mainVideo && !mainVideo.paused) mainVideo.pause(); });
+          $("fsSeekSlider").addEventListener("input", (e) => {
+            if (!state.duration) return;
+            const t = clampTimeToSelectedCue((Number(e.target.value) / 1000) * state.duration);
+            mainVideo.currentTime = t;
+            updateTimelinePlayhead(t);
+            if (timeLabel) timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration)}`;
+            if ($("fsTimeLbl")) $("fsTimeLbl").textContent = `${fmt(t)} / ${fmt(state.duration)}`;
+            renderOverlayAt(t);
+          });
+          const endFsSeek = () => { window._fsSeeking = false; };
+          $("fsSeekSlider").addEventListener("pointerup", endFsSeek);
+          $("fsSeekSlider").addEventListener("change", endFsSeek);
+        }
+        if ($("previewRatioSel")) {
+          $("previewRatioSel").addEventListener("change", () => {
+            resizeOverlay();
+            renderOverlayAt(mainVideo.currentTime || 0);
+          });
+        }
+        window.addEventListener("resize", () => { resizeOverlay(); drawWaveform(); renderOverlayAt(mainVideo.currentTime || 0); });
+        if (typeof ResizeObserver !== "undefined") {
+          new ResizeObserver(() => { resizeOverlay(); renderOverlayAt(mainVideo.currentTime || 0); }).observe(document.querySelector(".stage-wrap"));
+        }
+
+        
+        overlayCanvas.style.pointerEvents = "auto";
+        overlayCanvas.addEventListener("pointerdown", (ev) => {
+          const t = mainVideo.currentTime || 0;
+          const rect = overlayCanvas.getBoundingClientRect();
+          const box = getRenderedVideoBox(rect.width, rect.height);
+          if (window._previewCropMode && state.selectedCue && (state.selectedCue.kind === "aroll" || state.selectedCue.kind === "broll")) {
+            const { kind, idx } = state.selectedCue;
+            const cObj = kind === "aroll" ? state.arollClips[idx] : state.brollCues[idx];
+            const rb = (window._renderedBoxes && window._renderedBoxes[`${kind}_${idx}`]) || box;
+            if (cObj && rb && rb.w > 10 && rb.h > 10) {
+              const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+              const ct = Number(cObj.cropT || 0), cb = Number(cObj.cropB || 0), cl = Number(cObj.cropL || 0), cr = Number(cObj.cropR || 0);
+              const eTop = rb.y + (ct / 100) * rb.h, eBot = rb.y + rb.h - (cb / 100) * rb.h;
+              const eLeft = rb.x + (cl / 100) * rb.w, eRight = rb.x + rb.w - (cr / 100) * rb.w;
+              const dists = [["T", Math.abs(py - eTop)], ["B", Math.abs(py - eBot)], ["L", Math.abs(px - eLeft)], ["R", Math.abs(px - eRight)]].sort((a, b) => a[1] - b[1]);
+              if (dists[0][1] < 44) {
+                const edge = dists[0][0];
+                const sx = ev.clientX, sy = ev.clientY;
+                const oT = ct, oB = cb, oL = cl, oR = cr;
+                pushHistory();
+                const mvCrop = (m) => {
+                  const dxPct = ((m.clientX - sx) / Math.max(1, rb.w)) * 100;
+                  const dyPct = ((m.clientY - sy) / Math.max(1, rb.h)) * 100;
+                  if (edge === "T") cObj.cropT = Math.max(0, Math.min(95 - oB, Math.round(oT + dyPct)));
+                  else if (edge === "B") cObj.cropB = Math.max(0, Math.min(95 - oT, Math.round(oB - dyPct)));
+                  else if (edge === "L") cObj.cropL = Math.max(0, Math.min(95 - oR, Math.round(oL + dxPct)));
+                  else if (edge === "R") cObj.cropR = Math.max(0, Math.min(95 - oL, Math.round(oR - dxPct)));
+                  [["edCrpT", "cropT", "edCrpTLbl"], ["edCrpB", "cropB", "edCrpBLbl"], ["edCrpL", "cropL", "edCrpLLbl"], ["edCrpR", "cropR", "edCrpRLbl"]].forEach(([eid, k, lid]) => {
+                    if ($(eid)) $(eid).value = String(cObj[k] || 0);
+                    if ($(lid)) $(lid).textContent = String(cObj[k] || 0);
+                  });
+                  renderOverlayAt(t);
+                };
+                const upCrop = () => { window.removeEventListener("pointermove", mvCrop); window.removeEventListener("pointerup", upCrop); scheduleAutosave(); };
+                window.addEventListener("pointermove", mvCrop);
+                window.addEventListener("pointerup", upCrop);
+                return;
+              }
+            }
+          }
+          const xp = Math.max(0.08, Math.min(0.92, (ev.clientX - rect.left - box.x) / Math.max(1, box.w)));
+          const yp = Math.max(0.08, Math.min(0.92, (ev.clientY - rect.top - box.y) / Math.max(1, box.h)));
+
+          if (!state.selectedCue) {
+            if (mainVideo && mainVideo.readyState >= 1) showToast("Pehle timeline par clip select karein");
+            return;
+          }
+          let targetCue = null, targetKind = "";
+          {
+            const { kind, idx } = state.selectedCue;
+            const c = kind === "popup" ? state.popupCues[idx] : kind === "broll" ? state.brollCues[idx] : kind === "aroll" ? state.arollClips[idx] : null;
+            if (c && t >= c.start - 0.05 && t <= c.end + 0.05) { targetCue = c; targetKind = kind; }
+          }
+          if (!targetCue) {
+            showToast("Selected clip abhi playhead par active nahi hai");
+            return;
+          }
+
+          const startX = ev.clientX, startY = ev.clientY;
+          const ptrX = ev.clientX - rect.left, ptrY = ev.clientY - rect.top;
+          const iconBox = (targetKind === "popup" && targetCue.socialPlatform && window._renderedBoxes) ? window._renderedBoxes[`popup_icon_${state.selectedCue.idx}`] : null;
+          const hitIcon = Boolean(iconBox && ptrX >= iconBox.x - 10 && ptrX <= iconBox.x + iconBox.w + 10 && ptrY >= iconBox.y - 10 && ptrY <= iconBox.y + iconBox.h + 10);
+          window._selectedSubTarget = hitIcon ? "icon" : null;
+          const origIconX = Number(targetCue.iconOffX || 0);
+          const origIconY = Number(targetCue.iconOffY || 0);
+          const arInPip = targetKind === "aroll" && (targetCue.layout === "pip" || targetCue.layout === "pip-circle" || state.brollCues.some((bc) => t >= bc.start && t <= bc.end && resolveMediaForCue(bc) && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png"))));
+          const defPipY = box.w >= box.h ? 0.80 : 0.18;
+          const dragRb = window._renderedBoxes && window._renderedBoxes[`${targetKind}_${state.selectedCue.idx}`];
+          const dragRbX = (dragRb && box.w > 1) ? ((dragRb.x + dragRb.w * 0.5 - box.x) / box.w) : 0.5;
+          const dragRbY = (dragRb && box.h > 1) ? ((dragRb.y + dragRb.h * 0.5 - box.y) / box.h) : 0.5;
+          const origXPct = arInPip ? (typeof targetCue.pipX === "number" ? targetCue.pipX : 0.82) : (typeof targetCue.xPct === "number" ? targetCue.xPct : dragRbX);
+          const origYPct = arInPip ? (typeof targetCue.pipY === "number" ? targetCue.pipY : defPipY) : (typeof targetCue.yPct === "number" ? targetCue.yPct : dragRbY);
+          const isSplitBroll = targetKind === "broll" && (targetCue.layout === "split-top" || targetCue.layout === "split-bottom" || targetCue.layout === "split-left" || targetCue.layout === "split-right" || targetCue.layout === "fullscreen");
+          let moved = false;
+          const onMove = (mv) => {
+            if (!moved && Math.abs(mv.clientX - startX) < 6 && Math.abs(mv.clientY - startY) < 6) return;
+            if (!moved) { pushHistory(); moved = true; }
+            if (hitIcon) {
+              targetCue.iconOffX = Math.max(-160, Math.min(160, Math.round(origIconX + (mv.clientX - startX))));
+              targetCue.iconOffY = Math.max(-100, Math.min(100, Math.round(origIconY + (mv.clientY - startY))));
+              if ($("edPosX")) $("edPosX").value = String(targetCue.iconOffX);
+              if ($("edPosXLbl")) $("edPosXLbl").textContent = String(targetCue.iconOffX);
+              if ($("edPosY")) $("edPosY").value = String(targetCue.iconOffY);
+              if ($("edPosYLbl")) $("edPosYLbl").textContent = String(targetCue.iconOffY);
+              renderOverlayAt(t);
+              return;
+            }
+            window._isDraggingPreviewCue = targetCue;
+            let nx, ny;
+            if (targetKind === "aroll" || isSplitBroll) {
+              const dxPct = (mv.clientX - startX) / Math.max(1, box.w);
+              const dyPct = (mv.clientY - startY) / Math.max(1, box.h);
+              nx = Math.max(-0.5, Math.min(1.5, origXPct + dxPct));
+              ny = Math.max(-0.5, Math.min(1.5, origYPct + dyPct));
+            } else {
+              nx = Math.max(0.08, Math.min(0.92, (mv.clientX - rect.left - box.x) / Math.max(1, box.w)));
+              ny = Math.max(0.10, Math.min(0.84, (mv.clientY - rect.top - box.y) / Math.max(1, box.h)));
+            }
+            if (Math.abs(nx - 0.5) < 0.022) nx = 0.5;
+            if (Math.abs(ny - 0.5) < 0.022) ny = 0.5;
+            if (arInPip) {
+              targetCue.pipX = Math.max(0.08, Math.min(0.92, nx));
+              targetCue.pipY = Math.max(0.08, Math.min(0.92, ny));
+            } else {
+              targetCue.xPct = nx;
+              targetCue.yPct = ny;
+              if (targetKind === "aroll") targetCue.manualPos = true;
+            }
+            renderOverlayAt(t);
+          };
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window._isDraggingPreviewCue = null;
+            if (moved) {
+              if (!hitIcon) {
+                flashCenterGuide(targetCue, 900);
+                if ($("winCueEditor") && $("winCueEditor").classList.contains("open")) {
+                  if (targetKind === "aroll") {
+                    const usePipVals = $("arPosModePipBtn") && $("arPosModePipBtn").classList.contains("btn-accent");
+                    const ax = Math.round((usePipVals ? (targetCue.pipX ?? 0.82) : (targetCue.xPct ?? 0.5)) * 100);
+                    const ay = Math.round((usePipVals ? (targetCue.pipY ?? defPipY) : (targetCue.yPct ?? 0.5)) * 100);
+                    if ($("edArPosX")) $("edArPosX").value = String(ax);
+                    if ($("edArPosXLbl")) $("edArPosXLbl").textContent = String(ax);
+                    if ($("edArPosY")) $("edArPosY").value = String(ay);
+                    if ($("edArPosYLbl")) $("edArPosYLbl").textContent = String(ay);
+                  } else if (!hitIcon) {
+                    const bx = Math.round((targetCue.xPct ?? 0.5) * 100);
+                    const by = Math.round((targetCue.yPct ?? 0.5) * 100);
+                    if ($("edPosX")) $("edPosX").value = String(bx);
+                    if ($("edPosXLbl")) $("edPosXLbl").textContent = String(bx);
+                    if ($("edPosY")) $("edPosY").value = String(by);
+                    if ($("edPosYLbl")) $("edPosYLbl").textContent = String(by);
+                  }
+                }
+              }
+              scheduleAutosave();
+            } else {
+              if ($("winCueEditor") && $("winCueEditor").classList.contains("open")) openCueEditor();
+              renderOverlayAt(t);
+              if (hitIcon) showToast("Icon selected — Position/Size se edit karein");
+            }
+          };
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+        });
+
+        let _centerGuideTimer = 0;
+        function flashCenterGuide(cueObj, ms = 1800) {
+          window._centerGuideCue = cueObj || null;
+          window._centerGuideUntil = performance.now() + ms;
+          if (_centerGuideTimer) clearTimeout(_centerGuideTimer);
+          _centerGuideTimer = setTimeout(() => {
+            _centerGuideTimer = 0;
+            if (!window._isDraggingPreviewCue && mainVideo) renderOverlayAt(mainVideo.currentTime || 0);
+          }, ms + 40);
+        }
+        function getRenderedVideoBox(cw, ch) {
+          return { x: 0, y: 0, w: Math.max(1, cw), h: Math.max(1, ch) };
+        }
+
+        
+        
+        // === 2. SHARED CANVAS RENDER ENGINE ===
+        function getClipZ(clip, kind, idx = 0) {
+          if (clip && typeof clip.zOrder === "number") return clip.zOrder;
+          if (kind === "aroll") return 0;
+          if (kind === "broll") return 10 + (Number(clip && clip.track) || 0) * 10 + idx * 0.01;
+          return 100;
+        }
+        function getArollTargetBox(activeAr, vidEl, bx, by, bw, bh, splitLay, arSc) {
+          const lay = (activeAr && activeAr.layout && activeAr.layout !== "auto") ? activeAr.layout : "";
+          if (lay === "fullscreen") return { x: bx, y: by, w: bw, h: bh, isSplit: false, isOverlay: false };
+          if (lay === "overlay") {
+            const vw0 = (vidEl && vidEl.videoWidth) || 9, vh0 = (vidEl && vidEl.videoHeight) || 16;
+            let ow = bw * 0.44 * arSc;
+            let oh = ow * (vh0 / vw0);
+            if (oh > bh * 0.55 * arSc) { oh = bh * 0.55 * arSc; ow = oh * (vw0 / vh0); }
+            const xp = activeAr && typeof activeAr.xPct === "number" ? activeAr.xPct : 0.5;
+            const yp = activeAr && typeof activeAr.yPct === "number" ? activeAr.yPct : 0.5;
+            return { x: bx + xp * bw - ow * 0.5, y: by + yp * bh - oh * 0.5, w: ow, h: oh, isSplit: false, isOverlay: true };
+          }
+          const forcedSplit = (lay === "split-top" || lay === "split-bottom" || lay === "split-left" || lay === "split-right") ? lay : "";
+          const effSplit = forcedSplit || splitLay;
+          if (effSplit) {
+            const isLR = effSplit === "split-left" || effSplit === "split-right";
+            const useRight = forcedSplit ? (forcedSplit === "split-right") : (effSplit === "split-left");
+            const useBot = forcedSplit ? (forcedSplit === "split-bottom") : (effSplit === "split-top");
+            return {
+              x: isLR && useRight ? bx + bw * 0.5 : bx,
+              y: !isLR && useBot ? by + bh * 0.5 : by,
+              w: isLR ? bw * 0.5 : bw,
+              h: isLR ? bh : bh * 0.5,
+              isSplit: true,
+              isOverlay: false,
+            };
+          }
+          return { x: bx, y: by, w: bw, h: bh, isSplit: false, isOverlay: false };
+        }
+        function _isRoutineBrollTrans(tr) {
+          return tr === "fade" || tr === "dissolve" || tr === "slide" || tr === "slide-left" || tr === "slide-up" || tr === "slide-down" || tr === "whip-pan" || tr === "zoom" || tr === "zoom-in";
+        }
+        function getBrollTransHalf(bCue) {
+          if (!bCue) return 0;
+          const _tr = bCue.transition || "fade";
+          if (_tr === "cut") return 0;
+          const cueDur = Math.max(0, (bCue.end != null ? bCue.end : (bCue.start + 3)) - (bCue.start || 0));
+          if (cueDur < 0.6) return 0;
+          if (_isRoutineBrollTrans(_tr)) return Math.min(0.14, cueDur * 0.12);
+          return Math.min(0.22, cueDur * 0.16);
+        }
+        function getUnifiedBrollTransition(bCue, t, vw, vh) {
+          if (!bCue) return null;
+          if (window._suppressSceneTrans) {
+            return { tr: bCue.transition || "fade", half: 0, inWin: false, outWin: false, isTransitioning: false, ease: 1, outS: 0, outAlpha: 1, brDx: 0, brDy: 0, brZoom: 1, arDx: 0, arDy: 0, arZoom: 1 };
+          }
+          const tr = bCue.transition || "fade";
+          const half = getBrollTransHalf(bCue);
+          const quint = (u) => { const c = Math.max(0, Math.min(1, u)); return c * c * c * (c * (c * 6 - 15) + 10); };
+          const easeOut3 = (u) => { const c = Math.max(0, Math.min(1, u)); return 1 - Math.pow(1 - c, 3); };
+          const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.12 && resolveMediaForCue(ob));
+          const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.end || 0) - (bCue.start || 0)) < 0.12 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
+          const foUbt = resolveMediaForCue(bCue);
+          const layUbt = bCue.layout || "fullscreen";
+          const isOvUbt = layUbt === "overlay" || Boolean(foUbt && foUbt.isImage && (bCue.mediaType === "png" || (!bCue.manualLayout && foUbt.hasAlpha)) && !layUbt.startsWith("split-") && layUbt !== "pip" && layUbt !== "pip-circle" && layUbt !== "card-square");
+          const inWin = isOvUbt
+            ? (!hasAdjShortPrev && half > 0.01 && t >= bCue.start && t <= bCue.start + half)
+            : (!hasAdjShortPrev && half > 0.01 && t >= bCue.start - half && t <= bCue.start + half);
+          const outWin = isOvUbt
+            ? (!hasAdjNext && half > 0.01 && t >= bCue.end - half && t <= bCue.end)
+            : (!hasAdjNext && half > 0.01 && t >= bCue.end - half && t <= bCue.end + half);
+          const _inEaseFn = _isRoutineBrollTrans(tr) ? easeOut3 : quint;
+          const ease = isOvUbt
+            ? (inWin ? _inEaseFn((t - bCue.start) / Math.max(0.05, half)) : (t < bCue.start ? 0 : 1))
+            : (inWin ? _inEaseFn((t - (bCue.start - half)) / (2 * half)) : (t < bCue.start - half ? 0 : 1));
+          const outS = isOvUbt
+            ? (outWin ? quint((t - (bCue.end - half)) / Math.max(0.05, half)) : (t > bCue.end ? 1 : 0))
+            : (outWin ? quint((t - (bCue.end - half)) / (2 * half)) : (t > bCue.end + half ? 1 : 0));
+          const outAlpha = hasAdjNext ? 1 : (1 - outS);
+          const lay = bCue.layout || "fullscreen";
+          const isSplit = lay === "split-top" || lay === "split-bottom" || lay === "split-left" || lay === "split-right";
+          let brDx = 0, brDy = 0, brZoom = 1, arDx = 0, arDy = 0, arZoom = 1;
+          const mult = tr === "whip-pan" ? 1.15 : 1.0;
+          if (inWin) {
+            if (tr === "slide" || tr === "whip-pan") {
+              brDx = (1 - ease) * vw * mult;
+              arDx = isSplit ? brDx : (-ease * vw * mult);
+            } else if (tr === "slide-left") {
+              brDx = -(1 - ease) * vw;
+              arDx = isSplit ? brDx : (ease * vw);
+            } else if (tr === "slide-up") {
+              brDy = (1 - ease) * vh;
+              arDy = isSplit ? brDy : (-ease * vh);
+            } else if (tr === "slide-down") {
+              brDy = -(1 - ease) * vh;
+              arDy = isSplit ? brDy : (ease * vh);
+            } else if (tr === "zoom" || tr === "zoom-in") {
+              brZoom = 0.88 + 0.12 * ease;
+              arZoom = isSplit ? brZoom : (1.0 + 0.16 * ease);
+            }
+          } else if (outWin) {
+            if (tr === "slide" || tr === "whip-pan") {
+              brDx = -outS * vw * mult;
+              arDx = isSplit ? brDx : ((1 - outS) * vw * mult);
+            } else if (tr === "slide-left") {
+              brDx = outS * vw;
+              arDx = isSplit ? brDx : (-(1 - outS) * vw);
+            } else if (tr === "slide-up") {
+              brDy = -outS * vh;
+              arDy = isSplit ? brDy : ((1 - outS) * vh);
+            } else if (tr === "slide-down") {
+              brDy = outS * vh;
+              arDy = isSplit ? brDy : (-(1 - outS) * vh);
+            } else if (tr === "zoom" || tr === "zoom-in") {
+              brZoom = 1.0 + 0.16 * outS;
+              arZoom = isSplit ? brZoom : (0.88 + 0.12 * outS);
+            }
+          }
+          const isTransitioning = inWin || outWin;
+          return { tr, ease, outAlpha, isSplit, brDx, brDy, brZoom, arDx, arDy, arZoom, isTransitioning, inWin, outWin };
+        }
+        function drawArollOnCanvas(ctx2d, vidEl, activeAr, bx, by, bw, bh, camSc, fCss, splitLay, t) {
+          let srcEl = vidEl;
+          if (!srcEl || srcEl.readyState < 2) {
+            if (window._lastGoodArCanvas && window._lastGoodArCanvas.width > 0) srcEl = window._lastGoodArCanvas;
+            else return;
+          } else if ((window._isExportingVideo || window._isScrubbingTimeline) && srcEl.videoWidth > 0 && (((window._expSnapTick = (window._expSnapTick || 0) + 1) % 6 === 1) || !window._lastGoodArCanvas)) {
+            if (!window._lastGoodArCanvas) window._lastGoodArCanvas = document.createElement("canvas");
+            const lg = window._lastGoodArCanvas;
+            const sw0 = Math.min(1080, srcEl.videoWidth), sh0 = Math.max(2, Math.round(sw0 * (srcEl.videoHeight / srcEl.videoWidth)));
+            if (lg.width !== sw0 || lg.height !== sh0) { lg.width = sw0; lg.height = sh0; }
+            const lctx = lg.getContext("2d", { alpha: false });
+            if (lctx) lctx.drawImage(srcEl, 0, 0, sw0, sh0);
+          }
+          const arKf = interpolateKeyframes(activeAr, t);
+          const activeTransBr = state.brollCues.find((x) => {
+            const h = getBrollTransHalf(x);
+            if (!(t >= x.start - h && t <= x.end + h)) return false;
+            if (state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted) return false;
+            const fo = resolveMediaForCue(x);
+            if (!fo) return false;
+            const xLay = x.layout || "fullscreen";
+            const isOvGfx = xLay === "overlay" || (!x.manualLayout && fo.isImage && (x.mediaType === "png" || fo.hasAlpha) && !xLay.startsWith("split-") && xLay !== "pip" && xLay !== "pip-circle");
+            if (isOvGfx || xLay === "pip" || xLay === "pip-circle") return false;
+            return true;
+          });
+          const uTr = (!window._drawingSplitBg && activeTransBr) ? getUnifiedBrollTransition(activeTransBr, t, bw, bh) : null;
+          const baseArSc = (arKf ? Number(arKf.scale || 1) : (activeAr && activeAr.scale ? Number(activeAr.scale) : 1)) * camSc * (uTr ? uTr.arZoom : 1);
+          const arRot = arKf ? Number(arKf.rotate || 0) : (activeAr && activeAr.rotate ? Number(activeAr.rotate) : 0);
+          const arFlip = activeAr && activeAr.flipH ? -1 : 1;
+          const arOp = arKf ? Number(arKf.opacity ?? 1) : (activeAr && activeAr.opacity != null ? Number(activeAr.opacity) : 1);
+          const tb = getArollTargetBox(activeAr, vidEl, bx, by, bw, bh, splitLay, baseArSc);
+          const arSc = tb.isSplit ? (baseArSc * Math.max(1.0, Number((activeAr && activeAr.splitInnerZoom) || 1.0))) : baseArSc;
+          if (!window._drawingSplitBg && uTr && uTr.isTransitioning && (tb.isSplit || Math.abs(uTr.arDx) > 1 || Math.abs(uTr.arDy) > 1)) {
+            window._drawingSplitBg = true;
+            try { drawArollOnCanvas(ctx2d, vidEl, activeAr, bx, by, bw, bh, camSc, fCss, "", t); }
+            finally { window._drawingSplitBg = false; }
+          }
+          if (window._renderedBoxes && activeAr) {
+            const arIdxBox = state.arollClips.indexOf(activeAr);
+            if (arIdxBox >= 0) window._renderedBoxes["aroll_" + arIdxBox] = { x: tb.x, y: tb.y, w: tb.w, h: tb.h, isCircle: activeAr.mask === "circle" };
+          }
+          const hasManualArPos = Boolean(activeAr && activeAr.manualPos);
+          const safeArX = (activeAr && typeof activeAr.xPct === "number") ? activeAr.xPct : 0.5;
+          const safeArY = (activeAr && typeof activeAr.yPct === "number") ? activeAr.yPct : 0.5;
+          const allowFsPan = Boolean(hasManualArPos && activeAr && !activeAr.layout?.startsWith("split-") && (typeof activeAr.splitInnerX !== "number" && typeof activeAr.splitInnerY !== "number"));
+          const arDx = ((allowFsPan && !tb.isOverlay && !tb.isSplit && activeAr) ? (safeArX - 0.5) * bw : 0) + (uTr && uTr.isTransitioning ? uTr.arDx : 0);
+          const arDy = ((allowFsPan && !tb.isOverlay && !tb.isSplit && activeAr) ? (safeArY - 0.5) * bh : 0) + (uTr && uTr.isTransitioning ? uTr.arDy : 0);
+
+          ctx2d.save();
+          ctx2d.globalAlpha = arOp;
+          ctx2d.imageSmoothingEnabled = true;
+          ctx2d.imageSmoothingQuality = (mainVideo && !mainVideo.paused) ? "medium" : "high";
+          if (fCss && fCss !== "none") ctx2d.filter = fCss;
+          const drawClipInner = (c2) => {
+            c2.save();
+            if (tb.isSplit) { c2.beginPath(); c2.rect(tb.x + arDx, tb.y + arDy, tb.w, tb.h); c2.clip(); }
+            if (Math.abs(arDx) > 0.5 || Math.abs(arDy) > 0.5) c2.translate(arDx, arDy);
+            if (arFlip < 0 || arRot) {
+              c2.translate(tb.x + tb.w * 0.5, tb.y + tb.h * 0.5);
+              if (arFlip < 0) c2.scale(-1, 1);
+              if (arRot) c2.rotate((arRot * Math.PI) / 180);
+              c2.translate(-(tb.x + tb.w * 0.5), -(tb.y + tb.h * 0.5));
+            }
+            const vw0 = srcEl.videoWidth || srcEl.width || bw, vh0 = srcEl.videoHeight || srcEl.height || bh;
+            const dRatio = tb.w / tb.h, vRatio = vw0 / vh0;
+            let sx = 0, sy = 0, sw = vw0, sh = vh0;
+            const isLandAr = vw0 > vh0;
+            const defArBy = isLandAr ? 0.45 : 0.14;
+            const spX = (activeAr && typeof activeAr.splitInnerX === "number") ? activeAr.splitInnerX : safeArX;
+            const spY = (activeAr && typeof activeAr.splitInnerY === "number") ? activeAr.splitInnerY : ((activeAr && typeof activeAr.yPct === "number" && hasManualArPos) ? activeAr.yPct : defArBy);
+            const arBx = tb.isSplit ? Math.max(0, Math.min(1, 1.0 - spX)) : 0.5;
+            const arBy = tb.isSplit ? Math.max(0, Math.min(1, spY)) : 0.5;
+            if (vRatio > dRatio) { sw = vh0 * dRatio; sx = (vw0 - sw) * Math.max(0, Math.min(1, arBx)); }
+            else if (vRatio < dRatio) { sh = vw0 / dRatio; sy = (vh0 - sh) * Math.max(0, Math.min(1, arBy)); }
+            if (!tb.isOverlay && arSc > 1.001) {
+              const nsw = sw / arSc, nsh = sh / arSc;
+              sx = Math.max(0, Math.min(vw0 - nsw, sx + (sw - nsw) * Math.max(0, Math.min(1, arBx))));
+              sy = Math.max(0, Math.min(vh0 - nsh, sy + (sh - nsh) * Math.max(0, Math.min(1, arBy))));
+              sw = nsw; sh = nsh;
+            }
+            c2.drawImage(srcEl, sx, sy, sw, sh, tb.x, tb.y, tb.w, tb.h);
+            c2.restore();
+          };
+          drawFeatheredMaskWrap(ctx2d, (activeAr && activeAr.mask) || "none", (activeAr && activeAr.maskFeather) || 0, tb.x + arDx, tb.y + arDy, tb.w, tb.h, activeAr, drawClipInner);
+          ctx2d.restore();
+        }
+
+        function interpolateKeyframes(item, t) {
+          if (!item || !Array.isArray(item.keyframes) || !item.keyframes.length) return null;
+          const kfs = [...item.keyframes].sort((a, b) => Number(a.time || 0) - Number(b.time || 0));
+          if (t <= Number(kfs[0].time || 0)) return kfs[0];
+          const last = kfs[kfs.length - 1];
+          if (t >= Number(last.time || 0)) return last;
+          for (let i = 0; i < kfs.length - 1; i++) {
+            const a = kfs[i], b = kfs[i + 1];
+            const ta = Number(a.time || 0), tb = Number(b.time || 0);
+            if (t >= ta && t <= tb) {
+              const u = tb > ta ? (t - ta) / (tb - ta) : 0;
+              const lerp = (ka, kb, def) => {
+                const va = ka != null ? Number(ka) : def, vb = kb != null ? Number(kb) : def;
+                return va + (vb - va) * u;
+              };
+              return {
+                scale: lerp(a.scale, b.scale, Number(item.scale || item.overlayScale || 1)),
+                xPct: lerp(a.xPct, b.xPct, typeof item.xPct === "number" ? item.xPct : 0.5),
+                yPct: lerp(a.yPct, b.yPct, typeof item.yPct === "number" ? item.yPct : 0.5),
+                opacity: lerp(a.opacity, b.opacity, item.opacity != null ? Number(item.opacity) : 1),
+                rotate: lerp(a.rotate, b.rotate, Number(item.rotate || 0)),
+                wipe: (a.wipe != null || b.wipe != null) ? Math.max(0, Math.min(1, lerp(a.wipe, b.wipe, 1))) : 1,
+                wipeDir: String(b.wipeDir || a.wipeDir || item.wipeDir || "right"),
+              };
+            }
+          }
+          return null;
+        }
+        function drawSelectionOutline(ctx2d, x, y, w, h, isCircle = false) {
+          ctx2d.save();
+          ctx2d.strokeStyle = "#00e5ff";
+          ctx2d.lineWidth = 2;
+          ctx2d.setLineDash([6, 4]);
+          if (isCircle) {
+            ctx2d.beginPath();
+            ctx2d.arc(x + w * 0.5, y + h * 0.5, Math.min(w, h) * 0.5 + 2, 0, Math.PI * 2);
+            ctx2d.stroke();
+          } else {
+            ctx2d.strokeRect(x + 1, y + 1, Math.max(4, w - 2), Math.max(4, h - 2));
+            ctx2d.setLineDash([]);
+            ctx2d.fillStyle = "#00e5ff";
+            [[x + 2, y + 2], [x + w - 2, y + 2], [x + 2, y + h - 2], [x + w - 2, y + h - 2]].forEach(([cx, cy]) => {
+              ctx2d.beginPath(); ctx2d.arc(cx, cy, 4, 0, Math.PI * 2); ctx2d.fill();
+            });
+          }
+          ctx2d.restore();
+        }
+
+        function isTimeInAroll(t) {
+          if (!state.arollClips || !state.arollClips.length) return true;
+          return state.arollClips.some((c) => t >= c.start - 0.03 && t <= c.end + 0.03);
+        }
+        function getNextArollStart(t) {
+          if (!state.arollClips || !state.arollClips.length) return null;
+          const sorted = [...state.arollClips].sort((a, b) => a.start - b.start);
+          const next = sorted.find((c) => c.start > t + 0.02);
+          return next ? next.start : null;
+        }
+
+        function normalizeColorGrade(raw) {
+          const s = String(raw || "").toLowerCase();
+          if (!s || s === "none" || s === "natural") return "none";
+          if (s.includes("bw") || s.includes("mono") || s.includes("black")) return "bw";
+          if (s.includes("warm") || s.includes("gold")) return "warm";
+          if (s.includes("punch") || s.includes("vibrant")) return "punchy";
+          if (s.includes("cinema") || s.includes("moody") || s.includes("film") || s.includes("contrast")) return "cinematic";
+          return "none";
+        }
+        function getColorFilterCss(grade, clipObj = null, useGlobalFallback = true) {
+          const rawG = (clipObj && clipObj.colorGrade != null) ? clipObj.colorGrade : (useGlobalFallback ? grade : "none");
+          const gName = normalizeColorGrade(rawG);
+          let b = (clipObj && clipObj.clrBright != null) ? Number(clipObj.clrBright) : (useGlobalFallback ? state.clrBright : 1.0);
+          let c = (clipObj && clipObj.clrContrast != null) ? Number(clipObj.clrContrast) : (useGlobalFallback ? state.clrContrast : 1.0);
+          let s = (clipObj && clipObj.clrSat != null) ? Number(clipObj.clrSat) : (useGlobalFallback ? state.clrSat : 1.0);
+          let w = (clipObj && clipObj.clrWarm != null) ? Number(clipObj.clrWarm) : (useGlobalFallback ? state.clrWarm : 0.0);
+          let g = 0;
+          if (gName === "cinematic") { c *= 1.12; s *= 1.15; b *= 0.97; }
+          else if (gName === "warm") { w = Math.max(w, 0.16); s *= 1.20; c *= 1.06; }
+          else if (gName === "punchy") { c *= 1.22; s *= 1.28; b *= 1.03; }
+          else if (gName === "bw") { g = 1; c *= 1.20; }
+          const parts = [];
+          if (Math.abs(b - 1) > 0.01) parts.push(`brightness(${b.toFixed(2)})`);
+          if (Math.abs(c - 1) > 0.01) parts.push(`contrast(${c.toFixed(2)})`);
+          if (Math.abs(s - 1) > 0.01) parts.push(`saturate(${s.toFixed(2)})`);
+          if (w > 0.01) parts.push(`sepia(${w.toFixed(2)})`);
+          if (g > 0) parts.push(`grayscale(1)`);
+          return parts.length ? parts.join(" ") : "none";
+        }
+        const getColorTargetClip = () => {
+          if (!state.selectedCue) return null;
+          const { kind, idx } = state.selectedCue;
+          if (kind === "aroll") return state.arollClips[idx] || null;
+          if (kind === "broll") return state.brollCues[idx] || null;
+          return null;
+        };
+        const syncColorLabels = () => {
+          if ($("clrBrightLbl")) $("clrBrightLbl").textContent = (Number(clrBright.value) || 1).toFixed(2);
+          if ($("clrContrastLbl")) $("clrContrastLbl").textContent = (Number(clrContrast.value) || 1).toFixed(2);
+          if ($("clrSatLbl")) $("clrSatLbl").textContent = (Number(clrSat.value) || 1).toFixed(2);
+          if ($("clrWarmLbl")) $("clrWarmLbl").textContent = (Number(clrWarm.value) || 0).toFixed(2);
+          if ($("vignetteLbl")) $("vignetteLbl").textContent = (Number(vignetteSlider.value) || 0).toFixed(2);
+        };
+        const syncColorUiFromSelection = () => {
+          const clip = getColorTargetClip();
+          const kind = state.selectedCue ? state.selectedCue.kind : "";
+          if ($("clrTargetBadge")) {
+            $("clrTargetBadge").textContent = clip
+              ? (kind === "aroll" ? `Editing: VID Clip #${state.selectedCue.idx + 1} Only` : `Editing: Media Clip #${state.selectedCue.idx + 1} Only`)
+              : "Editing: A-Roll Only (B-Roll / Graphics unaffected)";
+          }
+          const src = clip || state;
+          if (colorGradeSelect) colorGradeSelect.value = src.colorGrade || (clip ? "none" : state.colorGrade) || "none";
+          if (clrBright) clrBright.value = src.clrBright != null ? src.clrBright : 1.0;
+          if (clrContrast) clrContrast.value = src.clrContrast != null ? src.clrContrast : 1.0;
+          if (clrSat) clrSat.value = src.clrSat != null ? src.clrSat : 1.0;
+          if (clrWarm) clrWarm.value = src.clrWarm != null ? src.clrWarm : 0.0;
+          if (vignetteSlider) vignetteSlider.value = src.vignette != null ? src.vignette : (clip ? 0 : state.vignette);
+          syncColorLabels();
+        };
+        [clrBright, clrContrast, clrSat, clrWarm].filter(Boolean).forEach((el) => {
+          el.addEventListener("input", () => {
+            const clip = getColorTargetClip();
+            const tgt = clip || state;
+            tgt.clrBright = parseFloat(clrBright.value) || 1;
+            tgt.clrContrast = parseFloat(clrContrast.value) || 1;
+            tgt.clrSat = parseFloat(clrSat.value) || 1;
+            tgt.clrWarm = parseFloat(clrWarm.value) || 0;
+            syncColorLabels();
+            renderOverlayAt(mainVideo.currentTime || 0);
+            scheduleAutosave();
+          });
+        });
+        voiceVolSlider.addEventListener("input", () => {
+          const parsed = parseFloat(voiceVolSlider.value);
+          state.voiceVol = Number.isFinite(parsed) ? parsed : 1;
+          voiceVolLbl.textContent = state.voiceVol.toFixed(2);
+          ensurePreviewAudio();
+          const curAr = getActiveArollClipAt(mainVideo.currentTime || 0);
+          const curArVol = curAr && curAr.volume != null ? Number(curAr.volume) : 1;
+          const targetV = Math.max(0, curArVol * state.voiceVol);
+          mainVideo.muted = targetV <= 0.001;
+          if (previewVoiceGain) {
+            previewVoiceGain.gain.value = targetV;
+            mainVideo.volume = 1;
+          } else {
+            mainVideo.volume = Math.max(0, Math.min(1, targetV));
+          }
+          scheduleAutosave();
+        });
+        sfxVolSlider.addEventListener("input", () => {
+          const parsed = parseFloat(sfxVolSlider.value);
+          state.sfxVol = Number.isFinite(parsed) ? parsed : 1;
+          sfxVolLbl.textContent = state.sfxVol.toFixed(2);
+          if (previewSfxGain) previewSfxGain.gain.value = Math.max(0, state.sfxVol);
+          scheduleAutosave();
+        });
+        musicFadeInInp.addEventListener("change", () => { state.musicFadeIn = Math.max(0, parseFloat(musicFadeInInp.value) || 0); });
+        musicFadeOutInp.addEventListener("change", () => { state.musicFadeOut = Math.max(0, parseFloat(musicFadeOutInp.value) || 0); });
+        musicOffsetInp.addEventListener("change", () => { state.musicOffset = Math.max(0, parseFloat(musicOffsetInp.value) || 0); });
+        duckStrengthSel.addEventListener("change", () => { state.duckRatio = parseFloat(duckStrengthSel.value) || 0.28; });
+        snapToggleBtn.addEventListener("click", () => {
+          state.snapEnabled = !state.snapEnabled;
+          snapToggleBtn.classList.toggle("active", state.snapEnabled);
+          showToast(state.snapEnabled ? "Snap ON" : "Snap OFF");
+        });
+        
+        const clearTracksBtn = $("clearTracksBtn");
+        if (clearTracksBtn) {
+          clearTracksBtn.addEventListener("click", () => {
+            if ((state.brollCues.length || state.popupCues.length) && !confirm("Clear all timeline tracks? (Media files & Worker URL stay safe)")) return;
+            pushHistory();
+            state.brollCues = [];
+            state.popupCues = [];
+            state.sfxCues = [];
+            state.cameraCues = [];
+            state.captionCues = [];
+            state.selectedCue = null;
+            if (state.duration > 0) state.arollClips = [{ start: 0, end: state.duration }];
+            renderCueList();
+            renderTimeline();
+            renderOverlayAt(mainVideo.currentTime || 0);
+            showToast("Tracks cleared (Worker URL & Storage safe)");
+          });
+        }
+        const clearStorageBtn = $("clearStorageBtn");
+        if (clearStorageBtn) {
+          clearStorageBtn.addEventListener("click", async () => {
+            if (!confirm("Reset current workspace & clear style presets?")) return;
+            window._suppressAutosave = true;
+            clearTimeout(autosaveTimer);
+            await cleanWorkspaceAfterDownload();
+            if ($("userScriptInp")) $("userScriptInp").value = "";
+            if ($("watermarkInp")) $("watermarkInp").value = "";
+            if ($("socialIgInp")) $("socialIgInp").value = "";
+            if ($("socialFbInp")) $("socialFbInp").value = "";
+            if ($("socialYtInp")) $("socialYtInp").value = "";
+            state.watermark = ""; state.socialIg = ""; state.socialFb = ""; state.socialYt = "";
+            state.activePartIdx = 0; state.partStyleLock = null; state.activeStyleDna = null;
+            try {
+              ["executorProStylePreset", "executorStyleLibrary", "executorKitAliasesV1"].forEach((k) => localStorage.removeItem(k));
+            } catch {}
+            closeAllStudioWindows();
+            if ($("saveStatusPill")) { $("saveStatusPill").textContent = "Reset"; $("saveStatusPill").classList.remove("saving"); }
+            window._suppressAutosave = false;
+            showToast("Workspace reset ✓");
+          });
+        }
+
+        safeZoneBtn.addEventListener("click", () => {
+          state.showSafeZone = !state.showSafeZone;
+          safeZoneBtn.classList.toggle("active", state.showSafeZone);
+          renderOverlayAt(mainVideo.currentTime || 0);
+        });
+        if (colorGradeSelect) colorGradeSelect.addEventListener("change", () => {
+          state.colorGrade = colorGradeSelect.value || "none";
+          state.manualColorGrade = true;
+          scheduleAutosave();
+          renderOverlayAt(mainVideo.currentTime || 0);
+        });
+
+        function getCameraScaleAt(t) {
+          const c = state.cameraCues.find((x) => t >= x.start && t <= x.end);
+          if (!c) return 1;
+          const dur = Math.max(0.05, c.end - c.start);
+          const p = Math.max(0, Math.min(1, (t - c.start) / dur));
+          const smoothP = p * p * (3 - 2 * p);
+          const maxSc = Math.max(1.0, Math.min(1.35, Number(c.intensity) || 1.12));
+          const eff = c.effect || "push-in";
+          if (eff === "static") return 1;
+          let sc = 1;
+          if (eff === "punch-in") {
+            const inT = Math.min(0.38, dur * 0.45);
+            const ease = inT > 0 ? Math.min(1, (t - c.start) / inT) : 1;
+            const tailT = Math.min(0.24, dur * 0.25);
+            const rem = Math.max(0, c.end - t);
+            const tail = tailT > 0 && rem < tailT ? (rem / tailT) * (rem / tailT) * (3 - 2 * (rem / tailT)) : 1;
+            sc = 1 + (maxSc - 1) * (1 - Math.pow(1 - ease, 4)) * tail;
+          } else if (eff === "punch-out") {
+            const outSc = maxSc > 1.02 ? maxSc : 1.12;
+            const inT = Math.min(0.42, dur * 0.55);
+            const ease = inT > 0 ? Math.min(1, (t - c.start) / inT) : 1;
+            sc = outSc - (outSc - 1) * (1 - Math.pow(1 - ease, 4));
+          } else if (eff === "pull-out" || eff === "zoom-out") {
+            const outSc = maxSc > 1.02 ? maxSc : 1.12;
+            sc = outSc - (outSc - 1) * smoothP;
+          } else {
+            sc = 1 + (maxSc - 1) * smoothP;
+          }
+          return sc;
+        }
+
+        function buildMaskPath(ctx2d, mask, x, y, w, h, customRadPct = null) {
+          ctx2d.beginPath();
+          if (typeof customRadPct === "number" && (mask === "rounded" || !mask || mask === "none")) {
+            if (customRadPct >= 49) {
+              ctx2d.arc(x + w * 0.5, y + h * 0.5, Math.min(w, h) * 0.5, 0, Math.PI * 2);
+            } else if (customRadPct > 0.5) {
+              const r = Math.min(w, h) * (customRadPct / 100);
+              if (typeof ctx2d.roundRect === "function") ctx2d.roundRect(x, y, w, h, r);
+              else ctx2d.rect(x, y, w, h);
+            } else {
+              ctx2d.rect(x, y, w, h);
+            }
+          } else if (mask === "circle") {
+            const r = Math.min(w, h) * 0.5;
+            ctx2d.arc(x + w * 0.5, y + h * 0.5, r, 0, Math.PI * 2);
+          } else if (mask === "rounded") {
+            const r = Math.min(w, h) * 0.14;
+            if (typeof ctx2d.roundRect === "function") ctx2d.roundRect(x, y, w, h, r);
+            else ctx2d.rect(x, y, w, h);
+          } else if (mask === "pill") {
+            const r = Math.min(w, h) * 0.5;
+            if (typeof ctx2d.roundRect === "function") ctx2d.roundRect(x, y, w, h, r);
+            else ctx2d.rect(x, y, w, h);
+          } else if (mask === "diamond") {
+            ctx2d.moveTo(x + w * 0.5, y);
+            ctx2d.lineTo(x + w, y + h * 0.5);
+            ctx2d.lineTo(x + w * 0.5, y + h);
+            ctx2d.lineTo(x, y + h * 0.5);
+          } else if (mask === "split-left") {
+            ctx2d.rect(x, y, w * 0.5, h);
+          } else if (mask === "split-right") {
+            ctx2d.rect(x + w * 0.5, y, w * 0.5, h);
+          } else if (mask === "split-up") {
+            ctx2d.rect(x, y, w, h * 0.5);
+          } else if (mask === "split-down") {
+            ctx2d.rect(x, y + h * 0.5, w, h * 0.5);
+          } else {
+            ctx2d.rect(x, y, w, h);
+          }
+          ctx2d.closePath();
+        }
+        function applyCanvasMask(ctx2d, mask, x, y, w, h, cropObj = null) {
+          if (cropObj && (cropObj.cropT || cropObj.cropB || cropObj.cropL || cropObj.cropR)) {
+            const ct = (Number(cropObj.cropT) || 0) / 100 * h;
+            const cb = (Number(cropObj.cropB) || 0) / 100 * h;
+            const cl = (Number(cropObj.cropL) || 0) / 100 * w;
+            const cr = (Number(cropObj.cropR) || 0) / 100 * w;
+            ctx2d.beginPath();
+            ctx2d.rect(x + cl, y + ct, Math.max(2, w - cl - cr), Math.max(2, h - ct - cb));
+            ctx2d.clip();
+          }
+          const customRad = (cropObj && typeof cropObj.cardRadius === "number") ? cropObj.cardRadius : null;
+          if ((!mask || mask === "none" || mask === "fullscreen") && (customRad == null || customRad <= 0.5)) return;
+          buildMaskPath(ctx2d, mask, x, y, w, h, customRad);
+          ctx2d.clip();
+        }
+        function getSharedFxCanvas(w, h) {
+          if (!window._sharedFxCanvas) window._sharedFxCanvas = document.createElement("canvas");
+          const c = window._sharedFxCanvas;
+          const tw = Math.max(2, Math.round(w)), th = Math.max(2, Math.round(h));
+          if (c.width !== tw || c.height !== th) { c.width = tw; c.height = th; }
+          const cx = c.getContext("2d");
+          cx.setTransform(1, 0, 0, 1, 0, 0);
+          cx.globalCompositeOperation = "source-over";
+          cx.globalAlpha = 1;
+          cx.filter = "none";
+          cx.clearRect(0, 0, tw, th);
+          return [c, cx];
+        }
+        function drawFeatheredMaskWrap(ctx2d, mask, featherPx, x, y, w, h, cropObj, drawInnerFn) {
+          const f = Math.max(0, Number(featherPx) || 0);
+          if (f > 0.5 && mask && mask !== "none" && mask !== "fullscreen") {
+            const [off, o2] = getSharedFxCanvas(w, h);
+            o2.save();
+            o2.filter = `blur(${Math.min(36, f)}px)`;
+            buildMaskPath(o2, mask, 0, 0, off.width, off.height);
+            o2.fillStyle = "#fff";
+            o2.fill();
+            o2.restore();
+            o2.globalCompositeOperation = "source-in";
+            o2.translate(-x, -y);
+            drawInnerFn(o2);
+            ctx2d.save();
+            if (cropObj) applyCanvasMask(ctx2d, "none", x, y, w, h, cropObj);
+            ctx2d.drawImage(off, x, y, w, h);
+            ctx2d.restore();
+          } else {
+            ctx2d.save();
+            applyCanvasMask(ctx2d, mask, x, y, w, h, cropObj);
+            drawInnerFn(ctx2d);
+            ctx2d.restore();
+          }
+        }
+
+        function drawMediaElement(ctx2d, fileObj, bCue, vx, vy, vw, vh, t) {
+          const el = fileObj.isImage ? (fileObj.bitmap || fileObj.imgEl) : fileObj.videoEl;
+          if (!el) return;
+          if (fileObj.isImage && !fileObj.bitmap && !el.complete) return;
+          if (!fileObj.isImage && el.readyState < 2) return;
+
+          const elapsed = Math.max(0, t - bCue.start);
+          const cueDur = Math.max(0.4, (bCue.end || (bCue.start + 3)) - bCue.start);
+          const cueProg = Math.max(0, Math.min(1, elapsed / cueDur));
+          const uTrM = getUnifiedBrollTransition(bCue, t, vw, vh);
+          const tr = uTrM.tr;
+          const ease = uTrM.ease;
+          const outAlpha = uTrM.outAlpha;
+          const lay = bCue.layout || "fullscreen";
+          const isOverlayGraphic = lay === "overlay" || (fileObj.isImage && (bCue.mediaType === "png" || (!bCue.manualLayout && fileObj.hasAlpha)) && lay !== "split-top" && lay !== "split-bottom" && lay !== "split-left" && lay !== "split-right" && lay !== "pip" && lay !== "pip-circle" && lay !== "card-square");
+          const bKf = interpolateKeyframes(bCue, t);
+          const baseOp = bKf ? Number(bKf.opacity ?? 1) : (bCue.opacity != null ? Number(bCue.opacity) : 1);
+          const op = baseOp * outAlpha;
+          const kfBScale = bKf ? Number(bKf.scale || 1) : null;
+          const kfBX = bKf && typeof bKf.xPct === "number" ? bKf.xPct : null;
+          const kfBY = bKf && typeof bKf.yPct === "number" ? bKf.yPct : null;
+          const kfBRot = bKf ? Number(bKf.rotate || 0) : Number(bCue.rotate || 0);
+
+          ctx2d.save();
+          const bClrCss = getColorFilterCss("none", bCue, false);
+          if (bClrCss !== "none") ctx2d.filter = bClrCss;
+          ctx2d.imageSmoothingEnabled = true;
+          ctx2d.imageSmoothingQuality = "high";
+          if (bCue.flipH || kfBRot) {
+            const cx = vx + vw * 0.5, cy = vy + vh * 0.5;
+            ctx2d.translate(cx, cy);
+            if (kfBRot) ctx2d.rotate((kfBRot * Math.PI) / 180);
+            if (bCue.flipH) ctx2d.scale(-1, 1);
+            ctx2d.translate(-cx, -cy);
+          }
+
+          if (isOverlayGraphic) {
+            const iw = (fileObj.isImage ? (el.naturalWidth || el.width) : el.videoWidth) || 400;
+            const ih = (fileObj.isImage ? (el.naturalHeight || el.height) : el.videoHeight) || 400;
+            const isPngStackItem = (x) => {
+              const fx = resolveMediaForCue(x);
+              if (!fx) return false;
+              const xl = x.layout || "fullscreen";
+              return xl === "overlay" || (fx.isImage && (x.mediaType === "png" || (!x.manualLayout && fx.hasAlpha)) && !xl.startsWith("split-") && xl !== "pip" && xl !== "pip-circle" && xl !== "card-square");
+            };
+            const stackGroup = state.brollCues.filter((x) => {
+              if (!isPngStackItem(x)) return false;
+              const ovStart = Math.max(Number(bCue.start || 0), Number(x.start || 0));
+              const ovEnd = Math.min(Number(bCue.end || 0), Number(x.end || 0));
+              return ovEnd - ovStart > 0.12;
+            }).sort((a, b) => (Number(a.start || 0) - Number(b.start || 0)) || ((a._idx || 0) - (b._idx || 0)));
+            const multiPngCount = stackGroup.length;
+            const isStackGroup = multiPngCount > 1;
+            const hasManualCardPos = Boolean(bCue.manualPos || kfBX != null || kfBY != null || typeof bCue.xPct === "number" || typeof bCue.yPct === "number");
+            const isAutoStack = isStackGroup && !hasManualCardPos;
+            const stackFit = isStackGroup ? 0.36 : 1.0;
+            const ratio = Math.min((vw * 0.64) / iw, (vh * 0.40) / ih) * stackFit;
+            const userScale = kfBScale != null ? kfBScale : (Number(bCue.overlayScale) || 1);
+            const easeScale = (tr === "zoom" ? (0.78 + 0.22 * ease) : 1) * userScale;
+            let dw = iw * ratio * easeScale, dh = ih * ratio * easeScale;
+            if (isStackGroup && (bCue.mask === "circle" || bCue.mask === "rounded")) {
+              const isLandCoin = vw > vh;
+              const totalCards = Math.min(6, multiPngCount);
+              let coinBase;
+              if (isLandCoin) {
+                coinBase = totalCards <= 3
+                  ? Math.min(vw * 0.16, vh * 0.28)
+                  : (totalCards === 4 ? Math.min(vw * 0.15, vh * 0.24) : Math.min(vw * 0.135, vh * 0.21));
+              } else {
+                coinBase = totalCards <= 3
+                  ? (vw * 0.40)
+                  : (totalCards === 4 ? (vw * 0.38) : (vw * 0.28));
+              }
+              const uniSide = coinBase * (tr === "zoom" ? (0.78 + 0.22 * ease) : 1) * userScale;
+              dw = uniSide;
+              dh = uniSide;
+            }
+            const pos = (!bCue.position || bCue.position === "center") ? "top-right" : bCue.position;
+            const padX = vw * 0.05;
+            let dx = vx + (vw - dw) * 0.5;
+            let dy = vy + vh * 0.10;
+            const effBX = kfBX != null ? kfBX : bCue.xPct;
+            const effBY = kfBY != null ? kfBY : bCue.yPct;
+            if (pos === "top-left") { dx = vx + padX; dy = vy + vh * 0.08; }
+            else if (pos === "top-right") { dx = vx + vw - dw - padX; dy = vy + vh * 0.08; }
+            else if (pos === "bottom") { dx = vx + (vw - dw) * 0.5; dy = vy + vh * 0.76 - dh * 0.5; }
+            else if (pos === "bottom-left") { dx = vx + padX; dy = vy + vh * 0.76 - dh * 0.5; }
+            else if (pos === "bottom-right") { dx = vx + vw - dw - padX; dy = vy + vh * 0.76 - dh * 0.5; }
+            else if (pos === "center") { dx = vx + (vw - dw) * 0.5; dy = vy + (vh - dh) * 0.5; }
+            if (isAutoStack) {
+              const sIdx = Math.max(0, stackGroup.indexOf(bCue));
+              const total = Math.min(6, multiPngCount);
+              const isLandPng = vw > vh;
+              const cols = isLandPng ? Math.min(3, total) : Math.min(2, total);
+              const rows = Math.ceil(total / cols);
+              const col = sIdx % cols;
+              const row = Math.floor(sIdx / cols);
+              const gapX = dw * 0.14;
+              const gapY = dh * 0.14;
+              const rowCols = (row === rows - 1 && total % cols !== 0) ? (total % cols) : cols;
+              const rowW = rowCols * dw + Math.max(0, rowCols - 1) * gapX;
+              const gridH = rows * dh + Math.max(0, rows - 1) * gapY;
+              const zoneCx = vx + vw * 0.50;
+              const zoneCy = isLandPng ? (vy + vh * 0.72) : (vy + vh * 0.70);
+              dx = (zoneCx - rowW * 0.5) + col * (dw + gapX);
+              dy = (zoneCy - gridH * 0.5) + row * (dh + gapY);
+            }
+            if (typeof effBX === "number") dx = vx + effBX * vw - dw * 0.5;
+            if (typeof effBY === "number") dy = vy + effBY * vh - dh * 0.5;
+            if (tr === "slide" || tr === "whip-pan") dx += (1 - ease) * vw * (tr === "whip-pan" ? 0.55 : 0.35);
+            else if (tr === "slide-left") dx -= (1 - ease) * vw * 0.35;
+            else if (tr === "slide-up") dy += (1 - ease) * vh * 0.20;
+            else if (tr === "slide-down") dy -= (1 - ease) * vh * 0.20;
+            else if (tr === "glitch" && elapsed < 0.22) dx += Math.sin(elapsed * 140) * vw * 0.025;
+            if (tr === "blur-in" && elapsed < 0.26) {
+              const bPx = ((1 - ease) * 10).toFixed(1);
+              ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `blur(${bPx}px)`;
+            }
+            ctx2d.globalAlpha = (tr === "cut" ? 1 : ease) * op;
+            if (tr === "spin-zoom" && ease < 0.99) {
+              const ocx = dx + dw * 0.5, ocy = dy + dh * 0.5;
+              ctx2d.translate(ocx, ocy);
+              ctx2d.rotate(((1 - ease) * 14 * Math.PI) / 180);
+              const osc = 0.72 + 0.28 * ease;
+              ctx2d.scale(osc, osc);
+              ctx2d.translate(-ocx, -ocy);
+            }
+            if (tr === "iris-circle" && ease < 0.99) {
+              ctx2d.beginPath();
+              ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.hypot(dw, dh) * 0.55 * ease, 0, Math.PI * 2);
+              ctx2d.clip();
+            } else if (tr === "curtain" && ease < 0.99) {
+              const cw2 = dw * ease;
+              ctx2d.beginPath();
+              ctx2d.rect(dx + (dw - cw2) * 0.5, dy, cw2, dh);
+              ctx2d.clip();
+            }
+            if (tr === "paper-roll") {
+              ctx2d.beginPath(); ctx2d.rect(dx, dy, dw, dh * ease); ctx2d.clip();
+            } else if (tr === "film-roll" && ease < 0.99) {
+              ctx2d.beginPath(); ctx2d.rect(dx, dy, dw * ease, dh); ctx2d.clip();
+              ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `blur(${((1 - ease) * 8).toFixed(1)}px)`;
+            } else if (tr === "bw-fade") {
+              const prog = Math.max(0, Math.min(1, (t - bCue.start) / Math.max(0.2, bCue.end - bCue.start)));
+              if (prog > 0.6) {
+                const gs = Math.min(100, Math.round(((prog - 0.6) / 0.4) * 100));
+                ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `grayscale(${gs}%)`;
+              }
+            } else if (tr === "paper-cut" && ease < 0.99) {
+              const pCut = ease * 1.10;
+              ctx2d.beginPath();
+              ctx2d.moveTo(dx, dy); ctx2d.lineTo(dx + dw * Math.min(1, pCut), dy);
+              ctx2d.lineTo(dx + dw * Math.max(0, Math.min(1, pCut - 0.10)), dy + dh); ctx2d.lineTo(dx, dy + dh);
+              ctx2d.closePath(); ctx2d.clip();
+            }
+            const useCardMask = (!fileObj.hasAlpha && (!bCue.mask || bCue.mask === "none")) ? "rounded" : bCue.mask;
+            const ovBdrW = bCue.pipBorderWidth != null ? Number(bCue.pipBorderWidth) : (isStackGroup ? 2 : 0);
+            const bdrScale = Math.max(1, Math.min(vw, vh) / 360);
+            const scaledBdrW = ovBdrW > 0 ? (ovBdrW * bdrScale) : 0;
+            const radPctPre = typeof bCue.cardRadius === "number" ? bCue.cardRadius : (useCardMask === "circle" ? 50 : useCardMask === "rounded" ? 14 : 0);
+            const isOvCircle = useCardMask === "circle" || radPctPre >= 49;
+            const clipInset = (isOvCircle && scaledBdrW > 0) ? (scaledBdrW * 0.5) : 0;
+            if (window._renderedBoxes && bCue._idx != null) window._renderedBoxes["broll_" + bCue._idx] = { x: dx, y: dy, w: dw, h: dh, isCircle: useCardMask === "circle" };
+            drawFeatheredMaskWrap(ctx2d, useCardMask, bCue.maskFeather || 0, dx + clipInset, dy + clipInset, Math.max(2, dw - clipInset * 2), Math.max(2, dh - clipInset * 2), bCue, (c2) => {
+              const inZ = Math.max(0.65, Number(bCue.pipInnerZoom != null ? bCue.pipInnerZoom : 1.0));
+              const inX = Math.max(0, Math.min(1, Number(bCue.pipInnerX != null ? bCue.pipInnerX : 0.5)));
+              const inY = Math.max(0, Math.min(1, Number(bCue.pipInnerY != null ? bCue.pipInnerY : 0.5)));
+              if (inZ < 0.995) {
+                c2.save();
+                try { c2.filter = "blur(14px)"; } catch {}
+                c2.drawImage(el, dx - dw * 0.08, dy - dh * 0.08, dw * 1.16, dh * 1.16);
+                c2.restore();
+                const scW = dw * inZ, scH = dh * inZ;
+                const ox = dx + (dw - scW) * inX;
+                const oy = dy + (dh - scH) * inY;
+                c2.drawImage(el, ox, oy, scW, scH);
+              } else if (inZ > 1.005 || useCardMask === "circle") {
+                const dRatio = dw / Math.max(1, dh);
+                const iRatio = iw / Math.max(1, ih);
+                let sw = iw, sh = ih;
+                if (iRatio > dRatio) sw = ih * dRatio;
+                else if (iRatio < dRatio) sh = iw / dRatio;
+                const zsw = sw / inZ, zsh = sh / inZ;
+                const csx = Math.max(0, Math.min(iw - zsw, (iw - zsw) * inX));
+                const csy = Math.max(0, Math.min(ih - zsh, (ih - zsh) * inY));
+                c2.drawImage(el, csx, csy, zsw, zsh, dx, dy, dw, dh);
+              } else {
+                c2.drawImage(el, dx, dy, dw, dh);
+              }
+            });
+            const hasOvShape = useCardMask === "circle" || useCardMask === "rounded" || typeof bCue.cardRadius === "number" || ovBdrW > 0;
+            if (ovBdrW > 0 && hasOvShape) {
+              ctx2d.save();
+              ctx2d.globalAlpha = ctx2d.globalAlpha * (tr === "cut" ? 1 : ease);
+              ctx2d.imageSmoothingEnabled = true;
+              ctx2d.imageSmoothingQuality = "high";
+              ctx2d.lineJoin = "round";
+              ctx2d.lineCap = "round";
+              ctx2d.strokeStyle = bCue.pipBorderColor || "#ffffff";
+              ctx2d.lineWidth = scaledBdrW;
+              const halfB = scaledBdrW * 0.5;
+              const bwRect = Math.max(2, dw - scaledBdrW), bhRect = Math.max(2, dh - scaledBdrW);
+              const radPct = radPctPre;
+              if (isOvCircle) {
+                ctx2d.beginPath();
+                ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.max(2, Math.min(dw, dh) * 0.5 - halfB), 0, Math.PI * 2);
+                ctx2d.stroke();
+              } else if (radPct > 0.5 && typeof ctx2d.roundRect === "function") {
+                ctx2d.beginPath();
+                ctx2d.roundRect(dx + halfB, dy + halfB, bwRect, bhRect, Math.min(bwRect, bhRect) * (radPct / 100));
+                ctx2d.stroke();
+              } else {
+                ctx2d.strokeRect(dx + halfB, dy + halfB, bwRect, bhRect);
+              }
+              ctx2d.restore();
+            }
+          } else {
+            const motion = bCue.motion || (fileObj.isImage ? "zoom-in" : "none");
+            const drawSrc = (dx, dy, dw, dh) => {
+              const iw = fileObj.isImage ? (el.naturalWidth || el.width || dw) : el.videoWidth || dw;
+              const ih = fileObj.isImage ? (el.naturalHeight || el.height || dh) : el.videoHeight || dh;
+              const isSplitOrBox = bCue.fit === "contain" && lay !== "split-top" && lay !== "split-bottom" && lay !== "split-left" && lay !== "split-right";
+              if (isSplitOrBox) {
+                const pad = 6;
+                const availW = Math.max(10, dw - pad * 2), availH = Math.max(10, dh - pad * 2);
+                const sc = Math.min(availW / iw, availH / ih);
+                const rw2 = iw * sc, rh2 = ih * sc;
+                const rx2 = dx + (dw - rw2) * 0.5, ry2 = dy + (dh - rh2) * 0.5;
+                ctx2d.fillStyle = "#08080a";
+                ctx2d.fillRect(dx, dy, dw, dh);
+                applyCanvasMask(ctx2d, bCue.mask || "rounded", rx2, ry2, rw2, rh2);
+                ctx2d.drawImage(el, 0, 0, iw, ih, rx2, ry2, rw2, rh2);
+                return;
+              }
+              const vRatio = iw / ih, dRatio = dw / dh;
+              let sx = 0, sy = 0, sw = iw, sh = ih;
+              const isCardSq = lay === "card-square";
+              const bxBias = isCardSq ? (typeof bCue.pipInnerX === "number" ? bCue.pipInnerX : 0.5) : (typeof bCue.xPct === "number" ? bCue.xPct : 0.5);
+              const byBias = isCardSq ? (typeof bCue.pipInnerY === "number" ? bCue.pipInnerY : 0.5) : (typeof bCue.yPct === "number" ? bCue.yPct : 0.5);
+              const bSc = Math.max(1.0, isCardSq ? (Number(bCue.pipInnerZoom) || 1) : (Number(bCue.overlayScale) || 1));
+              if (vRatio > dRatio) { sw = ih * dRatio; sx = (iw - sw) * Math.max(0, Math.min(1, 1 - bxBias)); }
+              else if (vRatio < dRatio) { sh = iw / dRatio; sy = (ih - sh) * Math.max(0, Math.min(1, 1 - byBias)); }
+              if (bSc > 1.01) {
+                const nsw = sw / bSc, nsh = sh / bSc;
+                sx = Math.max(0, Math.min(iw - nsw, sx + (sw - nsw) * Math.max(0, Math.min(1, 1 - bxBias))));
+                sy = Math.max(0, Math.min(ih - nsh, sy + (sh - nsh) * Math.max(0, Math.min(1, 1 - byBias))));
+                sw = nsw; sh = nsh;
+              }
+              if (fileObj.isImage && motion !== "none") {
+                let kb = 1.0, panX = 0;
+                if (motion === "zoom-in") kb = 1.0 + 0.10 * cueProg;
+                else if (motion === "zoom-out") kb = 1.10 - 0.10 * cueProg;
+                else if (motion === "pan-left") { kb = 1.08; panX = (0.5 - cueProg) * 0.06; }
+                else if (motion === "pan-right") { kb = 1.08; panX = (cueProg - 0.5) * 0.06; }
+                const nsw = sw / kb, nsh = sh / kb;
+                sx = Math.max(0, Math.min(iw - nsw, sx + (sw - nsw) * 0.5 + panX * iw));
+                sy = Math.max(0, Math.min(ih - nsh, sy + (sh - nsh) * 0.5));
+                sw = nsw; sh = nsh;
+              }
+              const isSplitLay = lay === "split-top" || lay === "split-bottom" || lay === "split-left" || lay === "split-right";
+              const bPx = isSplitLay ? Math.max(0, Number(bCue.splitBlend != null ? bCue.splitBlend : 0)) : 0;
+              if (bPx > 1) {
+                const [off, o2] = getSharedFxCanvas(dw, dh);
+                o2.drawImage(el, sx, sy, sw, sh, 0, 0, off.width, off.height);
+                o2.globalCompositeOperation = "destination-in";
+                let g = null;
+                if (lay === "split-top") { g = o2.createLinearGradient(0, off.height - bPx * 2, 0, off.height); g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)"); }
+                else if (lay === "split-bottom") { g = o2.createLinearGradient(0, 0, 0, bPx * 2); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,1)"); }
+                else if (lay === "split-left") { g = o2.createLinearGradient(off.width - bPx * 2, 0, off.width, 0); g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)"); }
+                else if (lay === "split-right") { g = o2.createLinearGradient(0, 0, bPx * 2, 0); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,1)"); }
+                if (g) { o2.fillStyle = g; o2.fillRect(0, 0, off.width, off.height); }
+                if (window._renderedBoxes && bCue._idx != null) window._renderedBoxes["broll_" + bCue._idx] = { x: dx, y: dy, w: dw, h: dh, isCircle: bCue.mask === "circle" };
+                drawFeatheredMaskWrap(ctx2d, bCue.mask, bCue.maskFeather || 0, dx, dy, dw, dh, bCue, (c2) => c2.drawImage(off, dx, dy, dw, dh));
+              } else {
+                if (window._renderedBoxes && bCue._idx != null) window._renderedBoxes["broll_" + bCue._idx] = { x: dx, y: dy, w: dw, h: dh, isCircle: bCue.mask === "circle" };
+                if (lay === "card-square") {
+                  const isCardCircle = bCue.mask === "circle";
+                  const cardR = isCardCircle ? Math.min(dw, dh) * 0.5 : (typeof bCue.cardRadius === "number" ? Math.min(dw, dh) * (bCue.cardRadius / 100) : 8);
+                  const traceCard = (inset = 0) => {
+                    ctx2d.beginPath();
+                    if (isCardCircle) ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.max(2, cardR - inset), 0, Math.PI * 2);
+                    else if (typeof ctx2d.roundRect === "function") ctx2d.roundRect(dx + inset, dy + inset, Math.max(2, dw - inset * 2), Math.max(2, dh - inset * 2), Math.max(0, cardR - inset));
+                    else ctx2d.rect(dx + inset, dy + inset, Math.max(2, dw - inset * 2), Math.max(2, dh - inset * 2));
+                  };
+                  ctx2d.save();
+                  ctx2d.shadowColor = "rgba(0,0,0,0.58)";
+                  ctx2d.shadowBlur = 18;
+                  ctx2d.shadowOffsetY = 6;
+                  ctx2d.fillStyle = "#08080a";
+                  traceCard(0.5);
+                  ctx2d.fill();
+                  ctx2d.restore();
+                  ctx2d.save();
+                  traceCard(0.5);
+                  ctx2d.clip();
+                  ctx2d.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh);
+                  ctx2d.restore();
+                  const csBdrW = bCue.pipBorderWidth != null ? Number(bCue.pipBorderWidth) : 2.5;
+                  if (csBdrW > 0) {
+                    const scaledCsW = csBdrW * Math.max(1, Math.min(vw, vh) / 360);
+                    ctx2d.save();
+                    ctx2d.filter = "none";
+                    ctx2d.imageSmoothingEnabled = true;
+                    ctx2d.imageSmoothingQuality = "high";
+                    ctx2d.lineJoin = "round";
+                    ctx2d.lineCap = "round";
+                    ctx2d.strokeStyle = bCue.pipBorderColor || "#ffffff";
+                    ctx2d.lineWidth = scaledCsW;
+                    traceCard(scaledCsW * 0.5);
+                    ctx2d.stroke();
+                    ctx2d.restore();
+                  }
+                } else {
+                  const _effSplitMask = (isSplitLay && (bCue.mask === "rounded" || bCue.mask === "circle" || bCue.mask === "pill" || bCue.mask === "rounded-rect")) ? "none" : bCue.mask;
+                  drawFeatheredMaskWrap(ctx2d, _effSplitMask, _effSplitMask === "none" ? 0 : (bCue.maskFeather || 0), dx, dy, dw, dh, bCue, (c2) => c2.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh));
+                }
+              }
+              if (Array.isArray(bCue.highlights) && bCue.highlights.length) {
+                const activeHls = bCue.highlights.filter((hl) => hl && t >= Number(hl.start || 0) && t <= Number(hl.end || 0));
+                if (activeHls.length) {
+                  activeHls.forEach((hl) => {
+                    const hx = dx + Math.max(0, Math.min(0.95, Number(hl.x ?? 0.25))) * dw;
+                    const hy = dy + Math.max(0, Math.min(0.95, Number(hl.y ?? 0.25))) * dh;
+                    const hw = Math.max(12, Math.min(dw, Number(hl.w ?? 0.24) * dw));
+                    const hh = Math.max(12, Math.min(dh, Number(hl.h ?? 0.24) * dh));
+                    const hStyle = hl.style || "spotlight";
+                    const hClr = hl.color || "#fde047";
+                    const hBw = hl.borderWidth != null ? Math.max(0, Math.min(12, Number(hl.borderWidth))) : (hStyle === "pop" ? 2.5 : 3);
+                    const isHlCircle = hStyle === "circle" || hStyle === "spotlight-circle";
+                    const hDim = hl.dim != null ? Math.max(0, Math.min(0.88, Number(hl.dim))) : ((hStyle === "spotlight" || hStyle === "spotlight-circle") ? 0.55 : 0);
+                    if (hDim > 0.01 && !isHlCircle) {
+                      ctx2d.save();
+                      ctx2d.fillStyle = `rgba(0,0,0,${hDim.toFixed(2)})`;
+                      ctx2d.beginPath();
+                      ctx2d.rect(dx, dy, dw, dh);
+                      ctx2d.rect(hx + hw, hy, -hw, hh);
+                      ctx2d.fill("evenodd");
+                      ctx2d.restore();
+                    }
+                    if (isHlCircle) {
+                      const cxH = hx + hw * 0.5, cyH = hy + hh * 0.5, rH = Math.max(hw, hh) * 0.52;
+                      if (hDim > 0.01) {
+                        ctx2d.save();
+                        ctx2d.fillStyle = `rgba(0,0,0,${hDim.toFixed(2)})`;
+                        ctx2d.beginPath();
+                        ctx2d.rect(dx, dy, dw, dh);
+                        ctx2d.arc(cxH, cyH, rH, 0, Math.PI * 2, true);
+                        ctx2d.fill("evenodd");
+                        ctx2d.restore();
+                      }
+                      if (hBw > 0.05) {
+                        ctx2d.save();
+                        ctx2d.strokeStyle = hClr;
+                        ctx2d.lineWidth = hBw;
+                        ctx2d.shadowColor = hClr;
+                        ctx2d.shadowBlur = 12;
+                        ctx2d.beginPath(); ctx2d.arc(cxH, cyH, rH, 0, Math.PI * 2); ctx2d.stroke();
+                        ctx2d.restore();
+                      }
+                    } else if (hStyle === "pop") {
+                      ctx2d.save();
+                      ctx2d.shadowColor = "rgba(0,0,0,0.65)";
+                      ctx2d.shadowBlur = 14;
+                      const pxH = hx - hw * 0.08, pyH = hy - hh * 0.08, pwH = hw * 1.16, phH = hh * 1.16;
+                      ctx2d.drawImage(el, sx + (hx - dx) / dw * sw, sy + (hy - dy) / dh * sh, (hw / dw) * sw, (hh / dh) * sh, pxH, pyH, pwH, phH);
+                      if (hBw > 0.05) {
+                        ctx2d.strokeStyle = hClr;
+                        ctx2d.lineWidth = hBw;
+                        if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(pxH, pyH, pwH, phH, 8); ctx2d.stroke(); }
+                        else ctx2d.strokeRect(pxH, pyH, pwH, phH);
+                      }
+                      ctx2d.restore();
+                    } else {
+                      if (hBw > 0.05) {
+                        ctx2d.save();
+                        ctx2d.strokeStyle = hClr;
+                        ctx2d.lineWidth = hBw;
+                        ctx2d.shadowColor = hClr;
+                        ctx2d.shadowBlur = 12;
+                        if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(hx, hy, hw, hh, 8); ctx2d.stroke(); }
+                        else ctx2d.strokeRect(hx, hy, hw, hh);
+                        ctx2d.restore();
+                      }
+                    }
+                  });
+                }
+              }
+            };
+            ctx2d.globalAlpha = op;
+            let rx = vx, ry = vy, rw = vw, rh = vh;
+            const blendPx = Math.max(0, Number(bCue.splitBlend != null ? bCue.splitBlend : 0));
+            if (lay === "card-square") {
+              const isVertCard = vh > vw;
+              const cardSc = Math.max(0.4, Math.min(1.8, Number(bCue.overlayScale) || 1));
+              const cardSide = (isVertCard ? vw * 0.58 : vh * 0.44) * cardSc;
+              const cxPct = typeof bCue.xPct === "number" ? bCue.xPct : (isVertCard ? 0.50 : 0.76);
+              const cyPct = typeof bCue.yPct === "number" ? bCue.yPct : (isVertCard ? 0.68 : 0.50);
+              rw = cardSide; rh = cardSide;
+              rx = vx + cxPct * vw - rw * 0.5;
+              ry = vy + cyPct * vh - rh * 0.5;
+            } else {
+              if (lay === "split-top") { rh = vh * 0.5 + blendPx; }
+              else if (lay === "split-bottom") { ry = vy + vh * 0.5 - blendPx; rh = vh * 0.5 + blendPx; }
+              else if (lay === "split-left") { rw = vw * 0.5 + blendPx; }
+              else if (lay === "split-right") { rx = vx + vw * 0.5 - blendPx; rw = vw * 0.5 + blendPx; }
+              const isSplitLayB = lay === "split-top" || lay === "split-bottom" || lay === "split-left" || lay === "split-right";
+              if (typeof bCue.xPct === "number") {
+                rx += isSplitLayB ? (bCue.xPct < 0 ? bCue.xPct * vw : bCue.xPct > 1 ? (bCue.xPct - 1) * vw : 0) : (bCue.xPct - 0.5) * vw;
+              }
+              if (typeof bCue.yPct === "number") {
+                ry += isSplitLayB ? (bCue.yPct < 0 ? bCue.yPct * vh : bCue.yPct > 1 ? (bCue.yPct - 1) * vh : 0) : (bCue.yPct - 0.5) * vh;
+              }
+            }
+            if (tr === "fade" || tr === "dissolve") { ctx2d.globalAlpha = ease * op; drawSrc(rx, ry, rw, rh); }
+            else if (tr === "slide" || tr === "whip-pan") {
+              ctx2d.globalAlpha = Math.min(1, ease * 1.45) * op;
+              if (tr === "whip-pan" && uTrM.isTransitioning && ease < 0.95) ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `blur(${((1 - ease) * 6).toFixed(1)}px)`;
+              drawSrc(rx + uTrM.brDx, ry + uTrM.brDy, rw, rh);
+            }
+            else if (tr === "slide-left" || tr === "slide-up" || tr === "slide-down") {
+              drawSrc(rx + uTrM.brDx, ry + uTrM.brDy, rw, rh);
+            }
+            else if (tr === "glitch") {
+              const jx = elapsed < 0.24 ? Math.sin(elapsed * 160) * rw * 0.035 : 0;
+              drawSrc(rx + jx, ry, rw, rh);
+              if (elapsed < 0.18) {
+                ctx2d.fillStyle = elapsed % 0.06 < 0.03 ? "rgba(0,229,255,0.22)" : "rgba(255,45,85,0.20)";
+                ctx2d.fillRect(rx, ry + rh * 0.35, rw, rh * 0.14);
+              }
+            }
+            else if (tr === "iris-circle") {
+              if (ease < 0.99) {
+                ctx2d.save();
+                ctx2d.beginPath();
+                ctx2d.arc(rx + rw * 0.5, ry + rh * 0.5, Math.hypot(rw, rh) * 0.55 * ease, 0, Math.PI * 2);
+                ctx2d.clip();
+                drawSrc(rx, ry, rw, rh);
+                ctx2d.restore();
+              } else drawSrc(rx, ry, rw, rh);
+            }
+            else if (tr === "curtain") {
+              if (ease < 0.99) {
+                const cw2 = rw * ease;
+                ctx2d.save();
+                ctx2d.beginPath();
+                ctx2d.rect(rx + (rw - cw2) * 0.5, ry, cw2, rh);
+                ctx2d.clip();
+                drawSrc(rx, ry, rw, rh);
+                ctx2d.restore();
+              } else drawSrc(rx, ry, rw, rh);
+            }
+            else if (tr === "crimson-bleed" || tr === "ink-bleed") {
+              const pB = Math.max(0, Math.min(1, ease));
+              if (pB < 0.99) {
+                ctx2d.save();
+                ctx2d.beginPath();
+                ctx2d.arc(rx + rw * 0.5, ry + rh * 0.5, Math.hypot(rw, rh) * 0.58 * pB, 0, Math.PI * 2);
+                ctx2d.clip();
+                drawSrc(rx, ry, rw, rh);
+                ctx2d.restore();
+                ctx2d.save();
+                ctx2d.globalAlpha = (1 - pB) * 0.55;
+                ctx2d.fillStyle = tr === "crimson-bleed" ? "#991b1b" : "#0b0d12";
+                ctx2d.fillRect(rx, ry, rw, rh);
+                ctx2d.restore();
+              } else drawSrc(rx, ry, rw, rh);
+            }
+            else if (tr === "noir-slam") {
+              const pS = Math.max(0, Math.min(1, ease));
+              const scS = 1.24 - 0.24 * pS;
+              ctx2d.save();
+              ctx2d.translate(rx + rw * 0.5, ry + rh * 0.5);
+              ctx2d.scale(scS, scS);
+              ctx2d.filter = pS < 0.92 ? `grayscale(${Math.round((1 - pS) * 100)}%) contrast(${(1 + (1 - pS) * 0.45).toFixed(2)})` : "none";
+              drawSrc(-rw * 0.5, -rh * 0.5, rw, rh);
+              ctx2d.restore();
+            }
+            else if (tr === "red-flash" || tr === "film-burn") {
+              const pF = Math.max(0, Math.min(1, ease));
+              drawSrc(rx, ry, rw, rh);
+              if (pF < 0.85) {
+                ctx2d.save();
+                ctx2d.globalAlpha = (1 - pF / 0.85) * 0.68;
+                const gB = ctx2d.createRadialGradient(rx + rw * 0.5, ry + rh * 0.5, 4, rx + rw * 0.5, ry + rh * 0.5, Math.hypot(rw, rh) * 0.65);
+                if (tr === "red-flash") { gB.addColorStop(0, "rgba(255,45,60,0.95)"); gB.addColorStop(1, "rgba(120,0,10,0.35)"); }
+                else { gB.addColorStop(0, "rgba(255,214,120,0.95)"); gB.addColorStop(0.55, "rgba(234,88,12,0.65)"); gB.addColorStop(1, "rgba(15,8,4,0)"); }
+                ctx2d.fillStyle = gB;
+                ctx2d.fillRect(rx, ry, rw, rh);
+                ctx2d.restore();
+              }
+            }
+            else if (tr === "shutter-snap") {
+              const pSh = Math.max(0, Math.min(1, ease));
+              drawSrc(rx, ry, rw, rh);
+              if (pSh < 0.95) {
+                const bhS = rh * 0.5 * (1 - pSh);
+                ctx2d.save();
+                ctx2d.fillStyle = "#090a0c";
+                ctx2d.fillRect(rx, ry, rw, bhS);
+                ctx2d.fillRect(rx, ry + rh - bhS, rw, bhS);
+                ctx2d.restore();
+              }
+            }
+            else if (tr === "split-tear") {
+              const pT = Math.max(0, Math.min(1, ease));
+              const offT = (1 - pT) * rw * 0.45;
+              ctx2d.save();
+              ctx2d.beginPath(); ctx2d.rect(rx, ry, rw, rh * 0.5); ctx2d.clip();
+              drawSrc(rx - offT, ry, rw, rh);
+              ctx2d.restore();
+              ctx2d.save();
+              ctx2d.beginPath(); ctx2d.rect(rx, ry + rh * 0.5, rw, rh * 0.5); ctx2d.clip();
+              drawSrc(rx + offT, ry, rw, rh);
+              ctx2d.restore();
+            }
+            else if (tr === "glitch-reveal") {
+              const pG = Math.max(0, Math.min(1, ease));
+              const jxG = pG < 0.9 ? Math.sin(t * 140) * rw * 0.04 * (1 - pG) : 0;
+              drawSrc(rx + jxG, ry, rw, rh);
+              if (pG < 0.78) {
+                ctx2d.save();
+                ctx2d.globalAlpha = (1 - pG) * 0.45;
+                ctx2d.fillStyle = Math.sin(t * 90) > 0 ? "#00e5ff" : "#ff2d55";
+                ctx2d.fillRect(rx, ry + rh * ((Math.sin(t * 50) * 0.5 + 0.5) * 0.8), rw, Math.max(4, rh * 0.08));
+                ctx2d.restore();
+              }
+            }
+            else if (tr === "spin-zoom") {
+              if (ease < 0.99) {
+                const sc = 1.24 - 0.24 * ease;
+                const rcx = rx + rw * 0.5, rcy = ry + rh * 0.5;
+                ctx2d.save();
+                ctx2d.translate(rcx, rcy);
+                ctx2d.rotate(((1 - ease) * 10 * Math.PI) / 180);
+                ctx2d.scale(sc, sc);
+                ctx2d.translate(-rcx, -rcy);
+                ctx2d.globalAlpha = Math.min(1, ease * 1.8) * op;
+                drawSrc(rx, ry, rw, rh);
+                ctx2d.restore();
+              } else drawSrc(rx, ry, rw, rh);
+            }
+            else if (tr === "blur-in") {
+              if (ease < 0.98) {
+                ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `blur(${((1 - ease) * 14).toFixed(1)}px)`;
+              }
+              ctx2d.globalAlpha = Math.min(1, ease * 1.4) * op;
+              drawSrc(rx, ry, rw, rh);
+            }
+            else if (tr === "light-leak") {
+              drawSrc(rx, ry, rw, rh);
+              if (elapsed < 0.30) {
+                const lf = 1 - elapsed / 0.30;
+                const lg = ctx2d.createRadialGradient(rx + rw * 0.2, ry + rh * 0.2, 0, rx + rw * 0.5, ry + rh * 0.5, Math.max(rw, rh));
+                lg.addColorStop(0, `rgba(255,215,110,${(lf * 0.85).toFixed(2)})`);
+                lg.addColorStop(1, `rgba(255,110,40,${(lf * 0.25).toFixed(2)})`);
+                ctx2d.fillStyle = lg;
+                ctx2d.fillRect(rx, ry, rw, rh);
+              }
+            }
+            else if (tr === "paper-roll") {
+              const curH = vh * ease;
+              ctx2d.save();
+              ctx2d.beginPath(); ctx2d.rect(vx, vy, vw, curH); ctx2d.clip();
+              drawSrc(rx, ry, rw, rh);
+              ctx2d.restore();
+              if (ease < 0.98) {
+                const grad = ctx2d.createLinearGradient(0, vy + curH - 18, 0, vy + curH + 6);
+                grad.addColorStop(0, "rgba(0,0,0,0)");
+                grad.addColorStop(0.7, "rgba(255,255,255,0.28)");
+                grad.addColorStop(1, "rgba(0,0,0,0.45)");
+                ctx2d.fillStyle = grad;
+                ctx2d.fillRect(vx, vy + curH - 18, vw, 24);
+              }
+            } else if (tr === "paper-cut") {
+              if (ease < 0.99) {
+                const pCut = ease * 1.12;
+                ctx2d.save();
+                ctx2d.beginPath();
+                ctx2d.moveTo(vx, vy); ctx2d.lineTo(vx + vw * Math.min(1, pCut), vy);
+                ctx2d.lineTo(vx + vw * Math.max(0, Math.min(1, pCut - 0.12)), vy + vh); ctx2d.lineTo(vx, vy + vh);
+                ctx2d.closePath(); ctx2d.clip();
+                drawSrc(rx, ry, rw, rh);
+                ctx2d.restore();
+              } else {
+                drawSrc(rx, ry, rw, rh);
+              }
+            } else if (tr === "film-roll") {
+              if (ease < 0.99) {
+                const curW = vw * ease;
+                ctx2d.save();
+                ctx2d.beginPath(); ctx2d.rect(vx, vy, curW, vh); ctx2d.clip();
+                ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `blur(${((1 - ease) * 9).toFixed(1)}px)`;
+                drawSrc(rx, ry, rw, rh);
+                ctx2d.restore();
+                const rollG = ctx2d.createLinearGradient(vx + curW - 22, 0, vx + curW + 8, 0);
+                rollG.addColorStop(0, "rgba(0,0,0,0)");
+                rollG.addColorStop(0.65, "rgba(255,255,255,0.34)");
+                rollG.addColorStop(1, "rgba(0,0,0,0.55)");
+                ctx2d.fillStyle = rollG;
+                ctx2d.fillRect(vx + curW - 22, vy, 30, vh);
+              } else {
+                drawSrc(rx, ry, rw, rh);
+              }
+            } else if (tr === "bw-fade") {
+              const prog = Math.max(0, Math.min(1, (t - bCue.start) / Math.max(0.2, bCue.end - bCue.start)));
+              if (prog > 0.6) {
+                const gs = Math.min(100, Math.round(((prog - 0.6) / 0.4) * 100));
+                ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `grayscale(${gs}%)`;
+              }
+              ctx2d.globalAlpha = Math.min(1, ease * 1.4) * op;
+              drawSrc(rx, ry, rw, rh);
+            } else if (tr === "zoom") {
+              const sc = 1.15 - 0.15 * ease;
+              ctx2d.globalAlpha = Math.min(1, ease * 2) * op;
+              drawSrc(rx + (rw - rw * sc) * 0.5, ry + (rh - rh * sc) * 0.5, rw * sc, rh * sc);
+            } else if (tr === "flash") {
+              drawSrc(rx, ry, rw, rh);
+              if (elapsed < 0.12) { ctx2d.fillStyle = `rgba(255,255,255,${1 - elapsed / 0.12})`; ctx2d.fillRect(vx, vy, vw, vh); }
+            } else { drawSrc(rx, ry, rw, rh); }
+          }
+          ctx2d.restore();
+        }
+
+        function hexToRgba(hex, alpha) {
+          const h = String(hex || "#e5c17b").replace("#", "");
+          const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16) || 0;
+          return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+        }
+
+        function drawVectorBadgeIcon(ctx2d, kind, cx, cy, r) {
+          ctx2d.save();
+          ctx2d.translate(cx, cy);
+          const k = String(kind || "").toLowerCase();
+          const drawGlossBase = (c1, c2, c3, shape = "squircle") => {
+            ctx2d.save();
+            ctx2d.shadowColor = "rgba(0,0,0,0.45)";
+            ctx2d.shadowBlur = Math.max(4, r * 0.45);
+            ctx2d.shadowOffsetY = Math.max(1.5, r * 0.14);
+            const g = ctx2d.createLinearGradient(-r, -r, r, r);
+            g.addColorStop(0, c1);
+            if (c2) g.addColorStop(0.5, c2);
+            g.addColorStop(1, c3);
+            ctx2d.fillStyle = g;
+            ctx2d.beginPath();
+            if (shape === "circle") ctx2d.arc(0, 0, r, 0, Math.PI * 2);
+            else if (shape === "yt") {
+              if (ctx2d.roundRect) ctx2d.roundRect(-r * 1.15, -r * 0.82, r * 2.3, r * 1.64, r * 0.42);
+              else ctx2d.rect(-r * 1.15, -r * 0.82, r * 2.3, r * 1.64);
+            } else {
+              if (ctx2d.roundRect) ctx2d.roundRect(-r, -r, r * 2, r * 2, r * 0.48);
+              else ctx2d.rect(-r, -r, r * 2, r * 2);
+            }
+            ctx2d.fill();
+            ctx2d.restore();
+            ctx2d.save();
+            ctx2d.beginPath();
+            if (shape === "circle") ctx2d.arc(0, 0, r, 0, Math.PI * 2);
+            else if (shape === "yt") {
+              if (ctx2d.roundRect) ctx2d.roundRect(-r * 1.15, -r * 0.82, r * 2.3, r * 1.64, r * 0.42);
+              else ctx2d.rect(-r * 1.15, -r * 0.82, r * 2.3, r * 1.64);
+            } else {
+              if (ctx2d.roundRect) ctx2d.roundRect(-r, -r, r * 2, r * 2, r * 0.48);
+              else ctx2d.rect(-r, -r, r * 2, r * 2);
+            }
+            ctx2d.clip();
+            const sheen = ctx2d.createLinearGradient(0, -r, 0, 0);
+            sheen.addColorStop(0, "rgba(255,255,255,0.34)");
+            sheen.addColorStop(1, "rgba(255,255,255,0)");
+            ctx2d.fillStyle = sheen;
+            ctx2d.fillRect(-r * 1.2, -r, r * 2.4, r);
+            ctx2d.strokeStyle = "rgba(255,255,255,0.28)";
+            ctx2d.lineWidth = Math.max(1, r * 0.08);
+            ctx2d.stroke();
+            ctx2d.restore();
+          };
+          if (k === "instagram" || k === "ig") {
+            drawGlossBase("#feda75", "#d62976", "#4f5bd5", "squircle");
+            ctx2d.strokeStyle = "#ffffff";
+            ctx2d.lineWidth = Math.max(1.5, r * 0.15);
+            ctx2d.beginPath();
+            if (ctx2d.roundRect) ctx2d.roundRect(-r * 0.56, -r * 0.56, r * 1.12, r * 1.12, r * 0.30);
+            else ctx2d.rect(-r * 0.56, -r * 0.56, r * 1.12, r * 1.12);
+            ctx2d.stroke();
+            ctx2d.beginPath();
+            ctx2d.arc(0, 0, r * 0.27, 0, Math.PI * 2);
+            ctx2d.stroke();
+            ctx2d.fillStyle = "#ffffff";
+            ctx2d.beginPath();
+            ctx2d.arc(r * 0.33, -r * 0.33, r * 0.095, 0, Math.PI * 2);
+            ctx2d.fill();
+          } else if (k === "youtube" || k === "yt") {
+            drawGlossBase("#ff1e1e", "#e60000", "#a80000", "yt");
+            ctx2d.fillStyle = "#ffffff";
+            ctx2d.beginPath();
+            ctx2d.moveTo(-r * 0.24, -r * 0.36);
+            ctx2d.lineTo(r * 0.44, 0);
+            ctx2d.lineTo(-r * 0.24, r * 0.36);
+            ctx2d.closePath();
+            ctx2d.fill();
+          } else if (k === "tiktok" || k === "reels") {
+            drawGlossBase("#18181f", "#0b0b0f", "#000000", "squircle");
+            const drawNote = (ox, oy, clr) => {
+              ctx2d.save();
+              ctx2d.translate(ox, oy);
+              ctx2d.strokeStyle = clr;
+              ctx2d.lineCap = "round";
+              ctx2d.lineJoin = "round";
+              ctx2d.lineWidth = Math.max(1.6, r * 0.17);
+              ctx2d.beginPath();
+              ctx2d.arc(-r * 0.14, r * 0.24, r * 0.22, 0.25, Math.PI * 1.75);
+              ctx2d.moveTo(r * 0.08, r * 0.24);
+              ctx2d.lineTo(r * 0.08, -r * 0.42);
+              ctx2d.quadraticCurveTo(r * 0.16, -r * 0.18, r * 0.42, -r * 0.16);
+              ctx2d.stroke();
+              ctx2d.restore();
+            };
+            drawNote(-r * 0.06, -r * 0.04, "#25f4ee");
+            drawNote(r * 0.06, r * 0.04, "#fe2c55");
+            drawNote(0, 0, "#ffffff");
+          } else if (k === "x" || k === "twitter") {
+            drawGlossBase("#1e2028", "#0d0e12", "#000000", "squircle");
+            ctx2d.strokeStyle = "#ffffff";
+            ctx2d.lineCap = "round";
+            ctx2d.lineWidth = Math.max(1.5, r * 0.14);
+            ctx2d.beginPath();
+            ctx2d.moveTo(-r * 0.42, -r * 0.42); ctx2d.lineTo(r * 0.42, r * 0.42);
+            ctx2d.moveTo(r * 0.42, -r * 0.42); ctx2d.lineTo(-r * 0.42, r * 0.42);
+            ctx2d.stroke();
+            ctx2d.lineWidth = Math.max(2.2, r * 0.22);
+            ctx2d.beginPath();
+            ctx2d.moveTo(-r * 0.40, -r * 0.42); ctx2d.lineTo(r * 0.40, r * 0.42);
+            ctx2d.stroke();
+          } else if (k === "linkedin") {
+            drawGlossBase("#1d84e8", "#0a66c2", "#004182", "squircle");
+            ctx2d.fillStyle = "#ffffff";
+            ctx2d.font = `900 ${Math.round(r * 1.18)}px Inter, sans-serif`;
+            ctx2d.textAlign = "center";
+            ctx2d.textBaseline = "middle";
+            ctx2d.fillText("in", 0, r * 0.04);
+          } else if (k === "whatsapp" || k === "wa") {
+            drawGlossBase("#45f07f", "#25d366", "#128c7e", "circle");
+            ctx2d.strokeStyle = "#ffffff";
+            ctx2d.lineWidth = Math.max(1.5, r * 0.14);
+            ctx2d.lineJoin = "round";
+            ctx2d.beginPath();
+            ctx2d.arc(0, -r * 0.03, r * 0.50, Math.PI * 0.78, Math.PI * 2.55);
+            ctx2d.lineTo(-r * 0.48, r * 0.48);
+            ctx2d.closePath();
+            ctx2d.stroke();
+            ctx2d.fillStyle = "#ffffff";
+            ctx2d.beginPath();
+            ctx2d.arc(-r * 0.14, -r * 0.16, r * 0.11, 0, Math.PI * 2);
+            ctx2d.arc(r * 0.16, r * 0.14, r * 0.11, 0, Math.PI * 2);
+            ctx2d.fill();
+            ctx2d.strokeStyle = "#ffffff";
+            ctx2d.lineWidth = Math.max(1.6, r * 0.15);
+            ctx2d.beginPath();
+            ctx2d.moveTo(-r * 0.16, -r * 0.12);
+            ctx2d.quadraticCurveTo(-r * 0.14, r * 0.14, r * 0.14, r * 0.14);
+            ctx2d.stroke();
+          } else if (k === "telegram" || k === "tg") {
+            drawGlossBase("#38bdf8", "#229ed9", "#0369a1", "circle");
+            ctx2d.fillStyle = "#ffffff";
+            ctx2d.beginPath();
+            ctx2d.moveTo(-r * 0.52, -r * 0.02);
+            ctx2d.lineTo(r * 0.48, -r * 0.42);
+            ctx2d.lineTo(r * 0.24, r * 0.46);
+            ctx2d.lineTo(-r * 0.04, r * 0.16);
+            ctx2d.closePath();
+            ctx2d.fill();
+            ctx2d.fillStyle = "rgba(180,225,250,0.85)";
+            ctx2d.beginPath();
+            ctx2d.moveTo(-r * 0.04, r * 0.16);
+            ctx2d.lineTo(r * 0.48, -r * 0.42);
+            ctx2d.lineTo(-r * 0.16, r * 0.06);
+            ctx2d.closePath();
+            ctx2d.fill();
+          } else if (k === "check" || k === "checklist") {
+            drawGlossBase("#4ade80", "#22c55e", "#15803d", "circle");
+            ctx2d.strokeStyle = "#ffffff";
+            ctx2d.lineWidth = Math.max(2, r * 0.23);
+            ctx2d.lineCap = "round";
+            ctx2d.lineJoin = "round";
+            ctx2d.beginPath();
+            ctx2d.moveTo(-r * 0.42, r * 0.02);
+            ctx2d.lineTo(-r * 0.12, r * 0.34);
+            ctx2d.lineTo(r * 0.44, -r * 0.32);
+            ctx2d.stroke();
+          } else if (k === "arrow-up") {
+            drawGlossBase("#34d399", "#10b981", "#047857", "circle");
+            ctx2d.strokeStyle = "#ffffff";
+            ctx2d.lineWidth = Math.max(1.8, r * 0.21);
+            ctx2d.lineCap = "round";
+            ctx2d.lineJoin = "round";
+            ctx2d.beginPath();
+            ctx2d.moveTo(-r * 0.34, r * 0.34);
+            ctx2d.lineTo(r * 0.34, -r * 0.34);
+            ctx2d.moveTo(-r * 0.02, -r * 0.34);
+            ctx2d.lineTo(r * 0.34, -r * 0.34);
+            ctx2d.lineTo(r * 0.34, r * 0.02);
+            ctx2d.stroke();
+          } else if (k === "star") {
+            drawGlossBase("#fde047", "#eab308", "#a16207", "circle");
+            ctx2d.fillStyle = "#ffffff";
+            ctx2d.beginPath();
+            for (let si = 0; si < 10; si++) {
+              const ang = -Math.PI / 2 + (si * Math.PI) / 5;
+              const rad = si % 2 === 0 ? r * 0.56 : r * 0.25;
+              if (si === 0) ctx2d.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+              else ctx2d.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+            }
+            ctx2d.closePath();
+            ctx2d.fill();
+          } else if (k === "fire") {
+            drawGlossBase("#fb923c", "#ef4444", "#b91c1c", "circle");
+            ctx2d.fillStyle = "#fef08a";
+            ctx2d.beginPath();
+            ctx2d.moveTo(0, -r * 0.58);
+            ctx2d.quadraticCurveTo(r * 0.56, r * 0.08, 0, r * 0.56);
+            ctx2d.quadraticCurveTo(-r * 0.56, r * 0.08, 0, -r * 0.58);
+            ctx2d.fill();
+            ctx2d.fillStyle = "#ffffff";
+            ctx2d.beginPath();
+            ctx2d.moveTo(0, -r * 0.16);
+            ctx2d.quadraticCurveTo(r * 0.24, r * 0.22, 0, r * 0.44);
+            ctx2d.quadraticCurveTo(-r * 0.24, r * 0.22, 0, -r * 0.16);
+            ctx2d.fill();
+          } else {
+            drawGlossBase("#38bdf8", "#6366f1", "#4338ca", "circle");
+            ctx2d.strokeStyle = "#ffffff";
+            ctx2d.lineWidth = Math.max(1.3, r * 0.13);
+            ctx2d.beginPath(); ctx2d.arc(0, 0, r * 0.52, 0, Math.PI * 2); ctx2d.stroke();
+            ctx2d.beginPath(); ctx2d.ellipse(0, 0, r * 0.24, r * 0.52, 0, 0, Math.PI * 2); ctx2d.stroke();
+            ctx2d.beginPath(); ctx2d.moveTo(-r * 0.50, 0); ctx2d.lineTo(r * 0.50, 0); ctx2d.stroke();
+          }
+          ctx2d.restore();
+        }
+
+        function parseRichPopupTokens(line, hlStr) {
+          const tokens = [];
+          const hlWords = (hlStr || "").split(/[,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+          const re = /(==[^=]+==|\*[^*]+\*)/g;
+          let last = 0, m;
+          const pushPlain = (seg) => {
+            if (!seg) return;
+            if (!hlWords.length) { tokens.push({ text: seg, mode: "plain" }); return; }
+            const parts = seg.split(/(\s+)/);
+            parts.forEach((pt) => {
+              if (!pt) return;
+              const clean = pt.replace(/^[^a-z0-9@]+|[^a-z0-9@]+$/gi, "").toLowerCase();
+              const hit = clean && hlWords.some((hw) => clean === hw || pt.toLowerCase().includes(hw));
+              tokens.push({ text: pt, mode: hit ? "mark" : "plain" });
+            });
+          };
+          while ((m = re.exec(line)) !== null) {
+            if (m.index > last) pushPlain(line.slice(last, m.index));
+            const raw = m[0];
+            if (raw.startsWith("==")) tokens.push({ text: raw.slice(2, -2), mode: "mark" });
+            else tokens.push({ text: raw.slice(1, -1), mode: "color" });
+            last = m.index + raw.length;
+          }
+          if (last < line.length) pushPlain(line.slice(last));
+          return tokens.length ? tokens : [{ text: line, mode: "plain" }];
+        }
+
+        function drawPopups(ctx2d, vx, vy, vw, vh, t) {
+          if (window.CinematicFX && typeof window.CinematicFX.renderAt === "function") {
+            window.CinematicFX.renderAt(ctx2d, vx, vy, vw, vh, t);
+          }
+          if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+            window.DynamicEngine.renderAt(ctx2d, vx, vy, vw, vh, t, "bg");
+            window.DynamicEngine.renderAt(ctx2d, vx, vy, vw, vh, t, "anim");
+          }
+          const activePopups = state.popupCues.filter((x) => {
+            if (!x || x.isDynamicGfx) return false;
+            return t >= x.start && t <= x.end;
+          }).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
+          activePopups.forEach((p, stackIdx) => {
+          const elapsed = Math.max(0, t - p.start);
+          const popDur = Math.max(0.25, (p.end || (p.start + 2)) - p.start);
+          const anim = Math.min(1, elapsed / Math.min(0.34, popDur * 0.4));
+          const ease = 1 - Math.pow(1 - anim, 4);
+          const popRem = Math.max(0, (p.end || (p.start + popDur)) - t);
+          const popOutDur = Math.min(0.20, popDur * 0.28);
+          const popOutP = popOutDur > 0.01 && popRem < popOutDur ? Math.max(0, Math.min(1, popRem / popOutDur)) : 1;
+          const popOutAlpha = popOutP * popOutP * (3 - 2 * popOutP);
+          const styleType = p.style || "badge";
+          const animType = p.anim || "pop";
+          const pKf = interpolateKeyframes(p, t);
+          const sizeMul = pKf ? Number(pKf.scale || 1) : (Number(p.fontSize) || 1);
+          const iconKind = p.socialPlatform || "";
+
+          const isVert = vh > vw;
+          const refDim = isVert ? vw : Math.min(vw, vh * 1.12);
+          const uiScale = refDim / 360;
+          const vertTextBoost = isVert ? 1.16 : 1.0;
+          const pSize = Math.max(10, Math.min(Math.round(refDim * 0.22), Math.round(refDim * (styleType === "hook" || styleType === "stat" ? 0.064 : 0.054) * sizeMul * vertTextBoost)));
+          const subSize = Math.max(8, Math.round(pSize * 0.68));
+          const maxTextW = vw * (iconKind ? (isVert ? 0.72 : 0.82) : (isVert ? 0.80 : 0.92));
+
+          const stripMarkers = (s) => String(s || "").replace(/==([^=]+)==/g, "$1").replace(/\*([^*]+)\*/g, "$1").replace(/\*|==/g, "");
+          const expandMarkersPerWord = (s) => String(s || "")
+            .replace(/==([^=]+)==/g, (_, inner) => inner.trim().split(/\s+/).map((w) => `==${w}==`).join(" "))
+            .replace(/\*([^*]+)\*/g, (_, inner) => inner.trim().split(/\s+/).map((w) => `*${w}*`).join(" "));
+
+          const applyTextCase = (s) => {
+            const tr = p.textTransform || "none";
+            if (tr === "uppercase") return String(s || "").toUpperCase();
+            if (tr === "lowercase") return String(s || "").toLowerCase();
+            if (tr === "capitalize") return String(s || "").replace(/\b\w/g, (c) => c.toUpperCase());
+            return String(s || "");
+          };
+          let titleStr = applyTextCase(p.title || "");
+          if (animType === "typewriter") {
+            const chars = Math.max(1, Math.floor(titleStr.length * Math.min(1, elapsed / 0.45)));
+            titleStr = titleStr.slice(0, chars);
+          } else if (animType === "word-pop") {
+            const segs = expandMarkersPerWord(titleStr).split(/(\r?\n|\|)/);
+            const allTokens = [];
+            segs.forEach((sg) => {
+              if (/^\r?\n|\|$/.test(sg)) allTokens.push({ br: sg });
+              else sg.trim().split(/\s+/).filter(Boolean).forEach((w) => allTokens.push({ w }));
+            });
+            const wordItems = allTokens.filter((x) => x.w);
+            const showCnt = Math.max(1, Math.ceil(wordItems.length * Math.min(1, elapsed / 0.45)));
+            let wSeen = 0, built = "";
+            for (const tk of allTokens) {
+              if (tk.br) { if (wSeen > 0 && wSeen < showCnt) built += tk.br; }
+              else { if (wSeen >= showCnt) break; built += (built && !/\n|\|$/.test(built) ? " " : "") + tk.w; wSeen++; }
+            }
+            titleStr = built;
+          }
+
+          const fontMap = {
+            Inter: "Inter, sans-serif",
+            Impact: "Impact, 'Arial Black', sans-serif",
+            Georgia: "Georgia, serif",
+            Mono: "'JetBrains Mono', monospace",
+            "Space Mono": "'Space Mono', monospace",
+            "Bebas Neue": "'Bebas Neue', sans-serif",
+            Montserrat: "Montserrat, sans-serif",
+            Poppins: "Poppins, sans-serif",
+            Oswald: "Oswald, sans-serif",
+            "Archivo Black": "'Archivo Black', sans-serif",
+            Teko: "Teko, sans-serif",
+            "Russo One": "'Russo One', sans-serif",
+            Righteous: "Righteous, sans-serif",
+            Bangers: "Bangers, cursive",
+            "Black Ops One": "'Black Ops One', sans-serif",
+            "Space Grotesk": "'Space Grotesk', sans-serif",
+            Syne: "Syne, sans-serif",
+            Outfit: "Outfit, sans-serif",
+            "DM Sans": "'DM Sans', sans-serif",
+            "Plus Jakarta Sans": "'Plus Jakarta Sans', sans-serif",
+            Sora: "Sora, sans-serif",
+            Rubik: "Rubik, sans-serif",
+            Manrope: "Manrope, sans-serif",
+            "Playfair Display": "'Playfair Display', serif",
+            Cinzel: "Cinzel, serif",
+            "Cormorant Garamond": "'Cormorant Garamond', serif",
+            "DM Serif Display": "'DM Serif Display', serif",
+            Lora: "Lora, serif",
+            Anton: "Anton, sans-serif",
+            "Roboto Condensed": "'Roboto Condensed', sans-serif",
+            Caveat: "Caveat, cursive",
+            "Permanent Marker": "'Permanent Marker', cursive",
+            Pacifico: "Pacifico, cursive",
+          };
+          const styleAllowedFonts = {
+            "editorial-stack": ["Montserrat", "Poppins", "Inter", "Plus Jakarta Sans", "DM Sans", "Bebas Neue", "Anton", "Oswald"],
+            "hero": ["Montserrat", "Poppins", "Inter", "Bebas Neue", "Oswald"],
+            "mint-hero": ["Montserrat", "Poppins", "Inter", "Plus Jakarta Sans"],
+            "contrast": ["Montserrat", "Inter", "Oswald", "Bebas Neue"],
+            "editorial": ["Inter", "DM Sans", "Montserrat", "Plus Jakarta Sans"],
+            "serif-mix": ["Inter", "DM Sans", "Playfair Display", "Cormorant Garamond", "Lora"],
+            "script-mix": ["Inter", "Montserrat", "Poppins"],
+            "hook": ["Inter", "Montserrat", "Poppins", "Rubik"],
+            "callout": ["Inter", "Montserrat", "Poppins", "DM Sans"],
+            "stat": ["Montserrat", "Inter", "Bebas Neue", "Oswald"]
+          };
+          const pickStyledFont = (reqFont, fallbackName) => {
+            if (p.manualFont && reqFont) {
+              return (state.loadedFontNames && state.loadedFontNames.includes(reqFont)) ? `"${reqFont}", sans-serif` : (fontMap[reqFont] || fontMap[fallbackName] || fontMap.Inter);
+            }
+            const allowed = styleAllowedFonts[styleType];
+            if (allowed && reqFont && !allowed.includes(reqFont)) return fontMap[fallbackName] || fontMap.Montserrat;
+            return (state.loadedFontNames && state.loadedFontNames.includes(reqFont)) ? `"${reqFont}", sans-serif` : (fontMap[reqFont] || fontMap[fallbackName] || fontMap.Inter);
+          };
+          const fam = pickStyledFont(p.font, styleType === "editorial-stack" ? "Montserrat" : "Inter");
+          const fWeight = p.fontWeight || "800";
+          const isMixedSizeStyle = ["hero", "mint-hero", "script-mix", "serif-mix", "contrast", "outline-mix", "marker", "underline-fx", "bracket"].includes(styleType);
+          const baseScale = ["hero", "mint-hero", "script-mix", "serif-mix", "contrast", "outline-mix"].includes(styleType) ? 0.76 : 1.0;
+          const basePSize = Math.max(10, Math.round(pSize * baseScale));
+          const hlScale = p.highlightScale != null ? Number(p.highlightScale) : (styleType === "mint-hero" ? 1.75 : isMixedSizeStyle ? 1.45 : 1.0);
+          const hlPSize = Math.max(basePSize, Math.min(Math.round(refDim * 0.28), Math.round(basePSize * hlScale)));
+          const defaultHlFam = styleType === "script-mix" ? fontMap.Caveat : styleType === "serif-mix" ? fontMap["Playfair Display"] : (styleType === "hero" || styleType === "contrast" || styleType === "mint-hero" || styleType === "editorial-stack") ? fontMap.Montserrat : fam;
+          const hlAllowed = styleType === "editorial-stack" ? ["Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins", "Inter"] : null;
+          const hlFam = p.highlightFont
+            ? ((hlAllowed && !p.manualFont && !hlAllowed.includes(p.highlightFont))
+                ? defaultHlFam
+                : ((state.loadedFontNames && state.loadedFontNames.includes(p.highlightFont)) ? `"${p.highlightFont}", sans-serif` : (fontMap[p.highlightFont] || defaultHlFam)))
+            : defaultHlFam;
+          const effectiveSpacing = (styleType === "contrast" ? Math.max(2.5, Number(p.letterSpacing || 0)) : Number(p.letterSpacing || 0)) * uiScale;
+          ctx2d.save();
+          if ("letterSpacing" in ctx2d) ctx2d.letterSpacing = `${effectiveSpacing.toFixed(2)}px`;
+          const titleFont = `${fWeight} ${basePSize}px ${fam}`;
+          const hlTitleFont = `${styleType === "script-mix" ? "700" : "900"} ${hlPSize}px ${hlFam}`;
+          const subFont = `600 ${subSize}px ${fam}`;
+
+          const getLineTokens = (lineStr, isTitle) => {
+            let toks = parseRichPopupTokens(lineStr, p.highlight);
+            if (isTitle && isMixedSizeStyle && !toks.some((tk) => tk.mode === "mark" || tk.mode === "color")) {
+              const words = lineStr.split(/(\s+)/);
+              let pickIdx = -1, bestLen = 0;
+              words.forEach((w, wi) => { if (w.trim().length >= bestLen) { bestLen = w.trim().length; pickIdx = wi; } });
+              if (pickIdx >= 0) toks = words.map((w, wi) => ({ text: w, mode: wi === pickIdx ? "color" : "plain" }));
+            }
+            if (isTitle && styleType === "bracket") {
+              toks = toks.map((tk) => (tk.mode === "mark" || tk.mode === "color") ? { ...tk, text: `[ ${tk.text} ]` } : tk);
+            }
+            return toks;
+          };
+          const measureRichLine = (lineStr, isTitle, baseF, hlF) => {
+            const toks = getLineTokens(lineStr, isTitle);
+            return toks.reduce((sum, tk) => {
+              const isHl = tk.mode === "mark" || tk.mode === "color";
+              ctx2d.font = (isTitle && isHl) ? hlF : baseF;
+              return sum + ctx2d.measureText(tk.text).width;
+            }, 0);
+          };
+
+          const wrapText = (txt, fontStr, isTitleWrap = false) => {
+            if (!txt) return [];
+            const measureSeg = (s) => {
+              if (isTitleWrap) return measureRichLine(s, true, titleFont, hlTitleFont);
+              ctx2d.font = fontStr;
+              return ctx2d.measureText(stripMarkers(s)).width;
+            };
+            const splitLongWord = (wd) => {
+              const mPrefix = wd.match(/^(\*|==)/)?.[1] || "";
+              const mSuffix = wd.match(/(\*|==)$/)?.[1] || "";
+              const core = stripMarkers(wd);
+              const pieces = [];
+              let part = "";
+              for (const ch of core) {
+                const candidate = part + ch;
+                if (measureSeg(mPrefix + candidate + mSuffix) > maxTextW && part) {
+                  pieces.push(mPrefix + part + mSuffix);
+                  part = ch;
+                } else {
+                  part = candidate;
+                }
+              }
+              if (part) pieces.push(mPrefix + part + mSuffix);
+              return pieces.length ? pieces : [wd];
+            };
+            const out = [];
+            const manualSegments = String(txt).split(/\r?\n|\|/);
+            for (const seg of manualSegments) {
+              const trimmed = seg.trim();
+              if (!trimmed) continue;
+              const norm = expandMarkersPerWord(trimmed);
+              const words = norm.trim().split(/\s+/).filter(Boolean);
+              let cur = "";
+              for (const wd of words) {
+                if (measureSeg(wd) > maxTextW) {
+                  if (cur) { out.push(cur); cur = ""; }
+                  const chunks = splitLongWord(wd);
+                  for (let ci = 0; ci < chunks.length - 1; ci++) out.push(chunks[ci]);
+                  cur = chunks[chunks.length - 1];
+                  continue;
+                }
+                const test = cur ? cur + " " + wd : wd;
+                if (measureSeg(test) > maxTextW && cur) { out.push(cur); cur = wd; }
+                else { cur = test; }
+              }
+              if (cur) out.push(cur);
+            }
+            return out;
+          };
+
+          const titleLines = wrapText(titleStr, titleFont, true);
+          const subLines = wrapText(applyTextCase(p.subtitle || ""), subFont, false);
+
+          const maxTitleW = titleLines.length ? Math.max(...titleLines.map((l) => measureRichLine(l, true, titleFont, hlTitleFont))) : 0;
+          ctx2d.font = subFont;
+          const maxSubW = subLines.length ? Math.max(...subLines.map((l) => ctx2d.measureText(stripMarkers(l)).width)) : 0;
+
+          const iconSc = Math.max(0.5, Math.min(2.2, Number(p.iconScale || 1)));
+          const iconR = iconKind ? Math.max(6, Math.round(pSize * 0.44 * iconSc)) : 0;
+          const boxPadX = Math.round(pSize * 0.52);
+          const boxPadY = Math.round(pSize * 0.56);
+          const iconLead = Math.round(pSize * 0.38);
+          const iconGap = Math.round(pSize * 0.32);
+          const iconPad = iconKind ? (iconLead + iconR * 2 + iconGap) : 0;
+          const lineGapScale = Math.max(0.7, Math.min(1.8, Number(p.lineSpacing != null ? p.lineSpacing : 1)));
+          const lineH = Math.max(basePSize, hlPSize) * 1.24 * lineGapScale;
+          const subLineH = subSize * 1.34 * lineGapScale;
+          const titleSubGap = subLines.length ? Math.max(2, Math.round(pSize * 0.24 * lineGapScale)) : 0;
+          const bw = Math.min(vw * (isVert ? 0.92 : 0.95), Math.max(maxTitleW, maxSubW) + (iconKind ? iconPad + boxPadX : boxPadX * 2));
+          const bh = Math.max(iconKind ? (iconR * 2 + boxPadY) : 0, titleLines.length * lineH + titleSubGap + subLines.length * subLineH + boxPadY);
+          const pPos = p.position || "bottom";
+          let bx = (pPos === "top-left" || pPos === "bottom-left") ? (vx + vw * (isVert ? 0.07 : 0.03)) : (pPos === "top-right" || pPos === "bottom-right") ? (vx + vw * (isVert ? 0.88 : 0.97) - bw) : (vx + vw * 0.5 - bw * 0.5);
+          let by = (pPos === "bottom" || pPos === "bottom-left" || pPos === "bottom-right") ? (vy + vh * (isVert ? 0.75 : 0.86) - bh * 0.5) : pPos === "center" ? (vy + vh * 0.48 - bh * 0.5) : (vy + vh * (isVert ? 0.12 : 0.06));
+          const effPX = (pKf && typeof pKf.xPct === "number") ? pKf.xPct : p.xPct;
+          const effPY = (pKf && typeof pKf.yPct === "number") ? pKf.yPct : p.yPct;
+          if (typeof effPX !== "number" && typeof effPY !== "number" && stackIdx > 0) {
+            by += (p.position === "bottom" ? -1 : 1) * stackIdx * (bh + 8 * uiScale);
+          }
+          const safeMinX = vx + vw * (isVert ? 0.07 : 0.03), safeMaxX = Math.max(safeMinX, vx + vw * (isVert ? 0.88 : 0.97) - bw);
+          const safeMinY = vy + vh * (isVert ? 0.11 : 0.04), safeMaxY = Math.max(safeMinY, vy + vh * (isVert ? 0.80 : 0.96) - bh);
+          if (typeof effPX === "number") bx = vx + effPX * vw - bw * 0.5;
+          else bx = Math.max(safeMinX, Math.min(safeMaxX, bx));
+          if (typeof effPY === "number") by = vy + effPY * vh - bh * 0.5;
+          else by = Math.max(safeMinY, Math.min(safeMaxY, by));
+          if (animType === "slide-up") by += (1 - ease) * 24 * uiScale;
+          else if (animType === "slide-left") bx += (1 - ease) * 42 * uiScale;
+          else if (animType === "glitch-in" && elapsed < 0.22) bx += Math.sin(elapsed * 160) * 6 * uiScale;
+
+          ctx2d.save();
+          if (animType === "paper-roll") {
+            ctx2d.beginPath(); ctx2d.rect(bx - 4, by - 4, (bw + 8) * ease, bh + 8); ctx2d.clip();
+          } else if (animType === "paper-cut") {
+            ctx2d.beginPath(); ctx2d.rect(bx - 4, by - 4, bw + 8, (bh + 8) * ease); ctx2d.clip();
+          }
+          const popOp = pKf ? Number(pKf.opacity ?? 1) : (p.opacity != null ? Number(p.opacity) : 1);
+          if (window._renderedBoxes && p._idx != null) window._renderedBoxes["popup_" + p._idx] = { x: bx, y: by, w: bw, h: bh, isCircle: false };
+          ctx2d.globalAlpha = (animType === "fade" ? anim : ease) * popOutAlpha * popOp;
+          const cx = bx + bw * 0.5, cy = by + bh * 0.5;
+          let popScaleX = 1, popScaleY = 1;
+          if (animType === "pop" || animType === "word-pop") { popScaleX = popScaleY = 0.86 + 0.14 * ease; }
+          else if (animType === "bounce") { popScaleX = popScaleY = anim < 0.7 ? (0.7 + 0.42 * (anim / 0.7)) : (1.12 - 0.12 * ((anim - 0.7) / 0.3)); }
+          else if (animType === "elastic") {
+            const s = Math.min(1, elapsed / 0.36);
+            const sp = 1 - Math.pow(2, -8 * s) * Math.cos(s * Math.PI * 3.5);
+            popScaleX = popScaleY = Math.max(0.5, sp);
+          } else if (animType === "flip-up") {
+            popScaleY = Math.max(0.08, ease);
+          }
+          if (animType === "blur-fade" && anim < 0.98) {
+            ctx2d.filter = `blur(${((1 - ease) * 10).toFixed(1)}px)`;
+          }
+          ctx2d.translate(cx, cy);
+          ctx2d.scale(popScaleX, popScaleY);
+          ctx2d.translate(-cx, -cy);
+
+          const isCardless = ["kinetic", "editorial", "editorial-stack", "minimal", "quote", "hero", "mint-hero", "script-mix", "serif-mix", "contrast", "glow", "marker", "gradient", "outline-mix", "shadow-3d", "underline-fx", "bracket"].includes(styleType);
+          const isDarkDefault = ["hook", "callout", "social", "stat", "checklist", "glass"].includes(styleType) || isCardless;
+          const bgHex = p.bgColor || (isDarkDefault ? "#0f1016" : "#00e5ff");
+          const bgOp = p.bgOpacity != null ? Number(p.bgOpacity) : (styleType === "glass" ? 0.42 : isCardless ? 0 : 0.92);
+          const accentClr = p.highlightColor || (styleType === "mint-hero" || styleType === "donut-stat" ? "#4ade80" : "#00e5ff");
+          if (bgOp > 0.01) {
+            ctx2d.save();
+            ctx2d.shadowColor = "rgba(0,0,0,0.58)";
+            ctx2d.shadowBlur = 18 * uiScale;
+            ctx2d.shadowOffsetY = 6 * uiScale;
+            const cardGrad = ctx2d.createLinearGradient(bx, by, bx, by + bh);
+            cardGrad.addColorStop(0, hexToRgba(bgHex, Math.min(1, bgOp + 0.06)));
+            cardGrad.addColorStop(1, hexToRgba(bgHex, Math.max(0.2, bgOp * 0.92)));
+            ctx2d.fillStyle = cardGrad;
+            const rad = styleType === "social" ? Math.min(26 * uiScale, bh * 0.45) : styleType === "glass" ? 16 * uiScale : 12 * uiScale;
+            if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(bx, by, bw, bh, rad); ctx2d.fill(); }
+            else { ctx2d.fillRect(bx, by, bw, bh); }
+            ctx2d.restore();
+            ctx2d.save();
+            if (typeof ctx2d.roundRect === "function") {
+              ctx2d.beginPath(); ctx2d.roundRect(bx, by, bw, bh, rad); ctx2d.clip();
+              const sheen = ctx2d.createLinearGradient(bx, by, bx, by + bh * 0.48);
+              sheen.addColorStop(0, isDarkDefault ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.38)");
+              sheen.addColorStop(1, "rgba(255,255,255,0)");
+              ctx2d.fillStyle = sheen;
+              ctx2d.fillRect(bx, by, bw, bh * 0.48);
+            }
+            ctx2d.restore();
+            const bdrGrad = ctx2d.createLinearGradient(bx, by, bx + bw, by + bh);
+            const bdrMain = styleType === "hook" ? accentClr : styleType === "glass" ? "rgba(255,255,255,0.48)" : styleType === "social" ? "rgba(255,255,255,0.38)" : hexToRgba(accentClr, 0.85);
+            bdrGrad.addColorStop(0, "rgba(255,255,255,0.55)");
+            bdrGrad.addColorStop(0.45, bdrMain);
+            bdrGrad.addColorStop(1, "rgba(255,255,255,0.18)");
+            ctx2d.strokeStyle = bdrGrad;
+            ctx2d.lineWidth = (styleType === "hook" ? 2.0 : 1.5) * uiScale;
+            if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(bx, by, bw, bh, rad); ctx2d.stroke(); }
+          } else if (styleType === "quote") {
+            ctx2d.fillStyle = accentClr;
+            ctx2d.fillRect(bx + 6, by + 6, 3.5, Math.max(12, bh - 12));
+          }
+
+          if (styleType === "donut-stat") {
+            const pctMatch = String(p.title || "").match(/(\d{1,3})\s*%/);
+            const targetPct = pctMatch ? Math.max(5, Math.min(100, parseInt(pctMatch[1], 10))) : 85;
+            const ringProg = Math.min(1, elapsed / 0.55);
+            const curPct = Math.round(targetPct * (1 - Math.pow(1 - ringProg, 3)));
+            const dr = Math.max(26, Math.min(54, pSize * 1.15));
+            const dcx = bx + bw * 0.5, dcy = by + bh * 0.5;
+            ctx2d.save();
+            ctx2d.shadowColor = "rgba(0,0,0,0.45)";
+            ctx2d.shadowBlur = 16;
+            ctx2d.fillStyle = p.bgColor || "#ffffff";
+            ctx2d.beginPath(); ctx2d.arc(dcx, dcy, dr + 10, 0, Math.PI * 2); ctx2d.fill();
+            ctx2d.restore();
+            ctx2d.save();
+            ctx2d.strokeStyle = "rgba(0,0,0,0.10)";
+            ctx2d.lineWidth = Math.max(5, dr * 0.18);
+            ctx2d.beginPath(); ctx2d.arc(dcx, dcy, dr, 0, Math.PI * 2); ctx2d.stroke();
+            ctx2d.strokeStyle = p.highlightColor || "#22c55e";
+            ctx2d.lineCap = "round";
+            ctx2d.beginPath(); ctx2d.arc(dcx, dcy, dr, -Math.PI * 0.5, -Math.PI * 0.5 + (Math.PI * 2 * (curPct / 100))); ctx2d.stroke();
+            ctx2d.fillStyle = p.textColor || "#111827";
+            ctx2d.font = `900 ${Math.round(dr * 0.52)}px ${fam}`;
+            ctx2d.textAlign = "center"; ctx2d.textBaseline = "middle";
+            ctx2d.fillText(`${curPct}%`, dcx, dcy - (p.subtitle ? dr * 0.14 : 0));
+            if (p.subtitle) {
+              ctx2d.fillStyle = "#6b7280";
+              ctx2d.font = `700 ${Math.max(8, Math.round(dr * 0.22))}px ${fam}`;
+              ctx2d.fillText(String(p.subtitle).slice(0, 14).toUpperCase(), dcx, dcy + dr * 0.34);
+            }
+            ctx2d.restore();
+            ctx2d.restore();
+            ctx2d.restore();
+            return;
+          }
+          if (iconKind) {
+            const icx = bx + iconLead + iconR + Number(p.iconOffX || 0) * uiScale;
+            const icy = by + bh * 0.5 + Number(p.iconOffY || 0) * uiScale;
+            drawVectorBadgeIcon(ctx2d, iconKind, icx, icy, iconR);
+            if (window._renderedBoxes && p._idx != null) {
+              window._renderedBoxes["popup_icon_" + p._idx] = { x: icx - iconR - 4, y: icy - iconR - 4, w: (iconR + 4) * 2, h: (iconR + 4) * 2, isCircle: true };
+            }
+            if (window._selectedSubTarget === "icon" && state.selectedCue && state.selectedCue.kind === "popup" && state.selectedCue.idx === p._idx) {
+              ctx2d.save();
+              ctx2d.strokeStyle = "#00e5ff";
+              ctx2d.lineWidth = 2;
+              ctx2d.setLineDash([4, 3]);
+              ctx2d.beginPath();
+              ctx2d.arc(icx, icy, iconR + 5, 0, Math.PI * 2);
+              ctx2d.stroke();
+              ctx2d.restore();
+            }
+          }
+
+          ctx2d.textBaseline = "middle";
+          const txtClr = p.textColor || ((isDarkDefault || bgOp <= 0.01) ? "#ffffff" : "#141008");
+          const hlClr = p.highlightColor || (styleType === "mint-hero" || styleType === "donut-stat" ? "#4ade80" : "#fde047");
+          const refTextDim = vh > vw ? vw : Math.min(vw, vh * 1.12);
+          const stWidth = p.strokeWidth != null ? Math.min(3.5, Number(p.strokeWidth)) : ((p.textStroke || isCardless) ? Math.max(1.2, Math.min(2.2, pSize * 0.045)) : 0);
+          const useStroke = stWidth > 0.05;
+          const rawShBlur = p.shadowBlur != null ? Number(p.shadowBlur) : ((useStroke || bgOp <= 0.01) ? 6 : 3);
+          const shBlur = useStroke ? Math.min(5, rawShBlur) : rawShBlur;
+          if (shBlur > 0) {
+            ctx2d.shadowColor = p.shadowColor || "rgba(0,0,0,0.72)";
+            ctx2d.shadowBlur = shBlur;
+            ctx2d.shadowOffsetY = p.shadowOffsetY != null ? Math.min(3, Number(p.shadowOffsetY)) : 2;
+          } else {
+            ctx2d.shadowBlur = 0;
+            ctx2d.shadowOffsetY = 0;
+          }
+          if (useStroke) {
+            ctx2d.lineWidth = Math.max(0.5, stWidth * (refTextDim / 420));
+            ctx2d.strokeStyle = p.strokeColor || "rgba(0,0,0,0.88)";
+            ctx2d.lineJoin = "round";
+          }
+          const alignMode = iconKind ? "left" : (p.textAlign || "center");
+          const innerLeft = iconKind ? (bx + iconPad) : (bx + boxPadX);
+          const innerRight = bx + bw - boxPadX;
+          const textCx = iconKind ? innerLeft : (bx + bw * 0.5);
+          if (styleType === "editorial-stack" && !/\r?\n|\|/.test(titleStr)) {
+            const rawWords = String(titleStr || "").trim().split(/\s+/).filter(Boolean);
+            if (rawWords.length) {
+              let hiIdx = rawWords.findIndex((w) => /\*[^*]+\*|==[^=]+==/.test(w));
+              if (hiIdx < 0 && p.highlight) {
+                const hlNeedle = String(p.highlight).trim().toLowerCase();
+                hiIdx = rawWords.findIndex((w) => w.toLowerCase().includes(hlNeedle));
+              }
+              if (hiIdx < 0) {
+                let bestScore = -1;
+                rawWords.forEach((w, wi) => {
+                  const clean = stripMarkers(w);
+                  const sc = clean.length + (clean === clean.toUpperCase() && /[A-Z]/.test(clean) ? 4 : 0);
+                  if (sc >= bestScore) { bestScore = sc; hiIdx = wi; }
+                });
+              }
+              if (hiIdx < 0) hiIdx = 0;
+              const cleanWords = rawWords.map(stripMarkers);
+              const beforeW = cleanWords.slice(0, hiIdx);
+              const heroWord = cleanWords[hiIdx] || "";
+              const afterW = cleanWords.slice(hiIdx + 1);
+              const stackHlSc = p.highlightScale != null ? Number(p.highlightScale) : 1.48;
+              const heroSz = Math.max(14, Math.min(Math.round(refDim * 0.30), Math.round(pSize * stackHlSc)));
+              let smallSz = Math.max(9, Math.round(pSize * 0.64));
+              const heroFont = `900 ${heroSz}px ${hlFam}`;
+              ctx2d.save();
+              ctx2d.font = heroFont;
+              ctx2d.textAlign = "center";
+              const heroMet = ctx2d.measureText(heroWord);
+              ctx2d.restore();
+              const heroW = heroMet.width;
+              const cxStack = bx + bw * 0.5;
+              const heroLeft = (typeof heroMet.actualBoundingBoxLeft === "number" && heroMet.actualBoundingBoxLeft > 0)
+                ? (cxStack - heroMet.actualBoundingBoxLeft)
+                : (cxStack - heroW * 0.5);
+              const heroRight = (typeof heroMet.actualBoundingBoxRight === "number" && heroMet.actualBoundingBoxRight > 0)
+                ? (cxStack + heroMet.actualBoundingBoxRight)
+                : (cxStack + heroW * 0.5);
+              const hasTop = beforeW.length > 0;
+              const hasBot = afterW.length > 0;
+              const gapY = Math.round((heroSz * 0.60 + smallSz * 0.12) * lineGapScale);
+              let heroYc = by + bh * 0.5;
+              if (hasTop && !hasBot) heroYc = by + bh * 0.5 + gapY * 0.36;
+              else if (!hasTop && hasBot) heroYc = by + bh * 0.5 - gapY * 0.36;
+              const drawStackText = (txt, xPos, yPos, fStr, clr, align) => {
+                ctx2d.save();
+                ctx2d.font = fStr;
+                ctx2d.textAlign = align;
+                ctx2d.textBaseline = "middle";
+                if (useStroke) {
+                  const svSh = ctx2d.shadowBlur;
+                  ctx2d.shadowBlur = 0;
+                  ctx2d.strokeText(txt, xPos, yPos);
+                  ctx2d.shadowBlur = svSh;
+                }
+                ctx2d.fillStyle = clr;
+                ctx2d.fillText(txt, xPos, yPos);
+                ctx2d.restore();
+              };
+              const fitSmallFont = (txt, maxAvailW) => {
+                let s = smallSz;
+                ctx2d.font = `700 ${s}px ${fam}`;
+                const mw = ctx2d.measureText(txt).width;
+                if (mw > maxAvailW && maxAvailW > 40) {
+                  s = Math.max(10, Math.floor(s * (maxAvailW / mw)));
+                }
+                return `700 ${s}px ${fam}`;
+              };
+              if (hasTop) {
+                const topStr = beforeW.join(" ");
+                const topF = fitSmallFont(topStr, Math.max(80, (vx + vw * 0.94) - heroLeft));
+                drawStackText(topStr, heroLeft, heroYc - gapY, topF, txtClr, "left");
+              }
+              drawStackText(heroWord, cxStack, heroYc, heroFont, hlClr, "center");
+              if (hasBot) {
+                const botStr = afterW.join(" ");
+                const botF = fitSmallFont(botStr, Math.max(80, heroRight - (vx + vw * 0.06)));
+                ctx2d.save();
+                ctx2d.font = botF;
+                const botW = ctx2d.measureText(botStr).width;
+                ctx2d.restore();
+                drawStackText(botStr, heroRight - botW, heroYc + gapY, botF, txtClr, "left");
+              }
+              ctx2d.restore();
+              ctx2d.restore();
+              return;
+            }
+          }
+          const drawRichLine = (line, yc, fStr, fSize, baseClr, isTitle = false) => {
+            const toks = getLineTokens(line, isTitle).map((tk) => ({ ...tk, text: String(tk.text || "").replace(/\*|==/g, "") }));
+            const meta = toks.map((tk) => {
+              const isHl = tk.mode === "mark" || tk.mode === "color";
+              const tkSize = (isTitle && isHl) ? hlPSize : fSize;
+              ctx2d.font = (isTitle && isHl) ? hlTitleFont : fStr;
+              const tw = ctx2d.measureText(tk.text).width;
+              const isMarkerPill = isTitle && isHl && styleType === "marker" && tk.text.trim().length > 0;
+              const padX = isMarkerPill ? Math.max(6, Math.round(tkSize * 0.18)) : 0;
+              const gapX = isMarkerPill ? Math.max(4, Math.round(tkSize * 0.12)) : 0;
+              return { tw, isMarkerPill, padX, gapX, slotW: tw + padX * 2 + gapX * 2 };
+            });
+            const totalW = meta.reduce((a, m) => a + m.slotW, 0);
+            let xCur = alignMode === "left" ? innerLeft : alignMode === "right" ? (innerRight - totalW) : (textCx - totalW * 0.5);
+            ctx2d.textAlign = "left";
+            toks.forEach((tk, ti) => {
+              const isHl = tk.mode === "mark" || tk.mode === "color";
+              const tkSize = (isTitle && isHl) ? hlPSize : fSize;
+              ctx2d.font = (isTitle && isHl) ? hlTitleFont : fStr;
+              const { tw, isMarkerPill, padX, gapX, slotW } = meta[ti];
+              const textX = xCur + gapX + padX;
+              const textY = isMarkerPill ? (yc + tkSize * 0.05) : yc;
+              if (isMarkerPill) {
+                ctx2d.save();
+                ctx2d.fillStyle = hlClr;
+                const boxX = xCur + gapX, boxW = tw + padX * 2, mh = tkSize * 1.16;
+                if (typeof ctx2d.roundRect === "function") {
+                  ctx2d.beginPath(); ctx2d.roundRect(boxX, yc - mh * 0.5, boxW, mh, 7 * uiScale); ctx2d.fill();
+                  ctx2d.clip();
+                  const mSheen = ctx2d.createLinearGradient(0, yc - mh * 0.5, 0, yc);
+                  mSheen.addColorStop(0, "rgba(255,255,255,0.42)");
+                  mSheen.addColorStop(1, "rgba(255,255,255,0)");
+                  ctx2d.fillStyle = mSheen;
+                  ctx2d.fillRect(boxX, yc - mh * 0.5, boxW, mh * 0.5);
+                } else ctx2d.fillRect(boxX, yc - mh * 0.5, boxW, mh);
+                ctx2d.restore();
+              }
+              ctx2d.save();
+              if (isTitle && isHl && styleType === "glow") {
+                ctx2d.shadowColor = hlClr;
+                ctx2d.shadowBlur = 20 * uiScale;
+                ctx2d.shadowOffsetY = 0;
+              } else if (isTitle && styleType === "shadow-3d") {
+                ctx2d.fillStyle = "#000000";
+                ctx2d.shadowBlur = 0;
+                ctx2d.fillText(tk.text, textX + 3 * uiScale, textY + 3 * uiScale);
+              }
+              if (isTitle && !isHl && styleType === "outline-mix") {
+                ctx2d.lineWidth = Math.max(1.5, tkSize * 0.08);
+                ctx2d.strokeStyle = baseClr;
+                ctx2d.strokeText(tk.text, textX, textY);
+              } else {
+                if (useStroke && !isMarkerPill) {
+                  const prevShB = ctx2d.shadowBlur;
+                  ctx2d.shadowBlur = 0;
+                  ctx2d.strokeText(tk.text, textX, textY);
+                  ctx2d.shadowBlur = prevShB;
+                }
+                if (isTitle && isHl && styleType === "gradient") {
+                  const gr = ctx2d.createLinearGradient(textX, textY - tkSize * 0.5, textX, textY + tkSize * 0.5);
+                  gr.addColorStop(0, "#ffffff");
+                  gr.addColorStop(0.55, hlClr);
+                  gr.addColorStop(1, accentClr);
+                  ctx2d.fillStyle = gr;
+                } else if (isMarkerPill) {
+                  ctx2d.fillStyle = "#0b0c10";
+                } else {
+                  ctx2d.fillStyle = isHl ? hlClr : baseClr;
+                }
+                ctx2d.fillText(tk.text, textX, textY);
+              }
+              if (isTitle && isHl && styleType === "underline-fx" && tk.text.trim()) {
+                ctx2d.fillStyle = hlClr;
+                ctx2d.fillRect(textX, textY + tkSize * 0.52, tw, Math.max(3, tkSize * 0.1));
+              }
+              ctx2d.restore();
+              xCur += slotW;
+            });
+          };
+
+          const totalTextH = titleLines.length * lineH + titleSubGap + subLines.length * subLineH;
+          let yCursor = by + (bh - totalTextH) * 0.5;
+          titleLines.forEach((line, idx) => {
+            drawRichLine(line, yCursor + (idx + 0.5) * lineH, titleFont, basePSize, txtClr, true);
+          });
+          if (styleType === "editorial" && titleLines.length) {
+            const barW = Math.min((bw - iconPad) * 0.55, Math.max(40, maxTitleW * 0.7)) * ease;
+            const barY = yCursor + titleLines.length * lineH + 2;
+            ctx2d.fillStyle = hlClr;
+            ctx2d.fillRect(textCx - barW * 0.5, barY, barW, 2.5);
+          }
+          if (subLines.length) {
+            yCursor += titleLines.length * lineH + titleSubGap + (styleType === "editorial" ? 4 : 0);
+            const subClr = p.textColor || ((isDarkDefault || bgOp <= 0.01) ? "#e5c17b" : "#3a2b10");
+            subLines.forEach((line, idx) => {
+              drawRichLine(line, yCursor + (idx + 0.5) * subLineH, subFont, subSize, subClr);
+            });
+          }
+          ctx2d.restore();
+          ctx2d.restore();
+          });
+          if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+            window.DynamicEngine.renderAt(ctx2d, vx, vy, vw, vh, t, "text");
+          }
+        }
+
+        
+        function drawBrandAndFinish(ctx2d, vx, vy, vw, vh, t) {
+          // 1. Hormozi Active-Word Captions
+          if (state.captionCues && state.captionCues.length) {
+            const cap = state.captionCues.find((c) => t >= c.start && t <= c.end);
+            if (cap && cap.words && cap.words.length) {
+              ctx2d.save();
+              const fSize = Math.max(14, Math.min(38, Math.round(vw * 0.056)));
+              ctx2d.font = `800 ${fSize}px Impact, Inter, sans-serif`;
+              ctx2d.textAlign = "center";
+              ctx2d.textBaseline = "middle";
+              const prog = Math.max(0, Math.min(0.999, (t - cap.start) / Math.max(0.1, cap.end - cap.start)));
+              const activeIdx = Math.floor(prog * cap.words.length);
+              const line = cap.words.join(" ");
+              const cy = vy + vh * 0.72;
+              ctx2d.lineWidth = Math.max(3, fSize * 0.16);
+              ctx2d.strokeStyle = "#000000";
+              ctx2d.shadowColor = "rgba(0,0,0,0.85)";
+              ctx2d.shadowBlur = 6;
+              // Draw word by word centered
+              const totalW = ctx2d.measureText(line).width;
+              let cursorX = vx + vw * 0.5 - totalW * 0.5;
+              const spaceW = ctx2d.measureText(" ").width;
+              cap.words.forEach((wd, wi) => {
+                const wdW = ctx2d.measureText(wd).width;
+                const wx = cursorX + wdW * 0.5;
+                ctx2d.strokeText(wd, wx, cy);
+                ctx2d.fillStyle = wi === activeIdx ? (state.capHighlight || "#e5c17b") : "#ffffff";
+                ctx2d.fillText(wd, wx, cy);
+                cursorX += wdW + spaceW;
+              });
+              ctx2d.restore();
+            }
+          }
+
+          // 2. Vignette
+          if (state.vignette > 0.01) {
+            ctx2d.save();
+            const grad = ctx2d.createRadialGradient(vx + vw * 0.5, vy + vh * 0.5, vw * 0.28, vx + vw * 0.5, vy + vh * 0.5, Math.max(vw, vh) * 0.72);
+            grad.addColorStop(0, "rgba(0,0,0,0)");
+            grad.addColorStop(1, `rgba(0,0,0,${state.vignette})`);
+            ctx2d.fillStyle = grad;
+            ctx2d.fillRect(vx, vy, vw, vh);
+            ctx2d.restore();
+          }
+
+          // 3. Channel Watermark
+          if (state.watermark && state.watermark.trim()) {
+            ctx2d.save();
+            const wmSize = Math.max(10, Math.round(vw * 0.032));
+            ctx2d.font = `700 ${wmSize}px Inter, sans-serif`;
+            ctx2d.fillStyle = "rgba(255,255,255,0.48)";
+            ctx2d.textAlign = "right";
+            ctx2d.textBaseline = "top";
+            ctx2d.fillText(state.watermark.trim(), vx + vw - 12, vy + 14);
+            ctx2d.restore();
+          }
+
+
+          // 5. Social Media Handles 1-by-1 Rotation in Empty Gaps
+          const socials = [];
+          if (state.socialIg) socials.push({ net: "ig", handle: state.socialIg, clr: "#ec4899" });
+          if (state.socialFb) socials.push({ net: "fb", handle: state.socialFb, clr: "#3b82f6" });
+          if (state.socialYt) socials.push({ net: "yt", handle: state.socialYt, clr: "#ef4444" });
+          if (socials.length) {
+            const hasFullBroll = state.brollCues.some((b) => t >= b.start && t <= b.end && (b.layout || "fullscreen") === "fullscreen" && b.mediaType !== "png");
+            const hasBottomPop = state.popupCues.some((p) => t >= p.start && t <= p.end && (p.position || "bottom") === "bottom");
+            if (!hasFullBroll && !hasBottomPop) {
+              const slotDur = 3.5;
+              const slotIdx = Math.floor(t / slotDur) % socials.length;
+              const slotT = t % slotDur;
+              const fade = slotT < 0.25 ? (slotT / 0.25) : slotT > (slotDur - 0.25) ? ((slotDur - slotT) / 0.25) : 1;
+              const item = socials[slotIdx];
+              ctx2d.save();
+              ctx2d.globalAlpha = Math.max(0, Math.min(1, fade));
+              const fSz = Math.max(10, Math.round(vw * 0.036));
+              ctx2d.font = `700 ${fSz}px Inter, sans-serif`;
+              const txtW = ctx2d.measureText(item.handle).width;
+              const iconR = fSz * 0.72;
+              const pw = txtW + iconR * 2 + 22;
+              const ph = fSz * 1.9;
+              const px = vx + (vw - pw) * 0.5;
+              const py = vy + vh * 0.87 - ph * 0.5;
+              const sBg = ctx2d.createLinearGradient(px, py, px, py + ph);
+              sBg.addColorStop(0, "rgba(28, 32, 48, 0.90)");
+              sBg.addColorStop(1, "rgba(10, 12, 20, 0.96)");
+              ctx2d.fillStyle = sBg;
+              if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(px, py, pw, ph, ph * 0.5); ctx2d.fill(); }
+              else ctx2d.fillRect(px, py, pw, ph);
+              const sBdr = ctx2d.createLinearGradient(px, py, px + pw, py + ph);
+              sBdr.addColorStop(0, "rgba(255,255,255,0.5)");
+              sBdr.addColorStop(0.5, item.clr);
+              sBdr.addColorStop(1, "rgba(255,255,255,0.2)");
+              ctx2d.strokeStyle = sBdr;
+              ctx2d.lineWidth = 1.6;
+              if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(px, py, pw, ph, ph * 0.5); ctx2d.stroke(); }
+
+              // Platform badge icon
+              const icx = px + 8 + iconR * 0.8;
+              const icy = py + ph * 0.5;
+              ctx2d.fillStyle = item.clr;
+              ctx2d.beginPath(); ctx2d.arc(icx, icy, iconR * 0.78, 0, Math.PI * 2); ctx2d.fill();
+              ctx2d.fillStyle = "#ffffff";
+              ctx2d.font = `800 ${Math.round(fSz * 0.75)}px Inter, sans-serif`;
+              ctx2d.textAlign = "center"; ctx2d.textBaseline = "middle";
+              ctx2d.fillText(item.net === "ig" ? "IG" : item.net === "fb" ? "f" : "▶", icx, icy + 0.5);
+
+              // Handle text
+              ctx2d.font = `700 ${fSz}px Inter, sans-serif`;
+              ctx2d.fillStyle = "#ffffff";
+              ctx2d.textAlign = "left";
+              ctx2d.fillText(item.handle, icx + iconR * 0.95 + 6, icy + 0.5);
+              ctx2d.restore();
+            }
+          }
+
+          // 4. Top Retention Progress Bar
+          if (state.topProgBar && state.duration > 0) {
+            const pct = Math.max(0, Math.min(1, t / state.duration));
+            ctx2d.save();
+            ctx2d.fillStyle = "rgba(255,255,255,0.16)";
+            ctx2d.fillRect(vx, vy, vw, 4);
+            const pGrad = ctx2d.createLinearGradient(vx, vy, vx + vw * pct, vy);
+            pGrad.addColorStop(0, "#0ea5e9");
+            pGrad.addColorStop(0.75, "#22f3ff");
+            pGrad.addColorStop(1, "#ffffff");
+            ctx2d.shadowColor = "rgba(0,229,255,0.65)";
+            ctx2d.shadowBlur = 8;
+            ctx2d.fillStyle = pGrad;
+            ctx2d.fillRect(vx, vy, vw * pct, 4);
+            ctx2d.restore();
+          }
+        }
+
+        
+        function drawPipSpeaker(ctx2d, vidEl, vx, vy, vw, vh, pipCue = null, activeAr = null, t = null) {
+          if (!vidEl || vidEl.readyState < 2) return null;
+          const brWinsShape = Boolean(pipCue && (pipCue.manualPip || pipCue.manualPipPos || pipCue.manualLayout) && (!(activeAr && activeAr.manualPip) || (Number(pipCue.manualPipAt || 0) >= Number(activeAr.manualPipAt || 0))));
+          const arShape = activeAr ? (activeAr.layout === "pip-circle" || activeAr.pipShape === "circle" ? "circle" : (activeAr.layout === "pip" || activeAr.pipShape === "rect" ? "rect" : "")) : "";
+          const brShape = pipCue ? (pipCue.layout === "pip-circle" || pipCue.pipShape === "circle" ? "circle" : (pipCue.layout === "pip" || pipCue.pipShape === "rect" ? "rect" : "")) : "";
+          const isCircle = brWinsShape && brShape ? (brShape === "circle") : (arShape ? (arShape === "circle") : (brShape === "circle"));
+          let pipAlpha = 1, pipAnimSc = 1;
+          if (pipCue && t != null) {
+            const uTrPip = getUnifiedBrollTransition(pipCue, t, vw, vh);
+            if (uTrPip && uTrPip.isTransitioning) {
+              const hasAdjPrev = state.brollCues.some((ob) => ob !== pipCue && Math.abs((ob.end || 0) - (pipCue.start || 0)) < 0.12 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
+              const k = uTrPip.inWin ? (hasAdjPrev ? 1 : uTrPip.ease) : uTrPip.outAlpha;
+              pipAlpha = Math.max(0, Math.min(1, k));
+              pipAnimSc = 0.86 + 0.14 * pipAlpha;
+              if (pipAlpha < 0.02) return null;
+            }
+          }
+          const brWinsPip = Boolean(pipCue && (pipCue.manualPip || pipCue.manualPipPos) && (!(activeAr && activeAr.manualPip) || (Number(pipCue.manualPipAt || 0) >= Number(activeAr.manualPipAt || 0))));
+          const prio = (brVal, arVal, defVal) => brWinsPip ? (brVal != null ? brVal : (arVal != null ? arVal : defVal)) : (arVal != null ? arVal : (brVal != null ? brVal : defVal));
+          const boxSc = Math.max(0.55, Math.min(1.75, Number(prio(pipCue ? pipCue.pipBoxScale : null, activeAr ? activeAr.pipBoxScale : null, activeAr && activeAr.scale ? activeAr.scale : 1)))) * pipAnimSc;
+          const isLandscapePip = vw > vh;
+          let pipW = vw * (isLandscapePip ? 0.19 : 0.27) * boxSc;
+          const maxPipH = vh * (isLandscapePip ? 0.38 : 0.32) * boxSc;
+          let pipH = isCircle ? pipW : Math.min(maxPipH, isLandscapePip ? (pipW * 0.90) : (pipW * 1.18));
+          if (isCircle) { const d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
+          const pipCueIsPip = Boolean(pipCue && (pipCue.layout === "pip" || pipCue.layout === "pip-circle" || ((pipCue.layout || "fullscreen") === "fullscreen" && pipCue.manualPipPos)));
+          const brPipX = (pipCueIsPip && typeof pipCue.pipX === "number") ? pipCue.pipX : (pipCueIsPip && typeof pipCue.xPct === "number" && (pipCue.manualPipPos || Math.abs(pipCue.xPct - 0.5) > 0.04) ? pipCue.xPct : null);
+          const brPipY = (pipCueIsPip && typeof pipCue.pipY === "number") ? pipCue.pipY : (pipCueIsPip && typeof pipCue.yPct === "number" && (pipCue.manualPipPos || Math.abs(pipCue.yPct - 0.5) > 0.04) ? pipCue.yPct : null);
+          const arPipX = (activeAr && typeof activeAr.pipX === "number") ? activeAr.pipX : null;
+          const arPipY = (activeAr && typeof activeAr.pipY === "number") ? activeAr.pipY : null;
+          const useX = prio(brPipX, arPipX, null);
+          const useY = prio(brPipY, arPipY, null);
+          const defPx = isLandscapePip ? (vx + vw - pipW - vw * 0.035) : (vx + vw - pipW - vw * 0.08);
+          const defPy = isLandscapePip ? (vy + vh - pipH - vh * 0.06) : (vy + vh * 0.095);
+          const px = useX != null ? (vx + useX * vw - pipW * 0.5) : defPx;
+          const py = useY != null ? (vy + useY * vh - pipH * 0.5) : defPy;
+          ctx2d.save();
+          ctx2d.globalAlpha *= pipAlpha;
+          ctx2d.shadowColor = "rgba(0,0,0,0.65)";
+          ctx2d.shadowBlur = 14;
+          ctx2d.shadowOffsetY = 4;
+          ctx2d.beginPath();
+          if (isCircle) {
+            ctx2d.arc(px + pipW * 0.5, py + pipH * 0.5, pipW * 0.5, 0, Math.PI * 2);
+          } else if (typeof ctx2d.roundRect === "function") {
+            ctx2d.roundRect(px, py, pipW, pipH, 12);
+          } else {
+            ctx2d.rect(px, py, pipW, pipH);
+          }
+          ctx2d.fillStyle = "#000";
+          ctx2d.fill();
+          ctx2d.shadowBlur = 0; ctx2d.shadowOffsetY = 0;
+          ctx2d.save();
+          ctx2d.clip();
+          const vw0 = vidEl.videoWidth || vidEl.width || pipW, vh0 = vidEl.videoHeight || vidEl.height || pipH;
+          const dRatio = pipW / pipH, vRatio = vw0 / vh0;
+          let sx = 0, sy = 0, sw = vw0, sh = vh0;
+          const isLandSrcPip = isLandscapePip && vw0 > vh0;
+          const defInY = isLandSrcPip ? 0.48 : 0.22;
+          const defInZoom = isLandSrcPip ? 1.55 : 1.0;
+          const inX = Number(prio(pipCue && typeof pipCue.pipInnerX === "number" ? pipCue.pipInnerX : null, activeAr && typeof activeAr.pipInnerX === "number" ? activeAr.pipInnerX : null, 0.5));
+          const rawInY = prio(pipCue && typeof pipCue.pipInnerY === "number" ? pipCue.pipInnerY : null, activeAr && typeof activeAr.pipInnerY === "number" ? activeAr.pipInnerY : null, null);
+          const inY = rawInY != null ? rawInY : defInY;
+          const hasExplicitPipZoom = (activeAr && activeAr.pipInnerZoom != null) || (pipCue && pipCue.pipInnerZoom != null);
+          const rawInZoom = Math.max(1.0, Number(prio(pipCue && pipCue.pipInnerZoom != null ? pipCue.pipInnerZoom : null, activeAr && activeAr.pipInnerZoom != null ? activeAr.pipInnerZoom : null, defInZoom)));
+          const inZoom = hasExplicitPipZoom ? rawInZoom : defInZoom;
+          if (vRatio > dRatio) { sw = vh0 * dRatio; sx = (vw0 - sw) * Math.max(0, Math.min(1, inX)); }
+          else { sh = vw0 / dRatio; sy = (vh0 - sh) * Math.max(0, Math.min(1, inY)); }
+          if (inZoom > 1.01) {
+            const nsw = sw / inZoom, nsh = sh / inZoom;
+            sx = Math.max(0, Math.min(vw0 - nsw, sx + (sw - nsw) * Math.max(0, Math.min(1, inX))));
+            sy = Math.max(0, Math.min(vh0 - nsh, sy + (sh - nsh) * Math.max(0, Math.min(1, inY))));
+            sw = nsw; sh = nsh;
+          }
+          ctx2d.drawImage(vidEl, sx, sy, sw, sh, px, py, pipW, pipH);
+          ctx2d.restore();
+          const bwPip = Number((activeAr && activeAr.pipBorderWidth != null) ? activeAr.pipBorderWidth : ((pipCue && pipCue.pipBorderWidth != null) ? pipCue.pipBorderWidth : (state.pipBorderWidth ?? 2.5)));
+          if (bwPip > 0) {
+            const pClr = (activeAr && activeAr.pipBorderColor) ? activeAr.pipBorderColor : ((pipCue && pipCue.pipBorderColor) ? pipCue.pipBorderColor : (state.pipBorderColor || "#ffffff"));
+            const pipGrad = ctx2d.createLinearGradient(px, py, px + pipW, py + pipH);
+            pipGrad.addColorStop(0, "#ffffff");
+            pipGrad.addColorStop(0.4, pClr);
+            pipGrad.addColorStop(0.7, "rgba(255,255,255,0.65)");
+            pipGrad.addColorStop(1, pClr);
+            ctx2d.shadowColor = hexToRgba(pClr, 0.42);
+            ctx2d.shadowBlur = 10;
+            ctx2d.strokeStyle = pipGrad;
+            ctx2d.lineWidth = bwPip;
+            ctx2d.stroke();
+          }
+          ctx2d.restore();
+          return { x: px, y: py, w: pipW, h: pipH, isCircle };
+        }
+
+        const GL_TRANS_MODE_MAP = {
+          "fade": 0, "dissolve": 0,
+          "slide": 1, "whip-pan": 2, "slide-left": 3, "slide-up": 4, "slide-down": 5,
+          "zoom": 6, "zoom-in": 6, "spin-zoom": 7,
+          "iris-circle": 8, "curtain": 9, "paper-roll": 10, "film-roll": 11, "paper-cut": 12,
+          "glitch": 13, "blur-in": 14, "flash": 15, "light-leak": 15, "bw-fade": 16
+        };
+        function getGlTransitionComposer() {
+          if (window._glTrComp !== undefined) return window._glTrComp;
+          try {
+            const cvs = document.createElement("canvas");
+            const gl = cvs.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false });
+            if (!gl) { window._glTrComp = null; return null; }
+            const vsSrc = `
+              attribute vec2 aPos;
+              attribute vec2 aTex;
+              varying vec2 vTex;
+              void main() {
+                gl_Position = vec4(aPos, 0.0, 1.0);
+                vTex = aTex;
+              }`;
+            const fsSrc = `
+              precision mediump float;
+              varying vec2 vTex;
+              uniform sampler2D uTexA;
+              uniform sampler2D uTexB;
+              uniform float uProg;
+              uniform float uDir;
+              uniform int uMode;
+              vec2 safeUv(vec2 uv) {
+                vec2 m = mod(uv, 2.0);
+                return vec2(m.x > 1.0 ? 2.0 - m.x : m.x, m.y > 1.0 ? 2.0 - m.y : m.y);
+              }
+              vec4 getA(vec2 uv) {
+                return texture2D(uTexA, safeUv(uv));
+              }
+              vec4 getB(vec2 uv) {
+                return texture2D(uTexB, safeUv(uv));
+              }
+              vec2 zoomUv(vec2 uv, float sc) { return (uv - 0.5) / max(0.01, sc) + 0.5; }
+              vec2 rotZoomUv(vec2 uv, float sc, float ang) {
+                vec2 d = uv - 0.5; float cs = cos(ang); float sn = sin(ang);
+                return vec2(d.x * cs - d.y * sn, d.x * sn + d.y * cs) / max(0.01, sc) + 0.5;
+              }
+              void main() {
+                float p = clamp(uProg, 0.0, 1.0);
+                vec4 col = vec4(0.0, 0.0, 0.0, 1.0);
+                if (uMode == 1) {
+                  col = (vTex.x + p < 1.0) ? getA(vTex + vec2(p, 0.0)) : getB(vTex - vec2(1.0 - p, 0.0));
+                } else if (uMode == 2) {
+                  float b = sin(p * 3.14159) * 0.016;
+                  vec4 acc = vec4(0.0);
+                  for (int i = -2; i <= 2; i++) {
+                    float ox = float(i) * b;
+                    vec2 uv = vTex + vec2(ox, 0.0);
+                    acc += (uv.x + p < 1.0) ? getA(uv + vec2(p, 0.0)) : getB(uv - vec2(1.0 - p, 0.0));
+                  }
+                  col = acc * 0.2;
+                } else if (uMode == 3) {
+                  col = (vTex.x - p > 0.0) ? getA(vTex - vec2(p, 0.0)) : getB(vTex + vec2(1.0 - p, 0.0));
+                } else if (uMode == 4) {
+                  col = (vTex.y - p > 0.0) ? getA(vTex - vec2(0.0, p)) : getB(vTex + vec2(0.0, 1.0 - p));
+                } else if (uMode == 5) {
+                  col = (vTex.y + p < 1.0) ? getA(vTex + vec2(0.0, p)) : getB(vTex - vec2(0.0, 1.0 - p));
+                } else if (uMode == 6) {
+                  col = mix(getA(zoomUv(vTex, 1.0 + 0.22 * p)), getB(zoomUv(vTex, 1.16 - 0.16 * p)), p);
+                } else if (uMode == 7) {
+                  col = mix(getA(zoomUv(vTex, 1.0 + 0.16 * p)), getB(rotZoomUv(vTex, 0.84 + 0.16 * p, (1.0 - p) * 0.22 * uDir)), p);
+                } else if (uMode == 8) {
+                  float dist = length(vTex - 0.5) / 0.72;
+                  float m = 1.0 - smoothstep(p - 0.025, p + 0.025, dist);
+                  col = mix(getA(vTex), getB(vTex), m);
+                } else if (uMode == 9) {
+                  float m = 1.0 - smoothstep(p * 0.5 - 0.015, p * 0.5 + 0.015, abs(vTex.x - 0.5));
+                  col = mix(getA(vTex), getB(vTex), m);
+                } else if (uMode == 10) {
+                  float m = 1.0 - smoothstep(p - 0.02, p + 0.02, 1.0 - vTex.y);
+                  col = mix(getA(vTex), getB(vTex), m);
+                } else if (uMode == 11) {
+                  float m = 1.0 - smoothstep(p - 0.02, p + 0.02, vTex.x);
+                  col = mix(getA(vTex), getB(vTex), m);
+                } else if (uMode == 12) {
+                  float d = (vTex.x + (1.0 - vTex.y) * 0.14) / 1.14;
+                  float m = 1.0 - smoothstep(p - 0.015, p + 0.015, d);
+                  col = mix(getA(vTex), getB(vTex), m);
+                } else if (uMode == 13) {
+                  float amt = sin(p * 3.14159) * 0.026;
+                  float sl = step(0.5, fract(sin(floor(vTex.y * 18.0) * 12.9898 + p * 40.0) * 43758.5453)) * 2.0 - 1.0;
+                  vec2 gUv = vTex + vec2(sl * amt, 0.0);
+                  vec4 cA = vec4(getA(gUv + vec2(amt, 0.0)).r, getA(gUv).g, getA(gUv - vec2(amt, 0.0)).b, 1.0);
+                  vec4 cB = vec4(getB(gUv - vec2(amt, 0.0)).r, getB(gUv).g, getB(gUv + vec2(amt, 0.0)).b, 1.0);
+                  col = mix(cA, cB, p);
+                } else if (uMode == 14) {
+                  float bA = p * 0.007; float bB = (1.0 - p) * 0.009;
+                  vec4 cA = (getA(vTex) + getA(vTex + vec2(bA, 0.0)) + getA(vTex - vec2(bA, 0.0)) + getA(vTex + vec2(0.0, bA)) + getA(vTex - vec2(0.0, bA))) * 0.2;
+                  vec4 cB = (getB(vTex) + getB(vTex + vec2(bB, 0.0)) + getB(vTex - vec2(bB, 0.0)) + getB(vTex + vec2(0.0, bB)) + getB(vTex - vec2(0.0, bB))) * 0.2;
+                  col = mix(cA, cB, p);
+                } else if (uMode == 15) {
+                  float pk = sin(p * 3.14159) * 0.58;
+                  col = mix(getA(vTex), getB(vTex), p) + vec4(pk, pk * 0.90, pk * 0.75, 0.0);
+                } else if (uMode == 16) {
+                  vec4 cA = getA(vTex); float lm = dot(cA.rgb, vec3(0.299, 0.587, 0.114));
+                  cA.rgb = mix(cA.rgb, vec3(lm), min(1.0, p * 1.4));
+                  col = mix(cA, getB(vTex), p);
+                } else {
+                  col = mix(getA(vTex), getB(vTex), p);
+                }
+                gl_FragColor = vec4(clamp(col.rgb, 0.0, 1.0), 1.0);
+              }`;
+            const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+            const prog = gl.createProgram();
+            gl.attachShader(prog, mk(gl.VERTEX_SHADER, vsSrc));
+            gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, fsSrc));
+            gl.linkProgram(prog);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { window._glTrComp = null; return null; }
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,0,0, 1,-1,1,0, -1,1,0,1, 1,1,1,1]), gl.STATIC_DRAW);
+            const mkTex = () => {
+              const t = gl.createTexture();
+              gl.bindTexture(gl.TEXTURE_2D, t);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+              return t;
+            };
+            window._glTrComp = { cvs, gl, prog, buf, texA: mkTex(), texB: mkTex() };
+            return window._glTrComp;
+          } catch { window._glTrComp = null; return null; }
+        }
+        function renderGlTransition(targetCtx, cA, cB, trName, prog, dir, cw, ch, boxRect = null) {
+          const comp = getGlTransitionComposer();
+          if (!comp) return false;
+          const { cvs, gl, prog: prg, buf, texA, texB } = comp;
+          let srcA = cA, srcB = cB, dx = 0, dy = 0, dw = cw, dh = ch;
+          if (boxRect && (boxRect.x > 1 || boxRect.y > 1 || Math.abs(boxRect.w - cw) > 2 || Math.abs(boxRect.h - ch) > 2)) {
+            const dpr = cA.width / Math.max(1, cw);
+            const bwPx = Math.max(2, Math.round(boxRect.w * dpr)), bhPx = Math.max(2, Math.round(boxRect.h * dpr));
+            const bxPx = Math.max(0, Math.round(boxRect.x * dpr)), byPx = Math.max(0, Math.round(boxRect.y * dpr));
+            if (!window._glCropA) window._glCropA = document.createElement("canvas");
+            if (!window._glCropB) window._glCropB = document.createElement("canvas");
+            if (window._glCropA.width !== bwPx || window._glCropA.height !== bhPx) { window._glCropA.width = bwPx; window._glCropA.height = bhPx; }
+            if (window._glCropB.width !== bwPx || window._glCropB.height !== bhPx) { window._glCropB.width = bwPx; window._glCropB.height = bhPx; }
+            window._glCropA.getContext("2d").drawImage(cA, bxPx, byPx, bwPx, bhPx, 0, 0, bwPx, bhPx);
+            window._glCropB.getContext("2d").drawImage(cB, bxPx, byPx, bwPx, bhPx, 0, 0, bwPx, bhPx);
+            srcA = window._glCropA; srcB = window._glCropB;
+            dx = boxRect.x; dy = boxRect.y; dw = boxRect.w; dh = boxRect.h;
+          }
+          if (cvs.width !== srcA.width || cvs.height !== srcA.height) { cvs.width = srcA.width; cvs.height = srcA.height; }
+          gl.viewport(0, 0, cvs.width, cvs.height);
+          gl.useProgram(prg);
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          const aPos = gl.getAttribLocation(prg, "aPos"), aTex = gl.getAttribLocation(prg, "aTex");
+          gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 16, 0);
+          gl.enableVertexAttribArray(aTex); gl.vertexAttribPointer(aTex, 2, gl.FLOAT, false, 16, 8);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texA);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcA);
+          gl.uniform1i(gl.getUniformLocation(prg, "uTexA"), 0);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcB);
+          gl.uniform1i(gl.getUniformLocation(prg, "uTexB"), 1);
+          gl.uniform1f(gl.getUniformLocation(prg, "uProg"), prog);
+          gl.uniform1f(gl.getUniformLocation(prg, "uDir"), dir);
+          gl.uniform1i(gl.getUniformLocation(prg, "uMode"), GL_TRANS_MODE_MAP[trName] ?? 0);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          targetCtx.drawImage(cvs, dx, dy, dw, dh);
+          return true;
+        }
+        function drawCompositeFrame(ctx2d, vidEl, w, h, t) {
+          ctx2d.fillStyle = "#000000";
+          ctx2d.fillRect(0, 0, w, h);
+          const activeBrolls = state.brollCues.filter((x) => t >= x.start && t <= x.end && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted)).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
+          const activeAr = getActiveArollClipAt(t);
+          const fCss = getColorFilterCss(state.colorGrade, activeAr, true);
+          const splitLay = (activeBrolls.find((x) => resolveMediaForCue(x) && (x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right")) || {}).layout || "";
+          const arIdxExp = activeAr ? Math.max(0, state.arollClips.indexOf(activeAr)) : 0;
+          const arZExp = getClipZ(activeAr, "aroll", arIdxExp);
+          const arDirectPip = Boolean(activeAr && (activeAr.layout === "pip" || activeAr.layout === "pip-circle"));
+          const renderItemsExp = [];
+          if (!arDirectPip) renderItemsExp.push({ kind: "aroll", z: arZExp });
+          activeBrolls.forEach((bc) => {
+            const bIdx = Math.max(0, state.brollCues.indexOf(bc));
+            renderItemsExp.push({ kind: "broll", bc, z: getClipZ(bc, "broll", bIdx) });
+          });
+          renderItemsExp.sort((a, b) => a.z - b.z);
+          let hasPip = null;
+          renderItemsExp.forEach((ri) => {
+            if (ri.kind === "aroll") {
+              drawArollOnCanvas(ctx2d, vidEl, activeAr || {}, 0, 0, w, h, getCameraScaleAt(t), fCss, splitLay, t);
+              return;
+            }
+            const bc = ri.bc;
+            const fo = resolveMediaForCue(bc);
+            if (fo) {
+              if ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha)) hasPip = bc;
+              drawMediaElement(ctx2d, fo, bc, 0, 0, w, h, t);
+            }
+          });
+          if (hasPip || arDirectPip) {
+            const pipArLock = hasPip ? (getActiveArollClipAt(Math.min(hasPip.end, Math.max(hasPip.start, t))) || activeAr) : activeAr;
+            if (fCss !== "none") ctx2d.filter = fCss;
+            drawPipSpeaker(ctx2d, vidEl, 0, 0, w, h, hasPip, pipArLock, t);
+            if (fCss !== "none") ctx2d.filter = "none";
+          }
+          drawPopups(ctx2d, 0, 0, w, h, t);
+          drawBrandAndFinish(ctx2d, 0, 0, w, h, t);
+        }
+
+        function getActiveArollClipAt(t) {
+          if (!state.arollClips || !state.arollClips.length) return null;
+          return state.arollClips.find((c) => t >= c.start - 0.03 && t <= c.end + 0.03) || null;
+        }
+        function renderOverlayAt(t) {
+          window._renderedBoxes = {};
+          state.brollCues.forEach((c, i) => { c._idx = i; });
+          state.popupCues.forEach((c, i) => { c._idx = i; });
+          const activeAr = getActiveArollClipAt(t);
+          const arSc = activeAr && activeAr.scale ? Number(activeAr.scale) : 1;
+          const arRot = activeAr && activeAr.rotate ? Number(activeAr.rotate) : 0;
+          const arFlip = activeAr && activeAr.flipH ? -1 : 1;
+          const arOp = activeAr && activeAr.opacity != null ? Number(activeAr.opacity) : 1;
+          const arSpd = activeAr && activeAr.speed ? Number(activeAr.speed) : 1;
+          const arVol = activeAr && activeAr.volume != null ? Number(activeAr.volume) : 1;
+          if (Math.abs((mainVideo.playbackRate || 1) - arSpd) > 0.01) { try { mainVideo.playbackRate = arSpd; } catch {} }
+          const rawTargetVol = Math.max(0, arVol * (state.voiceVol != null ? Number(state.voiceVol) : 1));
+          mainVideo.muted = rawTargetVol <= 0.001;
+          if (previewVoiceGain) {
+            if (Math.abs(previewVoiceGain.gain.value - rawTargetVol) > 0.02) previewVoiceGain.gain.value = rawTargetVol;
+            if (Math.abs((mainVideo.volume ?? 1) - 1) > 0.02) { try { mainVideo.volume = 1; } catch {} }
+          } else {
+            const clampedVol = Math.min(1, rawTargetVol);
+            if (Math.abs((mainVideo.volume ?? 1) - clampedVol) > 0.02) { try { mainVideo.volume = clampedVol; } catch {} }
+          }
+          const camSc = getCameraScaleAt(t) * arSc;
+          const prevSplit = (state.brollCues.find((x) => t >= x.start && t <= x.end && resolveMediaForCue(x) && (x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right")) || {}).layout || "";
+          const activeBrollsPre = state.brollCues.filter((x) => { const h = getBrollTransHalf(x); return t >= x.start - h && t <= x.end + h && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted); });
+          const arZ = getClipZ(activeAr, "aroll", 0);
+          const fCssCheck = getColorFilterCss(state.colorGrade, activeAr, true);
+          const hasArKfs = Boolean(activeAr && Array.isArray(activeAr.keyframes) && activeAr.keyframes.length > 0);
+          const hasArCropFlag = Boolean(activeAr && (activeAr.cropT || activeAr.cropB || activeAr.cropL || activeAr.cropR));
+          const ratioOverride = Boolean($("previewRatioSel") && $("previewRatioSel").value !== "auto");
+          const hasUnifiedTransPrev = activeBrollsPre.some((bc) => {
+            const fo = resolveMediaForCue(bc);
+            if (!fo) return false;
+            const bLay = bc.layout || "fullscreen";
+            const isOvGfx = bLay === "overlay" || (!bc.manualLayout && fo.isImage && (bc.mediaType === "png" || fo.hasAlpha) && !bLay.startsWith("split-") && bLay !== "pip" && bLay !== "pip-circle");
+            if (isOvGfx || bLay === "pip" || bLay === "pip-circle") return false;
+            const h = getBrollTransHalf(bc);
+            if (h > 0.01 && ((t >= bc.start - h && t <= bc.start + h) || (t >= bc.end - h && t <= bc.end + h))) return true;
+            const ut = getUnifiedBrollTransition(bc, t, 100, 100);
+            return Boolean(ut && ut.isTransitioning);
+          });
+          const arHasBrollJoin = Boolean(activeAr && state.brollCues.some((bc) => resolveMediaForCue(bc) && (Math.abs((bc.end || 0) - (activeAr.start || 0)) < 0.45 || Math.abs((bc.start || 0) - (activeAr.start || 0)) < 0.45)));
+          const arTransDur = 0.34;
+          const prevArForCut = (activeAr && !arHasBrollJoin && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0 && activeAr.start > 0.05)
+            ? getActiveArollClipAt(Math.max(0, activeAr.start - 0.04))
+            : null;
+          const hasArCutTrans = Boolean(prevArForCut && prevArForCut !== activeAr && t >= activeAr.start && t <= activeAr.start + arTransDur);
+          const cw = overlayCanvas.clientWidth || overlayCanvas.getBoundingClientRect().width;
+          const ch = overlayCanvas.clientHeight || overlayCanvas.getBoundingClientRect().height;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          const needCanvasAroll = Boolean((mainVideo && mainVideo.readyState >= 2) || hasUnifiedTransPrev || hasArCutTrans || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
+          mainVideo.style.transformOrigin = "center center";
+          let effArOp = arOp;
+          let arTrDx = 0, arTrDy = 0, arTrSc = 1;
+          if (!hasArCutTrans && activeAr && !arHasBrollJoin && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0) {
+            if (t >= activeAr.start && t <= activeAr.start + arTransDur) {
+              const u = Math.max(0, Math.min(1, (t - activeAr.start) / arTransDur));
+              const e = u * u * u * (u * (u * 6 - 15) + 10);
+              const atr = activeAr.transition;
+              if (atr === "fade" || atr === "dissolve" || atr === "flash") effArOp *= e;
+              else if (atr === "slide" || atr === "whip-pan") arTrDx = (1 - e) * 100;
+              else if (atr === "slide-left") arTrDx = -(1 - e) * 100;
+              else if (atr === "slide-up") arTrDy = (1 - e) * 100;
+              else if (atr === "slide-down") arTrDy = -(1 - e) * 100;
+              else if (atr === "zoom") { effArOp *= e; arTrSc = 0.85 + 0.15 * e; }
+            }
+          }
+          mainVideo.style.opacity = needCanvasAroll ? "0" : String(effArOp);
+          const hasManualArPosPrev = Boolean(activeAr && activeAr.manualPos);
+          const safeArXPrev = (activeAr && typeof activeAr.xPct === "number" && (hasManualArPosPrev || Math.abs(activeAr.xPct - 0.5) > 0.06)) ? activeAr.xPct : 0.5;
+          const safeArYPrev = (activeAr && typeof activeAr.yPct === "number" && (hasManualArPosPrev || Math.abs(activeAr.yPct - 0.5) > 0.06)) ? activeAr.yPct : 0.5;
+          const arDx = activeAr ? (safeArXPrev - 0.5) * 100 : 0;
+          const arDy = activeAr ? (safeArYPrev - 0.5) * 100 : 0;
+          const xforms = [];
+          const totArDx = arDx + arTrDx, totArDy = arDy + arTrDy, totArSc = camSc * arTrSc;
+          if (!prevSplit && (Math.abs(totArDx) > 0.1 || Math.abs(totArDy) > 0.1)) xforms.push(`translate(${totArDx.toFixed(2)}%, ${totArDy.toFixed(2)}%)`);
+          if (!prevSplit && Math.abs(totArSc - 1) > 0.001) xforms.push(`scale(${totArSc.toFixed(4)})`);
+          if (!prevSplit && arFlip < 0) xforms.push("scaleX(-1)");
+          if (!prevSplit && arRot) xforms.push(`rotate(${arRot}deg)`);
+          mainVideo.style.transform = xforms.join(" ");
+          const arMsk = activeAr && activeAr.mask ? activeAr.mask : "none";
+          const arCt = activeAr ? (Number(activeAr.cropT) || 0) : 0;
+          const arCb = activeAr ? (Number(activeAr.cropB) || 0) : 0;
+          const arCl = activeAr ? (Number(activeAr.cropL) || 0) : 0;
+          const arCr = activeAr ? (Number(activeAr.cropR) || 0) : 0;
+          const hasArCrop = arCt || arCb || arCl || arCr;
+          if (arMsk === "circle") mainVideo.style.clipPath = "circle(45% at 50% 50%)";
+          else if (arMsk === "rounded") mainVideo.style.clipPath = `inset(${Math.max(2, arCt)}% ${Math.max(2, arCr)}% ${Math.max(2, arCb)}% ${Math.max(2, arCl)}% round 18px)`;
+          else if (arMsk === "pill") mainVideo.style.clipPath = `inset(${Math.max(2, arCt)}% ${Math.max(2, arCr)}% ${Math.max(2, arCb)}% ${Math.max(2, arCl)}% round 999px)`;
+          else if (arMsk === "diamond") mainVideo.style.clipPath = "polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%)";
+          else if (arMsk === "split-left") mainVideo.style.clipPath = "inset(0 50% 0 0)";
+          else if (arMsk === "split-right") mainVideo.style.clipPath = "inset(0 0 0 50%)";
+          else if (arMsk === "split-up") mainVideo.style.clipPath = "inset(0 0 50% 0)";
+          else if (arMsk === "split-down") mainVideo.style.clipPath = "inset(50% 0 0 0)";
+          else if (hasArCrop) mainVideo.style.clipPath = `inset(${arCt}% ${arCr}% ${arCb}% ${arCl}%)`;
+          else mainVideo.style.clipPath = "";
+          const fCssPrev = getColorFilterCss(state.colorGrade, activeAr, true);
+          mainVideo.style.filter = fCssPrev;
+          const tw = Math.max(1, Math.round(cw * dpr));
+          const th = Math.max(1, Math.round(ch * dpr));
+          if (overlayCanvas.width !== tw || overlayCanvas.height !== th) {
+            overlayCanvas.width = tw;
+            overlayCanvas.height = th;
+          }
+          oCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          oCtx.clearRect(0, 0, cw, ch);
+          const box = getRenderedVideoBox(cw, ch);
+          const activeBrolls = activeBrollsPre.sort((a, b) => getClipZ(a, "broll", a._idx || 0) - getClipZ(b, "broll", b._idx || 0));
+          const b = activeBrolls[0] || null;
+          let hasPip = null;
+          const renderItems = [];
+          if (needCanvasAroll) renderItems.push({ kind: "aroll", z: arZ });
+          activeBrolls.forEach((bc) => renderItems.push({ kind: "broll", bc, z: getClipZ(bc, "broll", bc._idx || 0) }));
+          renderItems.sort((a, b) => a.z - b.z);
+          const arDirectPipPrev = Boolean(activeAr && (activeAr.layout === "pip" || activeAr.layout === "pip-circle"));
+          const isBgSceneCue = (bc) => {
+            const fo = resolveMediaForCue(bc);
+            if (!fo) return false;
+            const bLay = bc.layout || "fullscreen";
+            const isOvGfx = bLay === "overlay" || (!bc.manualLayout && fo.isImage && (bc.mediaType === "png" || fo.hasAlpha) && !bLay.startsWith("split-") && bLay !== "pip" && bLay !== "pip-circle");
+            return !isOvGfx;
+          };
+          const transSceneCue = activeBrolls.find((bc) => {
+            if (!isBgSceneCue(bc)) return false;
+            const h = getBrollTransHalf(bc);
+            if (h <= 0.01) return false;
+            const hasAdjNext = state.brollCues.some((ob) => ob !== bc && Math.abs((ob.start || 0) - (bc.end || 0)) < 0.14 && resolveMediaForCue(ob));
+            const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bc && Math.abs((ob.end || 0) - (bc.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
+            const inW = !hasAdjShortPrev && t >= bc.start - h && t <= bc.start + h;
+            const outW = !hasAdjNext && t >= bc.end - h && t <= bc.end + h;
+            return inW || outW;
+          });
+          const renderSceneSnapshot = (targetCtx, tSample, liveTime, skipPip = false) => {
+            const prevSuppress = window._suppressSceneTrans;
+            window._suppressSceneTrans = true;
+            try {
+              const sAr = getActiveArollClipAt(tSample) || activeAr;
+              const sArZ = getClipZ(sAr, "aroll", 0);
+              const sFCss = getColorFilterCss(state.colorGrade, sAr, true);
+              const sBrolls = state.brollCues.filter((x) => isBgSceneCue(x) && tSample >= x.start && tSample <= x.end && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted))
+                .sort((a, b) => getClipZ(a, "broll", a._idx || 0) - getClipZ(b, "broll", b._idx || 0));
+              const sSplitCue = sBrolls.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right") || null;
+              const sSplit = sSplitCue ? sSplitCue.layout : "";
+              let effSAr = sAr;
+              if (sSplitCue && sAr && typeof sAr.splitInnerX !== "number" && typeof sSplitCue.splitInnerX === "number") {
+                effSAr = { ...sAr, splitInnerX: sSplitCue.splitInnerX, splitInnerY: sSplitCue.splitInnerY, splitInnerZoom: sSplitCue.splitInnerZoom };
+              }
+              const sItems = [{ kind: "aroll", z: sArZ }];
+              sBrolls.forEach((bc) => sItems.push({ kind: "broll", bc, z: getClipZ(bc, "broll", bc._idx || 0) }));
+              sItems.sort((a, b) => a.z - b.z);
+              let sPip = null;
+              const sArDirectPip = Boolean(sAr && (sAr.layout === "pip" || sAr.layout === "pip-circle"));
+              sItems.forEach((ri) => {
+                if (ri.kind === "aroll") {
+                  if (!sArDirectPip) drawArollOnCanvas(targetCtx, mainVideo, effSAr, box.x, box.y, box.w, box.h, getCameraScaleAt(liveTime), sFCss, sSplit, liveTime);
+                  return;
+                }
+                const bc = ri.bc;
+                const fo = resolveMediaForCue(bc);
+                if (fo && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha))) sPip = bc;
+                if (fo && !fo.isImage && fo.videoEl) {
+                  if (!mainVideo.paused && fo.videoEl.paused) fo.videoEl.play().catch(() => {});
+                  if (mainVideo.paused && fo.videoEl.readyState >= 2) {
+                    const spd = Number(bc.speed) || 1;
+                    const inPt = Number(bc.inPoint) || 0;
+                    fo.videoEl.playbackRate = spd;
+                    const targetBt = (inPt + Math.max(0, liveTime - bc.start) * spd) % (fo.videoEl.duration || 5);
+                    if (!window._isScrubbingTimeline && !fo.videoEl.seeking && Math.abs(fo.videoEl.currentTime - targetBt) > 0.12) {
+                      try { fo.videoEl.currentTime = Math.max(0, targetBt); } catch {}
+                    }
+                  }
+                }
+                if (fo) drawMediaElement(targetCtx, fo, bc, box.x, box.y, box.w, box.h, liveTime);
+              });
+              if (!skipPip && (sPip || sArDirectPip)) {
+                drawPipSpeaker(targetCtx, mainVideo, box.x, box.y, box.w, box.h, sPip, sAr, liveTime);
+              }
+            } finally {
+              window._suppressSceneTrans = prevSuppress;
+            }
+          };
+
+          if (!transSceneCue && hasArCutTrans && needCanvasAroll) {
+            const uAr = Math.max(0, Math.min(1, (t - activeAr.start) / arTransDur));
+            const easeAr = uAr * uAr * uAr * (uAr * (uAr * 6 - 15) + 10);
+            if (!window._sceneCvsA) window._sceneCvsA = document.createElement("canvas");
+            if (!window._sceneCvsB) window._sceneCvsB = document.createElement("canvas");
+            const cA = window._sceneCvsA, cB = window._sceneCvsB;
+            if (cA.width !== tw || cA.height !== th) { cA.width = tw; cA.height = th; }
+            if (cB.width !== tw || cB.height !== th) { cB.width = tw; cB.height = th; }
+            const xA = cA.getContext("2d"), xB = cB.getContext("2d");
+            xA.setTransform(dpr, 0, 0, dpr, 0, 0); xA.clearRect(0, 0, cw, ch);
+            renderSceneSnapshot(xA, Math.max(0, activeAr.start - 0.04), t, false);
+            xB.setTransform(dpr, 0, 0, dpr, 0, 0); xB.clearRect(0, 0, cw, ch);
+            renderSceneSnapshot(xB, Math.min(state.duration || activeAr.end, activeAr.start + 0.04), t, false);
+            if (!renderGlTransition(oCtx, cA, cB, activeAr.transition, easeAr, 1, cw, ch, box)) {
+              oCtx.drawImage(cA, 0, 0, cw, ch);
+              oCtx.save(); oCtx.globalAlpha = easeAr; oCtx.drawImage(cB, 0, 0, cw, ch); oCtx.restore();
+            }
+          } else if (transSceneCue && needCanvasAroll) {
+            const h = getBrollTransHalf(transSceneCue);
+            const inJoin = t >= transSceneCue.start - h && t <= transSceneCue.start + h;
+            const joinT = inJoin ? transSceneCue.start : transSceneCue.end;
+            const tA = Math.max(0, joinT - 0.02);
+            const tB = Math.min(state.duration || joinT + 1, joinT + 0.02);
+            const u = Math.max(0, Math.min(1, (t - (joinT - h)) / (2 * h)));
+            const ease = u * u * u * (u * (u * 6 - 15) + 10);
+            const tr = transSceneCue.transition || "fade";
+            if (!window._sceneCvsA) window._sceneCvsA = document.createElement("canvas");
+            if (!window._sceneCvsB) window._sceneCvsB = document.createElement("canvas");
+            const cA = window._sceneCvsA, cB = window._sceneCvsB;
+            if (cA.width !== tw || cA.height !== th) { cA.width = tw; cA.height = th; }
+            if (cB.width !== tw || cB.height !== th) { cB.width = tw; cB.height = th; }
+            const xA = cA.getContext("2d"), xB = cB.getContext("2d");
+            const bLayTr = transSceneCue.layout || "fullscreen";
+            const foTr = resolveMediaForCue(transSceneCue);
+            const hasPipSwap = Boolean(foTr && ((bLayTr === "pip" || bLayTr === "pip-circle") || (bLayTr === "fullscreen" && transSceneCue.mediaType !== "png" && !foTr.hasAlpha)));
+            const isBlendTr = ["fade", "dissolve", "zoom", "zoom-in", "spin-zoom", "blur-in", "glitch", "flash", "light-leak", "bw-fade"].includes(tr);
+            const seqPipHandoff = hasPipSwap && isBlendTr;
+            xA.setTransform(dpr, 0, 0, dpr, 0, 0); xA.clearRect(0, 0, cw, ch);
+            renderSceneSnapshot(xA, tA, t, seqPipHandoff && !inJoin);
+            xB.setTransform(dpr, 0, 0, dpr, 0, 0); xB.clearRect(0, 0, cw, ch);
+            renderSceneSnapshot(xB, tB, t, seqPipHandoff && inJoin);
+
+            const drawSceneLayer = (cvs, dx, dy, sc, alpha, rotDeg, blurPx, clipFn) => {
+              oCtx.save();
+              oCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+              if (blurPx > 0.2) oCtx.filter = `blur(${blurPx.toFixed(1)}px)`;
+              if (clipFn) clipFn(oCtx);
+              if (dx || dy) oCtx.translate(dx, dy);
+              if (sc !== 1 || rotDeg) {
+                const cx = box.x + box.w * 0.5, cy = box.y + box.h * 0.5;
+                oCtx.translate(cx, cy);
+                if (rotDeg) oCtx.rotate((rotDeg * Math.PI) / 180);
+                if (sc !== 1) oCtx.scale(sc, sc);
+                oCtx.translate(-cx, -cy);
+              }
+              oCtx.drawImage(cvs, 0, 0, cw, ch);
+              oCtx.restore();
+            };
+
+            const dir = inJoin ? 1 : -1;
+            const mult = tr === "whip-pan" ? 1.15 : 1.0;
+            if (seqPipHandoff) {
+              const q5 = (v) => { const c = Math.max(0, Math.min(1, v)); return c * c * c * (c * (c * 6 - 15) + 10); };
+              const bgEase = inJoin ? q5(u / 0.65) : q5((u - 0.35) / 0.65);
+              const pipEase = inJoin ? q5((u - 0.65) / 0.35) : q5(1 - u / 0.35);
+              if (!renderGlTransition(oCtx, cA, cB, tr, bgEase, dir, cw, ch, box)) {
+                drawSceneLayer(cA, 0, 0, 1, 1 - bgEase, 0, 0, null);
+                drawSceneLayer(cB, 0, 0, 1, bgEase, 0, 0, null);
+              }
+              if (pipEase >= 0.02) {
+                oCtx.save();
+                oCtx.globalAlpha = pipEase;
+                const prevSupPip = window._suppressSceneTrans;
+                window._suppressSceneTrans = true;
+                try {
+                  const sArPip = getActiveArollClipAt(inJoin ? tB : tA) || activeAr;
+                  drawPipSpeaker(oCtx, mainVideo, box.x, box.y, box.w, box.h, transSceneCue, sArPip, t);
+                } finally { window._suppressSceneTrans = prevSupPip; }
+                oCtx.restore();
+              }
+            } else if (renderGlTransition(oCtx, cA, cB, tr, ease, dir, cw, ch, box)) {
+              // Rendered cleanly via unified WebGL GL-Transition shader
+            } else if (tr === "slide" || tr === "whip-pan") {
+              drawSceneLayer(cA, -ease * box.w * mult, 0, 1, 1, 0, 0, null);
+              drawSceneLayer(cB, (1 - ease) * box.w * mult, 0, 1, 1, 0, 0, null);
+            } else if (tr === "slide-left") {
+              drawSceneLayer(cA, ease * box.w, 0, 1, 1, 0, 0, null);
+              drawSceneLayer(cB, -(1 - ease) * box.w, 0, 1, 1, 0, 0, null);
+            } else if (tr === "slide-up") {
+              drawSceneLayer(cA, 0, -ease * box.h, 1, 1, 0, 0, null);
+              drawSceneLayer(cB, 0, (1 - ease) * box.h, 1, 1, 0, 0, null);
+            } else if (tr === "slide-down") {
+              drawSceneLayer(cA, 0, ease * box.h, 1, 1, 0, 0, null);
+              drawSceneLayer(cB, 0, -(1 - ease) * box.h, 1, 1, 0, 0, null);
+            } else if (tr === "zoom" || tr === "zoom-in" || tr === "spin-zoom") {
+              const rot = tr === "spin-zoom" ? ((1 - ease) * 12 * dir) : 0;
+              drawSceneLayer(cA, 0, 0, 1 + 0.14 * ease, 1 - ease, 0, 0, null);
+              drawSceneLayer(cB, 0, 0, 0.86 + 0.14 * ease, ease, rot, 0, null);
+            } else if (tr === "curtain" || tr === "paper-roll" || tr === "film-roll" || tr === "paper-cut" || tr === "iris-circle") {
+              drawSceneLayer(cA, 0, 0, 1, 1, 0, 0, null);
+              drawSceneLayer(cB, 0, 0, 1, 1, 0, tr === "film-roll" ? (1 - ease) * 6 : 0, (ctx) => {
+                ctx.beginPath();
+                if (tr === "iris-circle") ctx.arc(box.x + box.w * 0.5, box.y + box.h * 0.5, Math.hypot(box.w, box.h) * 0.55 * ease, 0, Math.PI * 2);
+                else if (tr === "curtain") { const w2 = box.w * ease; ctx.rect(box.x + (box.w - w2) * 0.5, box.y, w2, box.h); }
+                else if (tr === "paper-roll") ctx.rect(box.x, box.y, box.w, box.h * ease);
+                else if (tr === "film-roll") ctx.rect(box.x, box.y, box.w * ease, box.h);
+                else {
+                  const p = ease * 1.12;
+                  ctx.moveTo(box.x, box.y); ctx.lineTo(box.x + box.w * Math.min(1, p), box.y);
+                  ctx.lineTo(box.x + box.w * Math.max(0, Math.min(1, p - 0.12)), box.y + box.h); ctx.lineTo(box.x, box.y + box.h);
+                  ctx.closePath();
+                }
+                ctx.clip();
+              });
+            } else if (tr === "glitch") {
+              const jit = Math.sin(u * 38) * (1 - u) * box.w * 0.025;
+              drawSceneLayer(cA, -jit, 0, 1, 1 - ease, 0, 0, null);
+              drawSceneLayer(cB, jit, 0, 1, ease, 0, 0, null);
+            } else if (tr === "blur-in") {
+              drawSceneLayer(cA, 0, 0, 1, 1 - ease, 0, ease * 8, null);
+              drawSceneLayer(cB, 0, 0, 1, ease, 0, (1 - ease) * 10, null);
+            } else {
+              drawSceneLayer(cA, 0, 0, 1, 1 - ease, 0, 0, null);
+              drawSceneLayer(cB, 0, 0, 1, ease, 0, 0, null);
+              if (tr === "flash" || tr === "light-leak") {
+                const peak = Math.sin(u * Math.PI);
+                oCtx.save();
+                oCtx.fillStyle = tr === "light-leak" ? `rgba(255,196,96,${(peak * 0.55).toFixed(2)})` : `rgba(255,255,255,${(peak * 0.65).toFixed(2)})`;
+                oCtx.fillRect(box.x, box.y, box.w, box.h);
+                oCtx.restore();
+              }
+            }
+            // Draw floating PNG / overlay items on top of the unified scene transition
+            activeBrolls.filter((bc) => !isBgSceneCue(bc)).forEach((bc) => {
+              const fo = resolveMediaForCue(bc);
+              if (fo) drawMediaElement(oCtx, fo, bc, box.x, box.y, box.w, box.h, t);
+            });
+          } else {
+            renderItems.forEach((ri) => {
+              if (ri.kind === "aroll") {
+                if (!arDirectPipPrev) drawArollOnCanvas(oCtx, mainVideo, activeAr, box.x, box.y, box.w, box.h, getCameraScaleAt(t), fCssPrev, prevSplit, t);
+                return;
+              }
+              const bc = ri.bc;
+              const fo = resolveMediaForCue(bc);
+              if (fo && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha))) {
+                if (!hasPip || (t >= bc.start && t <= bc.end)) hasPip = bc;
+              }
+              if (fo && !fo.isImage && fo.videoEl) {
+                if (!mainVideo.paused && fo.videoEl.paused) fo.videoEl.play().catch(() => {});
+                if (mainVideo.paused && fo.videoEl.readyState >= 2) {
+                  const spd = Number(bc.speed) || 1;
+                  const inPt = Number(bc.inPoint) || 0;
+                  fo.videoEl.playbackRate = spd;
+                  const targetBt = (inPt + (t - bc.start) * spd) % (fo.videoEl.duration || 5);
+                  if (!window._isScrubbingTimeline && !fo.videoEl.seeking && Math.abs(fo.videoEl.currentTime - targetBt) > 0.12) {
+                    try { fo.videoEl.currentTime = Math.max(0, targetBt); } catch {}
+                  }
+                }
+                drawMediaElement(oCtx, fo, bc, box.x, box.y, box.w, box.h, t);
+              } else if (fo && fo.isImage) {
+                drawMediaElement(oCtx, fo, bc, box.x, box.y, box.w, box.h, t);
+              }
+            });
+            if (!activeBrolls.some((bc) => { const f = resolveMediaForCue(bc); return f && !f.isImage; })) {
+              state.brollFiles.forEach((bf) => { if (bf.videoEl && !bf.videoEl.paused) bf.videoEl.pause(); });
+            }
+            if (hasPip || arDirectPipPrev) {
+              const pipBox = drawPipSpeaker(oCtx, mainVideo, box.x, box.y, box.w, box.h, hasPip, activeAr, t);
+              if (pipBox && activeAr) {
+                const arI = state.arollClips.indexOf(activeAr);
+                if (arI >= 0) window._renderedBoxes[`aroll_${arI}`] = pipBox;
+              }
+            }
+          }
+
+          const firstMissing = activeBrolls.find((bc) => !resolveMediaForCue(bc));
+          if (firstMissing) {
+            oCtx.save();
+            oCtx.fillStyle = "rgba(18, 18, 24, 0.85)";
+            oCtx.strokeStyle = "#e5c17b";
+            oCtx.lineWidth = 1.5;
+            const pw = Math.min(box.w * 0.86, 220), ph = 42;
+            const px = box.x + (box.w - pw) * 0.5, py = box.y + box.h * 0.14;
+            if (typeof oCtx.roundRect === "function") { oCtx.beginPath(); oCtx.roundRect(px, py, pw, ph, 8); oCtx.fill(); oCtx.stroke(); }
+            else { oCtx.fillRect(px, py, pw, ph); oCtx.strokeRect(px, py, pw, ph); }
+            oCtx.fillStyle = "#e5c17b";
+            oCtx.font = "700 11px Inter, sans-serif";
+            oCtx.textAlign = "center"; oCtx.textBaseline = "middle";
+            oCtx.fillText(`Media #${firstMissing.brollIndex || 1} [${firstMissing.mediaType || "video"}]`, px + pw * 0.5, py + 14);
+            oCtx.fillStyle = "#a1a1aa";
+            oCtx.font = "500 9px Inter, sans-serif";
+            oCtx.fillText("Upload in Media to preview", px + pw * 0.5, py + 29);
+            oCtx.restore();
+          }
+          drawPopups(oCtx, box.x, box.y, box.w, box.h, t);
+          drawBrandAndFinish(oCtx, box.x, box.y, box.w, box.h, t);
+
+          /* Pure preview frame — no HUD tag clutter over video */
+          if (state.selectedCue) {
+            const { kind, idx } = state.selectedCue;
+            const rb = window._renderedBoxes && window._renderedBoxes[`${kind}_${idx}`];
+            if (rb) {
+              drawSelectionOutline(oCtx, rb.x, rb.y, rb.w, rb.h, rb.isCircle);
+              if (window._previewCropMode && !rb.isCircle) {
+                oCtx.save();
+                oCtx.fillStyle = "#00e5ff";
+                const cx = rb.x + rb.w * 0.5, cy = rb.y + rb.h * 0.5;
+                oCtx.fillRect(cx - 16, rb.y - 2, 32, 5);
+                oCtx.fillRect(cx - 16, rb.y + rb.h - 3, 32, 5);
+                oCtx.fillRect(rb.x - 2, cy - 16, 5, 32);
+                oCtx.fillRect(rb.x + rb.w - 3, cy - 16, 5, 32);
+                oCtx.restore();
+              }
+            } else if (kind === "aroll" && activeAr && state.arollClips[idx] === activeAr) {
+              const arSplit = prevSplit;
+              if (arSplit === "split-top") drawSelectionOutline(oCtx, box.x, box.y + box.h * 0.5, box.w, box.h * 0.5, false);
+              else if (arSplit === "split-bottom") drawSelectionOutline(oCtx, box.x, box.y, box.w, box.h * 0.5, false);
+              else if (arSplit === "split-left") drawSelectionOutline(oCtx, box.x + box.w * 0.5, box.y, box.w * 0.5, box.h, false);
+              else if (arSplit === "split-right") drawSelectionOutline(oCtx, box.x, box.y, box.w * 0.5, box.h, false);
+              else {
+                const arR = mainVideo && mainVideo.videoWidth ? mainVideo.getBoundingClientRect() : null;
+                const cR = overlayCanvas.getBoundingClientRect();
+                if (arR && arR.width > 10 && cR.width > 10) {
+                  drawSelectionOutline(oCtx, arR.left - cR.left, arR.top - cR.top, arR.width, arR.height, activeAr.mask === "circle");
+                } else {
+                  drawSelectionOutline(oCtx, box.x, box.y, box.w, box.h, activeAr.mask === "circle");
+                }
+              }
+            }
+          }
+          const showCenterGuide = Boolean(window._isDraggingPreviewCue || (window._centerGuideUntil && performance.now() < window._centerGuideUntil));
+          if (showCenterGuide && box.w > 40) {
+            const gCue = window._isDraggingPreviewCue || window._centerGuideCue;
+            const gx = gCue && typeof gCue.xPct === "number" ? gCue.xPct : 0.5;
+            const gy = gCue && typeof gCue.yPct === "number" ? gCue.yPct : 0.5;
+            const xCentered = Math.abs(gx - 0.5) < 0.015;
+            const yCentered = Math.abs(gy - 0.5) < 0.015;
+            const cx = box.x + box.w * 0.5;
+            const cy = box.y + box.h * 0.5;
+            oCtx.save();
+            // Vertical center line
+            oCtx.beginPath();
+            oCtx.setLineDash(xCentered ? [] : [5, 5]);
+            oCtx.strokeStyle = xCentered ? "#00e5ff" : "rgba(255,255,255,0.48)";
+            oCtx.lineWidth = xCentered ? 1.8 : 1;
+            oCtx.moveTo(cx, box.y);
+            oCtx.lineTo(cx, box.y + box.h);
+            oCtx.stroke();
+            // Horizontal center line
+            oCtx.beginPath();
+            oCtx.setLineDash(yCentered ? [] : [5, 5]);
+            oCtx.strokeStyle = yCentered ? "#00e5ff" : "rgba(255,255,255,0.48)";
+            oCtx.lineWidth = yCentered ? 1.8 : 1;
+            oCtx.moveTo(box.x, cy);
+            oCtx.lineTo(box.x + box.w, cy);
+            oCtx.stroke();
+            if (xCentered && yCentered) {
+              oCtx.beginPath();
+              oCtx.setLineDash([]);
+              oCtx.strokeStyle = "#00e5ff";
+              oCtx.lineWidth = 1.6;
+              oCtx.arc(cx, cy, 6, 0, Math.PI * 2);
+              oCtx.stroke();
+            }
+            oCtx.restore();
+          }
+          if (state.showSafeZone && box.w > 60) {
+            const isVertGuide = box.h > box.w;
+            const gx = isVertGuide ? 0.07 : 0.04, gw = isVertGuide ? 0.81 : 0.92;
+            const gy = isVertGuide ? 0.11 : 0.05, gh = isVertGuide ? 0.69 : 0.90;
+            const sx = box.x + box.w * gx, sy = box.y + box.h * gy;
+            const sw = box.w * gw, sh = box.h * gh;
+            oCtx.save();
+            oCtx.fillStyle = "rgba(0, 0, 0, 0.18)";
+            oCtx.fillRect(box.x, box.y, box.w, sy - box.y);
+            oCtx.fillRect(box.x, sy + sh, box.w, (box.y + box.h) - (sy + sh));
+            oCtx.fillRect(box.x, sy, sx - box.x, sh);
+            oCtx.fillRect(sx + sw, sy, (box.x + box.w) - (sx + sw), sh);
+            oCtx.setLineDash([6, 4]);
+            oCtx.strokeStyle = "rgba(0, 0, 0, 0.78)";
+            oCtx.lineWidth = 3;
+            oCtx.strokeRect(sx, sy, sw, sh);
+            oCtx.strokeStyle = "rgba(0, 229, 255, 0.95)";
+            oCtx.lineWidth = 1.8;
+            oCtx.strokeRect(sx, sy, sw, sh);
+            oCtx.setLineDash([]);
+            const brLen = Math.max(8, Math.min(16, box.w * 0.045));
+            oCtx.strokeStyle = "#fde047";
+            oCtx.lineWidth = 2.4;
+            [[sx, sy, 1, 1], [sx + sw, sy, -1, 1], [sx, sy + sh, 1, -1], [sx + sw, sy + sh, -1, -1]].forEach(([cx, cy, dx, dy]) => {
+              oCtx.beginPath();
+              oCtx.moveTo(cx, cy + dy * brLen); oCtx.lineTo(cx, cy); oCtx.lineTo(cx + dx * brLen, cy);
+              oCtx.stroke();
+            });
+            oCtx.setLineDash([4, 4]);
+            oCtx.strokeStyle = "rgba(0, 229, 255, 0.45)";
+            oCtx.lineWidth = 1.2;
+            oCtx.beginPath();
+            oCtx.moveTo(box.x + box.w * 0.5, sy);
+            oCtx.lineTo(box.x + box.w * 0.5, sy + sh);
+            oCtx.stroke();
+            oCtx.setLineDash([]);
+            oCtx.font = "700 9px Inter, sans-serif";
+            const lblW = oCtx.measureText("SAFE AREA").width + 10;
+            oCtx.fillStyle = "rgba(0, 0, 0, 0.78)";
+            oCtx.fillRect(sx + 4, sy + 4, lblW, 14);
+            oCtx.fillStyle = "#00e5ff";
+            oCtx.textAlign = "left"; oCtx.textBaseline = "middle";
+            oCtx.fillText("SAFE AREA", sx + 9, sy + 11);
+            oCtx.restore();
+          }
+          if (mainVideo && !mainVideo.paused && !window._isScrubbingTimeline) {
+            updateTimelinePlayhead(t);
+          }
+        }
+
+        let previewAudioCtx = null;
+        let previewMusicSrc = null;
+        let previewMusicGain = null;
+        let previewVoiceGain = null;
+        let previewVoiceComp = null;
+        let previewVoiceAnalyser = null;
+        let previewSfxGain = null;
+        let previewVoiceConnected = false;
+        let lastAudioT = -1;
+        let firedAudioKeys = new Set();
+
+        function getMusicLoudnessNorm(audioBuf) {
+          if (!audioBuf || typeof audioBuf.getChannelData !== "function") return 1.0;
+          if (typeof audioBuf._normGain === "number" && Number.isFinite(audioBuf._normGain)) return audioBuf._normGain;
+          const nCh = Math.min(2, audioBuf.numberOfChannels || 1);
+          const len = audioBuf.length || 0;
+          if (!len) { audioBuf._normGain = 1.0; return 1.0; }
+          const ch0 = audioBuf.getChannelData(0);
+          const ch1 = nCh > 1 ? audioBuf.getChannelData(1) : null;
+          const sr = audioBuf.sampleRate || 44100;
+          const win = Math.max(256, Math.floor(sr * 0.1));
+          const activeRmsList = [];
+          let maxPeak = 0;
+          for (let i = 0; i < len; i += win) {
+            const end = Math.min(len, i + win);
+            let sum = 0;
+            let cnt = 0;
+            for (let j = i; j < end; j += 16) {
+              const s0 = ch0[j] || 0;
+              const s = ch1 ? (s0 + (ch1[j] || 0)) * 0.5 : s0;
+              const a = Math.abs(s);
+              if (a > maxPeak) maxPeak = a;
+              sum += s * s;
+              cnt++;
+            }
+            const r = Math.sqrt(sum / Math.max(1, cnt));
+            if (r > 0.005) activeRmsList.push(r);
+          }
+          let activeRms = 0.16;
+          if (activeRmsList.length) {
+            activeRmsList.sort((a, b) => a - b);
+            activeRms = activeRmsList[Math.floor(activeRmsList.length * 0.65)] || activeRmsList[0];
+          }
+          const targetRms = 0.16;
+          let norm = targetRms / Math.max(0.015, activeRms);
+          norm = Math.max(0.35, Math.min(3.2, norm));
+          if (maxPeak * norm > 0.92) norm = Math.max(0.35, 0.92 / Math.max(0.01, maxPeak));
+          audioBuf._normGain = norm;
+          audioBuf._activeRms = activeRms;
+          return norm;
+        }
+
+        function getMusicLevelEnvelope(audioBuf) {
+          if (!audioBuf || typeof audioBuf.getChannelData !== "function") return null;
+          if (audioBuf._levelEnv) return audioBuf._levelEnv;
+          const nCh = Math.min(2, audioBuf.numberOfChannels || 1);
+          const len = audioBuf.length || 0;
+          const sr = audioBuf.sampleRate || 44100;
+          const winSec = 0.25;
+          const winSamples = Math.max(256, Math.floor(sr * winSec));
+          const numWin = Math.max(1, Math.ceil(len / winSamples));
+          const gainArr = new Float32Array(numWin);
+          const ch0 = audioBuf.getChannelData(0);
+          const ch1 = nCh > 1 ? audioBuf.getChannelData(1) : null;
+          const targetRms = 0.16;
+          for (let w = 0, i = 0; w < numWin; w++, i += winSamples) {
+            const end = Math.min(len, i + winSamples);
+            let sum = 0, cnt = 0;
+            for (let j = i; j < end; j += 16) {
+              const s0 = ch0[j] || 0;
+              const s = ch1 ? (s0 + (ch1[j] || 0)) * 0.5 : s0;
+              sum += s * s;
+              cnt++;
+            }
+            const rms = Math.sqrt(sum / Math.max(1, cnt));
+            let g = 1.0;
+            if (rms > 0.004) {
+              g = targetRms / Math.max(0.025, rms);
+              g = Math.max(0.45, Math.min(2.2, g));
+            }
+            gainArr[w] = g;
+          }
+          // Smooth 3-tap moving average to prevent abrupt gain pumping
+          const smoothArr = new Float32Array(numWin);
+          for (let w = 0; w < numWin; w++) {
+            const a = gainArr[Math.max(0, w - 1)];
+            const b = gainArr[w];
+            const c = gainArr[Math.min(numWin - 1, w + 1)];
+            smoothArr[w] = (a + b * 2 + c) * 0.25;
+          }
+          audioBuf._levelEnv = { winSec, gainArr: smoothArr, dur: audioBuf.duration || (len / sr) };
+          return audioBuf._levelEnv;
+        }
+
+        function getMusicDynamicGainAt(audioBuf, trackSec) {
+          const env = getMusicLevelEnvelope(audioBuf);
+          if (!env || !env.gainArr.length) return getMusicLoudnessNorm(audioBuf);
+          const dur = Math.max(0.1, env.dur || 1);
+          const wt = ((Number(trackSec || 0) % dur) + dur) % dur;
+          const idx = Math.min(env.gainArr.length - 1, Math.max(0, Math.floor(wt / env.winSec)));
+          return env.gainArr[idx] || 1.0;
+        }
+
+        function getMusicKeyframeVolAt(mc, t) {
+          const defV = (mc && mc.volume != null && Number.isFinite(Number(mc.volume)))
+            ? Number(mc.volume)
+            : (Number.isFinite(parseFloat(musicVolSlider && musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10);
+          const kfs = mc && Array.isArray(mc.keyframes) ? mc.keyframes : null;
+          if (!kfs || !kfs.length) return defV;
+          const sorted = kfs.slice().sort((a, b) => Number(a.time || 0) - Number(b.time || 0));
+          const tt = Number(t || 0);
+          if (tt <= Number(sorted[0].time || 0)) return Number(sorted[0].volume != null ? sorted[0].volume : defV);
+          const last = sorted[sorted.length - 1];
+          if (tt >= Number(last.time || 0)) return Number(last.volume != null ? last.volume : defV);
+          for (let i = 0; i < sorted.length - 1; i++) {
+            const k0 = sorted[i], k1 = sorted[i + 1];
+            const t0 = Number(k0.time || 0), t1 = Number(k1.time || 0);
+            if (tt >= t0 && tt <= t1) {
+              const v0 = Number(k0.volume != null ? k0.volume : defV);
+              const v1 = Number(k1.volume != null ? k1.volume : defV);
+              const frac = t1 > t0 ? (tt - t0) / (t1 - t0) : 0;
+              return v0 + (v1 - v0) * frac;
+            }
+          }
+          return defV;
+        }
+
+        function getVoiceDuckEnvelope(decodedVoice) {
+          if (!decodedVoice || typeof decodedVoice.getChannelData !== "function") return state._nativeDuckEnv || null;
+          if (decodedVoice._duckEnv) return decodedVoice._duckEnv;
+          const vData = decodedVoice.getChannelData(0);
+          const sr = decodedVoice.sampleRate || 44100;
+          const winSec = 0.05;
+          const winSamples = Math.max(128, Math.floor(sr * winSec));
+          const numWin = Math.ceil(vData.length / winSamples);
+          const rmsArr = new Float32Array(numWin);
+          const activeVals = [];
+          for (let w = 0, i = 0; i < vData.length; w++, i += winSamples) {
+            const endI = Math.min(vData.length, i + winSamples);
+            let sum = 0;
+            let cnt = 0;
+            for (let j = i; j < endI; j += 8) {
+              const s = vData[j] || 0;
+              sum += s * s;
+              cnt++;
+            }
+            const rms = Math.sqrt(sum / Math.max(1, cnt));
+            rmsArr[w] = rms;
+            if (rms > 0.005) activeVals.push(rms);
+          }
+          let speechRef = 0.08;
+          if (activeVals.length) {
+            activeVals.sort((a, b) => a - b);
+            speechRef = activeVals[Math.floor(activeVals.length * 0.70)] || 0.08;
+          }
+          const onThresh = Math.max(0.008, Math.min(0.025, speechRef * 0.24));
+          const offThresh = onThresh * 0.65;
+          decodedVoice._duckEnv = { winSec, rmsArr, onThresh, offThresh };
+          return decodedVoice._duckEnv;
+        }
+
+        function ensurePreviewAudio() {
+          if (!previewAudioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) previewAudioCtx = new AC({ latencyHint: "playback" });
+          }
+          if (previewAudioCtx && previewAudioCtx.state === "suspended") {
+            previewAudioCtx.resume().catch(() => {});
+          }
+          if (previewAudioCtx && !previewSfxGain) {
+            previewSfxGain = previewAudioCtx.createGain();
+            previewSfxGain.gain.value = state.sfxVol != null ? Number(state.sfxVol) : 1.0;
+            previewSfxGain.connect(previewAudioCtx.destination);
+          }
+          if (previewAudioCtx && !previewVoiceConnected && mainVideo) {
+            try {
+              const vSrc = previewAudioCtx.createMediaElementSource(mainVideo);
+              previewVoiceGain = previewAudioCtx.createGain();
+              const curAr = getActiveArollClipAt(mainVideo.currentTime || 0);
+              const curArVol = curAr && curAr.volume != null ? Number(curAr.volume) : 1;
+              previewVoiceGain.gain.value = Math.max(0, curArVol * (state.voiceVol != null ? Number(state.voiceVol) : 1));
+              previewVoiceComp = previewAudioCtx.createDynamicsCompressor();
+              previewVoiceComp.threshold.value = -3;
+              previewVoiceComp.knee.value = 6;
+              previewVoiceComp.ratio.value = 6;
+              previewVoiceComp.attack.value = 0.003;
+              previewVoiceComp.release.value = 0.1;
+              previewVoiceAnalyser = previewAudioCtx.createAnalyser();
+              previewVoiceAnalyser.fftSize = 256;
+              vSrc.connect(previewVoiceGain);
+              previewVoiceGain.connect(previewVoiceComp);
+              previewVoiceComp.connect(previewVoiceAnalyser);
+              previewVoiceAnalyser.connect(previewAudioCtx.destination);
+              previewVoiceConnected = true;
+              mainVideo.volume = 1;
+            } catch (e) {
+              previewVoiceGain = null;
+            }
+          }
+          return previewAudioCtx;
+        }
+
+        function auditionSfx(type, clipVol = 1.0) {
+          if (!type || type === "none") return;
+          const ctx = ensurePreviewAudio();
+          if (!ctx) return;
+          scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, type, ctx.currentTime + 0.02, clipVol);
+        }
+
+        let previewMusicNodes = [];
+        let _previewMusicGen = 0;
+        async function startPreviewMusic(atSec) {
+          stopPreviewMusic();
+          const gen = ++_previewMusicGen;
+          const curT = Number(atSec || 0);
+          const rawClips = (state.musicClips && state.musicClips.length) ? state.musicClips : (state.decodedMusic ? [{ start: 0, end: Math.max(1, state.duration || 999), offset: state.musicOffset || 0 }] : []);
+          if (state.trackFlags["BGM"] && state.trackFlags["BGM"].muted) return;
+          const clips = rawClips.filter((mc) => !mc.muted && (mc.decodedAudio || state.decodedMusic) && Number(mc.end || 0) > curT + 0.02).sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
+          if (!clips.length) return;
+          const ctx = ensurePreviewAudio();
+          if (!ctx) return;
+          if (ctx.state === "suspended") {
+            try { await ctx.resume(); } catch {}
+          }
+          if (gen !== _previewMusicGen || (playBtn && playBtn.dataset.state === "paused") || (mainVideo && mainVideo.ended)) return;
+          const xfadeSec = 1.2;
+          clips.forEach((mc, idx) => {
+            const buf = mc.decodedAudio || state.decodedMusic;
+            if (!buf) return;
+            const prevMc = idx > 0 ? clips[idx - 1] : null;
+            const nextMc = idx + 1 < clips.length ? clips[idx + 1] : null;
+            const hasPrevSeam = Boolean(prevMc && Math.abs(Number(mc.start || 0) - Number(prevMc.end || 0)) < 0.6);
+            const hasNextSeam = Boolean(nextMc && Math.abs(Number(nextMc.start || 0) - Number(mc.end || 0)) < 0.6);
+            const effStart = hasPrevSeam ? Math.max(0, Number(mc.start || 0) - xfadeSec * 0.5) : Number(mc.start || 0);
+            const effEnd = hasNextSeam ? Number(mc.end || 0) + xfadeSec * 0.5 : Number(mc.end || 0);
+            if (effEnd <= curT + 0.02) return;
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            const duckGain = ctx.createGain();
+            const g = ctx.createGain();
+            const baseVol = getMusicKeyframeVolAt(mc, curT);
+            const baseOff = Number(mc.offset != null ? mc.offset : (state.musicOffset || 0));
+            const trackT0 = baseOff + Math.max(0, curT - effStart);
+            const norm = getMusicDynamicGainAt(buf, trackT0);
+            duckGain.gain.setValueAtTime(baseVol * norm, ctx.currentTime);
+            const delay = Math.max(0, effStart - curT);
+            const playStartT = ctx.currentTime + delay;
+            const remDur = Math.max(0.05, effEnd - Math.max(curT, effStart));
+            const playEndT = playStartT + remDur;
+            if (hasPrevSeam && curT < effStart + xfadeSec) {
+              const fiEnd = Math.min(playEndT, ctx.currentTime + Math.max(0.05, effStart + xfadeSec - curT));
+              g.gain.setValueAtTime(0.001, playStartT);
+              g.gain.linearRampToValueAtTime(1.0, fiEnd);
+            } else {
+              g.gain.setValueAtTime(1.0, playStartT);
+            }
+            if (hasNextSeam && remDur > 0.15) {
+              const foStart = Math.max(playStartT, playEndT - xfadeSec);
+              g.gain.setValueAtTime(1.0, foStart);
+              g.gain.linearRampToValueAtTime(0.001, playEndT);
+            }
+            src.connect(duckGain);
+            duckGain.connect(g);
+            g.connect(ctx.destination);
+            const off = Math.max(0, (baseOff + Math.max(0, curT - effStart))) % Math.max(0.1, buf.duration || 1);
+            src.start(playStartT, off, remDur);
+            previewMusicNodes.push({ src, g, duckGain, baseVol, norm, mc, buf, effStart, baseOff, duckMult: 1.0, isDucked: false, lastSpeechT: -999 });
+            if (idx === 0) { previewMusicSrc = src; previewMusicGain = duckGain; }
+          });
+          updatePreviewMusicDucking(curT, true);
+        }
+
+        let _prevDuckLiveBuf = null;
+        function updatePreviewMusicDucking(t, immediate = false) {
+          if (!previewMusicNodes.length || !previewAudioCtx) return;
+          const duckRatio = state.duckRatio != null ? Number(state.duckRatio) : 0.28;
+          let voiceRms = 0;
+          let onThresh = 0.015;
+          let offThresh = 0.010;
+          const env = getVoiceDuckEnvelope(state.decodedVoice);
+          if (env && isTimeInAroll(t)) {
+            const idx = Math.min(env.rmsArr.length - 1, Math.max(0, Math.floor(t / env.winSec)));
+            voiceRms = env.rmsArr[idx] || 0;
+            onThresh = env.onThresh;
+            offThresh = env.offThresh;
+          } else if (previewVoiceAnalyser && isTimeInAroll(t)) {
+            if (!_prevDuckLiveBuf || _prevDuckLiveBuf.length !== previewVoiceAnalyser.fftSize) _prevDuckLiveBuf = new Float32Array(previewVoiceAnalyser.fftSize);
+            previewVoiceAnalyser.getFloatTimeDomainData(_prevDuckLiveBuf);
+            let sum = 0;
+            for (let i = 0; i < _prevDuckLiveBuf.length; i++) sum += _prevDuckLiveBuf[i] * _prevDuckLiveBuf[i];
+            voiceRms = Math.sqrt(sum / Math.max(1, _prevDuckLiveBuf.length));
+          }
+          const nowT = previewAudioCtx.currentTime;
+          previewMusicNodes.forEach((n) => {
+            if (!n.duckGain) return;
+            const curBase = getMusicKeyframeVolAt(n.mc, t);
+            n.baseVol = curBase;
+            const trackT = (n.baseOff || 0) + Math.max(0, t - (n.effStart || 0));
+            const dynNorm = n.buf ? getMusicDynamicGainAt(n.buf, trackT) : (n.norm || 1);
+            n.norm = dynNorm;
+            if (duckRatio >= 0.99) {
+              n.isDucked = false;
+              n.duckMult = 1.0;
+              const tgt = Math.max(0, curBase * dynNorm);
+              if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
+              else n.duckGain.gain.setTargetAtTime(tgt, nowT, 0.10);
+              return;
+            }
+            if (voiceRms > onThresh) {
+              n.lastSpeechT = t;
+              n.isDucked = true;
+              n.duckMult = duckRatio;
+            } else if (voiceRms <= offThresh && n.isDucked && Math.abs(t - (n.lastSpeechT || 0)) >= 0.25) {
+              n.isDucked = false;
+              n.duckMult = 1.0;
+            }
+            const tgt = n.isDucked
+              ? (curBase > 0.005 ? Math.max(0.032, curBase * dynNorm * duckRatio) : 0)
+              : Math.max(0, curBase * dynNorm);
+            if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
+            else n.duckGain.gain.setTargetAtTime(tgt, nowT, n.isDucked ? 0.06 : 0.14);
+          });
+        }
+
+        function stopPreviewMusic() {
+          _previewMusicGen++;
+          if (previewMusicNodes.length) {
+            previewMusicNodes.forEach((n) => { try { n.src.stop(); } catch {} });
+            previewMusicNodes = [];
+          }
+          if (previewMusicSrc) {
+            try { previewMusicSrc.stop(); } catch {}
+            previewMusicSrc = null;
+            previewMusicGain = null;
+          }
+        }
+
+        function resetPreviewAudioTriggers(t) {
+          lastAudioT = t;
+          firedAudioKeys.clear();
+        }
+
+        let lastCueAutoSfxT = -999;
+        function getBrollSfxTriggerTime(b) {
+          const s = Number(b && b.sfx ? "" : "");
+          const nm = String((b && b.sfx) || "").toLowerCase();
+          const isSweep = /whoosh|swoosh|whip|slide|paper|rise|swell|air|wind|fly|zoom/.test(nm);
+          const lead = (getBrollTransHalf(b) > 0 && isSweep) ? 0.22 : 0.04;
+          return Math.max(0, Number((b && b.start) || 0) - lead);
+        }
+        function triggerPreviewAudioAt(t) {
+          if (mainVideo.paused) return;
+          const ctx = ensurePreviewAudio();
+          if (!ctx) return;
+          if (lastAudioT < 0 || t < lastAudioT - 0.12 || (t - lastAudioT) > 0.6) {
+            lastAudioT = t;
+            lastCueAutoSfxT = -999;
+            firedAudioKeys.clear();
+            return;
+          }
+          if (t < lastAudioT) return;
+          const explicitTimesThisTick = [];
+          const checkFire = (key, cueTime, sfxType, clipVol = 1.0, isExplicit = false) => {
+            if (!sfxType || sfxType === "none" || firedAudioKeys.has(key)) return;
+            if (cueTime >= lastAudioT - 0.02 && cueTime <= t + 0.04) {
+              if (isExplicit) {
+                const dupSig = `exp_${sfxType}_${Math.round(cueTime * 10)}`;
+                if (firedAudioKeys.has(dupSig)) return;
+                firedAudioKeys.add(key);
+                firedAudioKeys.add(dupSig);
+                explicitTimesThisTick.push(cueTime);
+                lastCueAutoSfxT = Math.max(lastCueAutoSfxT, cueTime);
+                scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol);
+              } else {
+                firedAudioKeys.add(key);
+                if (explicitTimesThisTick.some((et) => Math.abs(et - cueTime) <= 0.12)) return;
+                if (Math.abs(cueTime - lastCueAutoSfxT) <= 0.12) return;
+                lastCueAutoSfxT = cueTime;
+                scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol);
+              }
+            }
+          };
+          state.sfxCues.forEach((s, i) => checkFire(`s_${i}`, s.time, s.type, s.volume != null ? Number(s.volume) : 1.0, true));
+          state.brollCues.forEach((b, i) => { if (getBrollTransHalf(b) > 0 || b.mediaType === "png") checkFire(`b_${i}`, getBrollSfxTriggerTime(b), b.sfx, 1.0, false); });
+          state.popupCues.forEach((p, i) => checkFire(`p_${i}`, p.start, p.sfx, 1.0, false));
+          lastAudioT = t;
+        }
+
+        let playRAF = 0;
+        let _lastPreviewDrawMs = 0;
+        let _lastPreviewDrawT = -1;
+        function tickPreview() {
+          if (mainVideo.paused || mainVideo.ended) { playRAF = 0; return; }
+          const t = mainVideo.currentTime;
+          if (!isTimeInAroll(t)) {
+            if (!mainVideo.seeking) {
+              const nxt = getNextArollStart(t);
+              if (nxt != null) { mainVideo.currentTime = nxt; resetPreviewAudioTriggers(nxt); }
+              else { mainVideo.pause(); stopPreviewMusic(); playBtn.dataset.state = "paused"; playRAF = 0; return; }
+            }
+          }
+          timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration)}`;
+          if (typeof syncFsControls === "function") syncFsControls(t);
+          triggerPreviewAudioAt(t);
+          updatePreviewMusicDucking(t);
+          const nowMs = performance.now();
+          if (nowMs - _lastPreviewDrawMs >= 32 || Math.abs(t - _lastPreviewDrawT) >= 0.032) {
+            _lastPreviewDrawMs = nowMs;
+            _lastPreviewDrawT = t;
+            renderOverlayAt(t);
+          }
+          playRAF = requestAnimationFrame(tickPreview);
+        }
+
+        playBtn.addEventListener("click", () => {
+          if (mainVideo.paused) {
+            ensurePreviewAudio();
+            resetPreviewAudioTriggers(mainVideo.currentTime || 0);
+            startPreviewMusic(mainVideo.currentTime || 0);
+            mainVideo.play().catch(() => {});
+            playBtn.dataset.state = "playing";
+            if (!playRAF) playRAF = requestAnimationFrame(tickPreview);
+          } else {
+            mainVideo.pause();
+            stopPreviewMusic();
+            state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
+              playBtn.dataset.state = "paused";
+          }
+        });
+        mainVideo.addEventListener("play", () => {
+          playBtn.dataset.state = "playing";
+          if ($("fsPlayBtn")) $("fsPlayBtn").textContent = "❚❚";
+          if (!previewMusicNodes.length && (state.decodedMusic || (state.musicClips && state.musicClips.some((mc) => mc.decodedAudio)))) {
+            startPreviewMusic(mainVideo.currentTime || 0);
+          }
+        });
+        mainVideo.addEventListener("pause", () => {
+          playBtn.dataset.state = "paused";
+          if ($("fsPlayBtn")) $("fsPlayBtn").textContent = "▶";
+          stopPreviewMusic();
+          state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
+        });
+        mainVideo.addEventListener("ended", () => {
+          playBtn.dataset.state = "paused";
+          stopPreviewMusic();
+          state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
+        });
+        
+        musicVolSlider.addEventListener("input", () => { if ($("musicVolLbl")) $("musicVolLbl").textContent = `${Math.round((parseFloat(musicVolSlider.value) || 0.1) * 100)}%`;
+          const mv0 = parseFloat(musicVolSlider.value); const effMv = Number.isFinite(mv0) ? mv0 : 0.10; if (Array.isArray(state.musicClips)) state.musicClips.forEach((mc) => { mc.volume = effMv; }); if (previewMusicNodes.length) previewMusicNodes.forEach((n) => { n.baseVol = effMv; if (n.mc) n.mc.volume = effMv; if (n.duckGain) n.duckGain.gain.value = effMv * (n.norm || 1) * (n.duckMult != null ? n.duckMult : 1); }); else if (previewMusicGain) previewMusicGain.gain.value = effMv; scheduleAutosave();
+        });
+
+        closeExportBtn.addEventListener("click", () => {
+          const wasRunning = Boolean(state.isBusy || window._isExportingVideo);
+          state.abortFlag = true;
+          window._exportRunId = (window._exportRunId || 0) + 1;
+          state.isBusy = false;
+          window._isExportingVideo = false;
+          try {
+            const gPlug = getGpuExportPlugin();
+            if (gPlug && typeof gPlug.cancel === "function") gPlug.cancel().catch(() => {});
+          } catch {}
+          try { exportPreviewVideo.pause(); } catch {}
+          exportModal.classList.remove("open");
+          if (wasRunning && typeof showToast === "function") showToast("Export cancelled — ab dubara Export chalu kar sakte ho");
+        });
+
+        
+        class SimpleMP4Muxer {
+          constructor(width, height, avcCBytes, aacConfigBytes) {
+            this.width = width;
+            this.height = height;
+            this.avcC = avcCBytes;
+            this.aacConfig = aacConfigBytes;
+            this.vSamples = []; // { ptsUs, data, isKey }
+            this.aSamples = []; // { data }
+            this.mdatParts = [];
+            this.mdatOffset = 0;
+          }
+
+          addVideoSample(ptsUs, data, isKey) {
+            const offset = this.mdatOffset;
+            this.mdatParts.push(data);
+            this.mdatOffset += data.length;
+            this.vSamples.push({ ptsUs, size: data.length, offset, isKey });
+          }
+
+          addAudioSample(data) {
+            const offset = this.mdatOffset;
+            this.mdatParts.push(data);
+            this.mdatOffset += data.length;
+            this.aSamples.push({ size: data.length, offset });
+          }
+
+          finalize(totalDurationSec, frameUs = 41667) {
+            const enc = (s) => new TextEncoder().encode(s);
+            const concat = (arrs) => {
+              let len = 0;
+              for (const a of arrs) len += a.length;
+              const out = new Uint8Array(len);
+              let p = 0;
+              for (const a of arrs) {
+                out.set(a, p);
+                p += a.length;
+              }
+              return out;
+            };
+            const u32 = (v) => new Uint8Array([(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]);
+            const u16 = (v) => new Uint8Array([(v >> 8) & 0xff, v & 0xff]);
+            const box = (type, ...bodies) => {
+              const body = concat(bodies);
+              return concat([u32(8 + body.length), enc(type), body]);
+            };
+            const fullBox = (type, ver, flags, ...bodies) => {
+              return box(type, new Uint8Array([ver, (flags >> 16) & 0xff, (flags >> 8) & 0xff, flags & 0xff]), ...bodies);
+            };
+
+            const durMs = Math.max(100, Math.round(totalDurationSec * 1000));
+            const vTimescale = 90000;
+            const vDur = Math.max(1, Math.round(totalDurationSec * vTimescale));
+            const aTimescale = 48000;
+            const hasAudio = this.aSamples.length > 0 && this.aacConfig;
+            const aDur = hasAudio ? this.aSamples.length * 1024 : 0;
+
+            const matrix = new Uint8Array([
+              0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+              0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
+              0, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0,
+            ]);
+
+            const ftyp = box("ftyp", enc("isom"), u32(512), enc("isom"), enc("iso2"), enc("avc1"), enc("mp41"));
+
+            const mvhd = fullBox(
+              "mvhd",
+              0,
+              0,
+              u32(0), u32(0), u32(1000), u32(durMs),
+              u32(0x00010000), u16(0x0100), new Uint8Array(10),
+              matrix,
+              new Uint8Array(24),
+              u32(hasAudio ? 3 : 2)
+            );
+
+            // Build Video stts
+            const vSttsEntries = [];
+            for (let i = 0; i < this.vSamples.length; i++) {
+              const curUs = this.vSamples[i].ptsUs;
+              const nextUs = i + 1 < this.vSamples.length ? this.vSamples[i + 1].ptsUs : curUs + frameUs;
+              const delta = Math.max(1, Math.round(((nextUs - curUs) * vTimescale) / 1_000_000));
+              if (vSttsEntries.length && vSttsEntries[vSttsEntries.length - 1].delta === delta) {
+                vSttsEntries[vSttsEntries.length - 1].count++;
+              } else {
+                vSttsEntries.push({ count: 1, delta });
+              }
+            }
+            const vSttsBuf = new Uint8Array(4 + vSttsEntries.length * 8);
+            const vSttsView = new DataView(vSttsBuf.buffer);
+            vSttsView.setUint32(0, vSttsEntries.length, false);
+            vSttsEntries.forEach((e, idx) => {
+              vSttsView.setUint32(4 + idx * 8, e.count, false);
+              vSttsView.setUint32(8 + idx * 8, e.delta, false);
+            });
+
+            const keyIndices = [];
+            this.vSamples.forEach((s, idx) => {
+              if (s.isKey) keyIndices.push(idx + 1);
+            });
+            if (!keyIndices.length && this.vSamples.length) keyIndices.push(1);
+            const vStssBuf = new Uint8Array(4 + keyIndices.length * 4);
+            const vStssView = new DataView(vStssBuf.buffer);
+            vStssView.setUint32(0, keyIndices.length, false);
+            keyIndices.forEach((k, idx) => vStssView.setUint32(4 + idx * 4, k, false));
+
+            const vStscBuf = new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+
+            const vStszBuf = new Uint8Array(8 + this.vSamples.length * 4);
+            const vStszView = new DataView(vStszBuf.buffer);
+            vStszView.setUint32(0, 0, false);
+            vStszView.setUint32(4, this.vSamples.length, false);
+            this.vSamples.forEach((s, idx) => vStszView.setUint32(8 + idx * 4, s.size, false));
+
+            const vStcoBuf = new Uint8Array(4 + this.vSamples.length * 4);
+            const vStcoView = new DataView(vStcoBuf.buffer);
+            vStcoView.setUint32(0, this.vSamples.length, false);
+
+            const avc1 = box(
+              "avc1",
+              new Uint8Array(6), u16(1),
+              new Uint8Array(16),
+              u16(this.width), u16(this.height),
+              u32(0x00480000), u32(0x00480000),
+              u32(0), u16(1),
+              new Uint8Array(32),
+              u16(0x0018), u16(0xffff),
+              box("avcC", this.avcC)
+            );
+            const vStsd = fullBox("stsd", 0, 0, u32(1), avc1);
+
+            const dinf = box("dinf", fullBox("dref", 0, 0, u32(1), fullBox("url ", 0, 1)));
+
+            const aStcoBuf = hasAudio ? new Uint8Array(4 + this.aSamples.length * 4) : null;
+            const buildTraks = () => {
+              const list = [
+                box(
+                  "trak",
+                  fullBox(
+                    "tkhd", 0, 3,
+                    u32(0), u32(0), u32(1), u32(0), u32(durMs),
+                    new Uint8Array(8), u16(0), u16(0), u16(0), u16(0),
+                    matrix,
+                    u32(this.width << 16), u32(this.height << 16)
+                  ),
+                  box(
+                    "mdia",
+                    fullBox("mdhd", 0, 0, u32(0), u32(0), u32(vTimescale), u32(vDur), u16(0x55c4), u16(0)),
+                    fullBox("hdlr", 0, 0, u32(0), enc("vide"), new Uint8Array(12), enc("VideoHandler\0")),
+                    box(
+                      "minf",
+                      fullBox("vmhd", 0, 1, new Uint8Array(8)),
+                      dinf,
+                      box(
+                        "stbl",
+                        vStsd,
+                        fullBox("stts", 0, 0, vSttsBuf),
+                        fullBox("stss", 0, 0, vStssBuf),
+                        fullBox("stsc", 0, 0, vStscBuf),
+                        fullBox("stsz", 0, 0, vStszBuf),
+                        fullBox("stco", 0, 0, vStcoBuf)
+                      )
+                    )
+                  )
+                ),
+              ];
+              if (hasAudio) {
+                const asc = this.aacConfig;
+                const esdsPayload = concat([
+                  new Uint8Array([0x03, 23 + asc.length, 0x00, 0x02, 0x00]),
+                  new Uint8Array([0x04, 15 + asc.length, 0x40, 0x15, 0x00, 0x00, 0x00, 0x00, 0x01, 0xf4, 0x00, 0x00, 0x01, 0xf4, 0x00]),
+                  new Uint8Array([0x05, asc.length]),
+                  asc,
+                  new Uint8Array([0x06, 0x01, 0x02]),
+                ]);
+                const mp4a = box(
+                  "mp4a",
+                  new Uint8Array(6), u16(1),
+                  new Uint8Array(8),
+                  u16(2), u16(16), u16(0), u16(0),
+                  u32(aTimescale << 16),
+                  fullBox("esds", 0, 0, esdsPayload)
+                );
+                const aStsd = fullBox("stsd", 0, 0, u32(1), mp4a);
+                const aStts = fullBox("stts", 0, 0, u32(1), u32(this.aSamples.length), u32(1024));
+                const aStsc = fullBox("stsc", 0, 0, vStscBuf);
+                const aStszBuf = new Uint8Array(8 + this.aSamples.length * 4);
+                const aStszView = new DataView(aStszBuf.buffer);
+                aStszView.setUint32(0, 0, false);
+                aStszView.setUint32(4, this.aSamples.length, false);
+                this.aSamples.forEach((s, idx) => aStszView.setUint32(8 + idx * 4, s.size, false));
+                new DataView(aStcoBuf.buffer).setUint32(0, this.aSamples.length, false);
+
+                list.push(
+                  box(
+                    "trak",
+                    fullBox(
+                      "tkhd", 0, 3,
+                      u32(0), u32(0), u32(2), u32(0), u32(durMs),
+                      new Uint8Array(8), u16(0), u16(0), u16(0x0100), u16(0),
+                      matrix,
+                      u32(0), u32(0)
+                    ),
+                    box(
+                      "mdia",
+                      fullBox("mdhd", 0, 0, u32(0), u32(0), u32(aTimescale), u32(aDur), u16(0x55c4), u16(0)),
+                      fullBox("hdlr", 0, 0, u32(0), enc("soun"), new Uint8Array(12), enc("SoundHandler\0")),
+                      box(
+                        "minf",
+                        fullBox("smhd", 0, 0, u32(0)),
+                        dinf,
+                        box(
+                          "stbl",
+                          aStsd,
+                          aStts,
+                          aStsc,
+                          fullBox("stsz", 0, 0, aStszBuf),
+                          fullBox("stco", 0, 0, aStcoBuf)
+                        )
+                      )
+                    )
+                  )
+                );
+              }
+              return list;
+            };
+
+            const dummyMoov = box("moov", mvhd, ...buildTraks());
+            const mdatDataStart = ftyp.length + dummyMoov.length + 8;
+
+            for (let i = 0; i < this.vSamples.length; i++) {
+              vStcoView.setUint32(4 + i * 4, mdatDataStart + this.vSamples[i].offset, false);
+            }
+            if (hasAudio && aStcoBuf) {
+              const aStcoView = new DataView(aStcoBuf.buffer);
+              for (let i = 0; i < this.aSamples.length; i++) {
+                aStcoView.setUint32(4 + i * 4, mdatDataStart + this.aSamples[i].offset, false);
+              }
+            }
+
+            const finalMoov = box("moov", mvhd, ...buildTraks());
+            const mdatHdr = concat([u32(8 + this.mdatOffset), enc("mdat")]);
+            return new Blob([ftyp, finalMoov, mdatHdr, ...this.mdatParts], { type: "video/mp4" });
+          }
+        }
+
+        class SimpleWebMMuxer {
+          constructor(width, height, codecId, hasAudio) {
+            this.parts = [];
+            this.clusterParts = [];
+            this.clusterTimeMs = -1;
+            this.lastTimeMs = 0;
+
+            const enc = (str) => new TextEncoder().encode(str);
+            const u8 = (v) => new Uint8Array([v & 0xff]);
+            const u16 = (v) => new Uint8Array([(v >> 8) & 0xff, v & 0xff]);
+            const u32 = (v) => new Uint8Array([(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]);
+            const f64 = (v) => {
+              const b = new ArrayBuffer(8);
+              new DataView(b).setFloat64(0, v, false);
+              return new Uint8Array(b);
+            };
+            const vint = (len) => {
+              if (len < 0x7f) return new Uint8Array([0x80 | len]);
+              if (len < 0x3fff) return new Uint8Array([0x40 | (len >> 8), len & 0xff]);
+              if (len < 0x1fffff) return new Uint8Array([0x20 | (len >> 16), (len >> 8) & 0xff, len & 0xff]);
+              return new Uint8Array([0x10 | (len >> 24), (len >> 16) & 0xff, (len >> 8) & 0xff, len & 0xff]);
+            };
+            const concat = (arrs) => {
+              let total = 0;
+              for (const a of arrs) total += a.length;
+              const out = new Uint8Array(total);
+              let off = 0;
+              for (const a of arrs) {
+                out.set(a, off);
+                off += a.length;
+              }
+              return out;
+            };
+            const el = (idBytes, body) => concat([new Uint8Array(idBytes), vint(body.length), body]);
+
+            this._concat = concat;
+            this._el = el;
+            this._u32 = u32;
+
+            const ebmlHeader = el(
+              [0x1a, 0x45, 0xdf, 0xa3],
+              concat([
+                el([0x42, 0x86], u8(1)),
+                el([0x42, 0xf7], u8(1)),
+                el([0x42, 0xf2], u8(4)),
+                el([0x42, 0xf3], u8(8)),
+                el([0x42, 0x82], enc("webm")),
+                el([0x42, 0x87], u8(2)),
+                el([0x42, 0x85], u8(2)),
+              ])
+            );
+            this.parts.push(ebmlHeader);
+            this.parts.push(new Uint8Array([0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]));
+
+            this._durOffset = -1;
+            const info = el(
+              [0x15, 0x49, 0xa9, 0x66],
+              concat([
+                el([0x2a, 0xd7, 0xb1], u32(1000000)),
+                el([0x4d, 0x80], enc("CutPro")),
+                el([0x57, 0x41], enc("CutPro")),
+                el([0x44, 0x89], f64(0)),
+              ])
+            );
+            this.parts.push(info);
+
+            const trackEntries = [
+              el(
+                [0xae],
+                concat([
+                  el([0xd7], u8(1)),
+                  el([0x73, 0xc5], u8(1)),
+                  el([0x83], u8(1)),
+                  el([0x86], enc(codecId)),
+                  el([0xe0], concat([el([0xb0], u16(width)), el([0xba], u16(height))])),
+                ])
+              ),
+            ];
+
+            if (hasAudio) {
+              const opusHead = new Uint8Array(19);
+              opusHead.set(enc("OpusHead"), 0);
+              opusHead[8] = 1;
+              opusHead[9] = 2;
+              opusHead[10] = 0x38;
+              opusHead[11] = 0x01;
+              new DataView(opusHead.buffer).setUint32(12, 48000, true);
+
+              trackEntries.push(
+                el(
+                  [0xae],
+                  concat([
+                    el([0xd7], u8(2)),
+                    el([0x73, 0xc5], u8(2)),
+                    el([0x83], u8(2)),
+                    el([0x86], enc("A_OPUS")),
+                    el([0x63, 0xa2], opusHead),
+                    el([0xe1], concat([el([0xb5], f64(48000)), el([0x9f], u8(2))])),
+                  ])
+                )
+              );
+            }
+
+            this.parts.push(el([0x16, 0x54, 0xae, 0x6b], concat(trackEntries)));
+          }
+
+          _flushCluster() {
+            if (this.clusterParts.length === 0) return;
+            const timeEl = this._el([0xe7], this._u32(this.clusterTimeMs));
+            const body = this._concat([timeEl, ...this.clusterParts]);
+            this.parts.push(this._el([0x1f, 0x43, 0xb6, 0x75], body));
+            this.clusterParts = [];
+          }
+
+          addBlock(trackNum, timeMs, isKey, data) {
+            const tMs = Math.max(0, Math.round(timeMs));
+            if (tMs > this.lastTimeMs) this.lastTimeMs = tMs;
+
+            if (
+              this.clusterTimeMs === -1 ||
+              tMs - this.clusterTimeMs >= 25000 ||
+              (trackNum === 1 && isKey && tMs - this.clusterTimeMs >= 2000)
+            ) {
+              this._flushCluster();
+              this.clusterTimeMs = tMs;
+            }
+
+            const rel = tMs - this.clusterTimeMs;
+            const hdr = new Uint8Array(4);
+            hdr[0] = 0x80 | trackNum;
+            hdr[1] = (rel >> 8) & 0xff;
+            hdr[2] = rel & 0xff;
+            hdr[3] = isKey ? 0x80 : 0x00;
+
+            const blockBody = this._concat([hdr, data]);
+            this.clusterParts.push(this._el([0xa3], blockBody));
+          }
+
+          finalize() {
+            this._flushCluster();
+            if (this.lastTimeMs > 0 && this.parts[2]) {
+              const infoBuf = this.parts[2];
+              const durPos = infoBuf.length - 8;
+              if (durPos > 0 && infoBuf[durPos - 3] === 0x44 && infoBuf[durPos - 2] === 0x89) {
+                new DataView(infoBuf.buffer, infoBuf.byteOffset + durPos, 8).setFloat64(0, this.lastTimeMs, false);
+              }
+            }
+            return new Blob(this.parts, { type: "video/webm" });
+          }
+        }
+
+        async function encodeAudioBuffer(rendered, codec) {
+          if (!rendered || typeof AudioEncoder === "undefined" || typeof AudioData === "undefined") return null;
+          const sr = 48000;
+          const sup = await AudioEncoder.isConfigSupported({
+            codec,
+            sampleRate: sr,
+            numberOfChannels: 2,
+            bitrate: 128000,
+          }).catch(() => ({ supported: false }));
+          if (!sup || !sup.supported) return null;
+
+          const ch0 = rendered.getChannelData(0);
+          const ch1 = rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : ch0;
+          const chunks = [];
+          let decoderConfigDesc = null;
+
+          const encoder = new AudioEncoder({
+            output: (chunk, meta) => {
+              if (meta && meta.decoderConfig && meta.decoderConfig.description && !decoderConfigDesc) {
+                decoderConfigDesc = new Uint8Array(meta.decoderConfig.description);
+              }
+              const data = new Uint8Array(chunk.byteLength);
+              chunk.copyTo(data);
+              chunks.push({ ms: Math.round((chunk.timestamp || 0) / 1000), data });
+            },
+            error: (e) => console.warn("AudioEncoder error:", e),
+          });
+          encoder.configure({ codec, sampleRate: sr, numberOfChannels: 2, bitrate: 128000 });
+
+          const CHUNK_FRAMES = codec === "opus" ? 960 : 1024;
+          for (let offset = 0; offset < rendered.length; offset += CHUNK_FRAMES) {
+            const frames = Math.min(CHUNK_FRAMES, rendered.length - offset);
+            const planar = new Float32Array(frames * 2);
+            planar.set(ch0.subarray(offset, offset + frames), 0);
+            planar.set(ch1.subarray(offset, offset + frames), frames);
+            const ad = new AudioData({
+              format: "f32-planar",
+              sampleRate: sr,
+              numberOfChannels: 2,
+              numberOfFrames: frames,
+              timestamp: Math.round((offset / sr) * 1_000_000),
+              data: planar,
+            });
+            encoder.encode(ad);
+            ad.close();
+          }
+
+          await encoder.flush();
+          encoder.close();
+          return { chunks, configDesc: decoderConfigDesc || new Uint8Array([0x11, 0x90]) };
+        }
+
+        function seekVideoElement(vid, t) {
+          return new Promise((res) => {
+            if (!vid || !vid.duration) { res(); return; }
+            const target = Math.max(0, Math.min(vid.duration - 0.02, t));
+            if (Math.abs(vid.currentTime - target) < 0.015 && vid.readyState >= 2) { res(); return; }
+            let done = false;
+            const finish = () => {
+              if (done) return;
+              done = true;
+              vid.removeEventListener("seeked", onSeeked);
+              vid.removeEventListener("canplay", onReady);
+              vid.removeEventListener("loadeddata", onReady);
+              if (window._isExportingVideo) {
+                res();
+              } else if (typeof vid.requestVideoFrameCallback === "function") {
+                let settled = false;
+                const doneFrame = () => { if (!settled) { settled = true; res(); } };
+                try { vid.requestVideoFrameCallback(doneFrame); } catch { doneFrame(); }
+                setTimeout(doneFrame, 45);
+              } else {
+                requestAnimationFrame(() => res());
+              }
+            };
+            const onReady = () => { if (vid.readyState >= 2) finish(); };
+            const onSeeked = () => {
+              if (vid.readyState >= 2) finish();
+              else {
+                vid.addEventListener("canplay", onReady, { once: true });
+                vid.addEventListener("loadeddata", onReady, { once: true });
+              }
+            };
+            vid.addEventListener("seeked", onSeeked, { once: true });
+            setTimeout(finish, 1200);
+            try { vid.currentTime = target; } catch { finish(); }
+          });
+        }
+
+        async function startExecuteExport() {
+          if (!state.videoUrl || state.isBusy) return;
+          const myRunId = (window._exportRunId = (window._exportRunId || 0) + 1);
+          state.isBusy = true;
+          window._isExportingVideo = true;
+          window._lastGoodArCanvas = null;
+          state.abortFlag = false;
+          mainVideo.pause();
+          playBtn.dataset.state = "paused";
+          exportPreviewVideo.classList.remove("show");
+          downloadBtn.style.display = "none";
+          shareSaveBtn.style.display = "none";
+          if ($("clearExportWorkBtn")) $("clearExportWorkBtn").style.display = "none";
+          exportBadge.textContent = "Rendering";
+          exportProgress.style.width = "3%";
+          exportStatus.textContent = "Mixing voice, SFX & background music...";
+          exportModal.classList.add("open");
+
+          let renderVid = null, wakeLock = null, videoEncoder = null;
+          try {
+            if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
+            const rawW = mainVideo.videoWidth || 1280;
+            const rawH = mainVideo.videoHeight || 720;
+            const selRatio = $("previewRatioSel") ? $("previewRatioSel").value : "auto";
+            let targetW = rawW, targetH = rawH;
+            if (selRatio === "9:16") { targetW = 1080; targetH = 1920; }
+            else if (selRatio === "16:9") { targetW = 1920; targetH = 1080; }
+            else if (selRatio === "1:1") { targetW = 1080; targetH = 1080; }
+            else if (selRatio === "4:5") { targetW = 1080; targetH = 1350; }
+            const maxRes = parseInt(exportResSel && exportResSel.value, 10) || 1080;
+            const scaleCap = Math.min(1, maxRes / Math.min(targetW, targetH));
+            const w = Math.max(16, (Math.round(targetW * scaleCap)) & ~15);
+            const h = Math.max(16, (Math.round(targetH * scaleCap)) & ~15);
+
+            const rawDur = Math.max(0.1, state.duration || mainVideo.duration || 1);
+            const keptClips = (state.arollClips && state.arollClips.length
+              ? [...state.arollClips].sort((a, b) => a.start - b.start)
+              : [{ start: 0, end: rawDur }]
+            ).map((c) => ({
+              start: Math.max(0, c.start),
+              end: Math.min(rawDur, c.end),
+              speed: Math.max(0.25, Math.min(3.0, Number(c.speed) || 1)),
+              volume: c.volume != null ? Math.max(0, Math.min(2.0, Number(c.volume))) : 1,
+            })).filter((c) => c.end > c.start + 0.02);
+            const outDur = Math.max(0.1, keptClips.reduce((acc, c) => acc + (c.end - c.start) / c.speed, 0));
+            const mapSrcToOut = (srcT) => {
+              let outAcc = 0;
+              for (const c of keptClips) {
+                if (srcT <= c.end) return outAcc + Math.max(0, srcT - c.start) / c.speed;
+                outAcc += (c.end - c.start) / c.speed;
+              }
+              return outDur;
+            };
+            const mapOutToSrc = (ot) => {
+              let acc = 0;
+              for (const c of keptClips) {
+                const segOut = (c.end - c.start) / c.speed;
+                if (ot <= acc + segOut) return c.start + Math.max(0, ot - acc) * c.speed;
+                acc += segOut;
+              }
+              return keptClips.length ? keptClips[keptClips.length - 1].end : ot;
+            };
+
+            const bgmTrackMuted = Boolean(state.trackFlags["BGM"] && state.trackFlags["BGM"].muted);
+            const sfxTrackMuted = Boolean(state.trackFlags["SFX"] && state.trackFlags["SFX"].muted);
+            const hasAnyAudio = Boolean(state.decodedVoice || (!bgmTrackMuted && (state.decodedMusic || (state.musicClips && state.musicClips.some((mc) => mc.decodedAudio)))) || (!sfxTrackMuted && (state.sfxCues.length || state.brollCues.some((b) => b.sfx && b.sfx !== "none") || state.popupCues.some((p) => p.sfx && p.sfx !== "none"))));
+            let mixedAudioBuf = null;
+            let mixSr = 48000;
+            if (hasAnyAudio) {
+              mixSr = outDur > 600 ? 32000 : (outDur > 240 ? 44100 : 48000);
+              try {
+              const sr = mixSr;
+              const off = new OfflineAudioContext(2, Math.max(1, Math.ceil(outDur * sr)), sr);
+              if (state.decodedVoice) {
+                const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 85;
+                const comp = off.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
+                const eqNode = off.createBiquadFilter();
+                if (state.voiceEq === "crisp") { eqNode.type = "highshelf"; eqNode.frequency.value = 3200; eqNode.gain.value = 4.5; }
+                else if (state.voiceEq === "warm") { eqNode.type = "lowshelf"; eqNode.frequency.value = 220; eqNode.gain.value = 4.0; }
+                else { eqNode.type = "peaking"; eqNode.gain.value = 0; }
+                const vGain = off.createGain(); vGain.gain.value = state.voiceVol != null ? Number(state.voiceVol) : 1.0;
+                hp.connect(eqNode); eqNode.connect(comp); comp.connect(vGain); vGain.connect(off.destination);
+                let outCursor = 0;
+                keptClips.forEach((c) => {
+                  const segLen = c.end - c.start;
+                  const segOutLen = segLen / c.speed;
+                  const vs = off.createBufferSource();
+                  vs.buffer = state.decodedVoice;
+                  vs.playbackRate.value = c.speed;
+                  const segGain = off.createGain();
+                  segGain.gain.value = c.volume;
+                  vs.connect(segGain);
+                  segGain.connect(hp);
+                  vs.start(outCursor, c.start, segLen);
+                  outCursor += segOutLen;
+                });
+              }
+              const expMusicClips = bgmTrackMuted ? [] : ((state.musicClips && state.musicClips.length)
+                ? state.musicClips.filter((mc) => !mc.muted && (mc.decodedAudio || state.decodedMusic))
+                : (state.decodedMusic ? [{ start: 0, end: outDur, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10, decodedAudio: state.decodedMusic }] : []));
+              const sortedExpMusic = [...expMusicClips].sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
+              sortedExpMusic.forEach((mc, mIdx) => {
+                const mBuf = mc.decodedAudio || state.decodedMusic;
+                if (!mBuf) return;
+                const prevMc = mIdx > 0 ? sortedExpMusic[mIdx - 1] : null;
+                const nextMc = mIdx + 1 < sortedExpMusic.length ? sortedExpMusic[mIdx + 1] : null;
+                const xfadeOut = 1.2;
+                const hasPrevSeam = Boolean(prevMc && Math.abs(Number(mc.start || 0) - Number(prevMc.end || 0)) < 0.6);
+                const hasNextSeam = Boolean(nextMc && Math.abs(Number(nextMc.start || 0) - Number(mc.end || 0)) < 0.6);
+                const rawS = mapSrcToOut(mc.start || 0);
+                const rawE = mapSrcToOut(mc.end || outDur);
+                const mcOutStart = Math.max(0, hasPrevSeam ? rawS - xfadeOut * 0.5 : rawS);
+                const mcOutEnd = Math.min(outDur, hasNextSeam ? rawE + xfadeOut * 0.5 : rawE);
+                const mcOutDur = mcOutEnd - mcOutStart;
+                if (mcOutDur <= 0.05) return;
+                const mSrc = off.createBufferSource();
+                mSrc.buffer = mBuf; mSrc.loop = true;
+                const mGain = off.createGain();
+                const mFadeGain = off.createGain();
+                const mOff0 = Math.max(0, Number(mc.offset != null ? mc.offset : (state.musicOffset || 0)));
+                const duckRatio = state.duckRatio != null ? Number(state.duckRatio) : 0.28;
+                const vEnv = getVoiceDuckEnvelope(state.decodedVoice);
+                const stepSec = 0.05;
+                const startSrcT = mapOutToSrc(mcOutStart);
+                const initKfVol = getMusicKeyframeVolAt(mc, startSrcT);
+                const initDyn = getMusicDynamicGainAt(mBuf, mOff0);
+                mGain.gain.setValueAtTime(Math.max(0, initKfVol * initDyn), mcOutStart);
+                let isDucked = false;
+                let lastSpeechOutT = -999;
+                for (let tAt = mcOutStart; tAt <= mcOutEnd; tAt += stepSec) {
+                  const srcT = mapOutToSrc(tAt);
+                  const kfVol = getMusicKeyframeVolAt(mc, srcT);
+                  const dynNorm = getMusicDynamicGainAt(mBuf, mOff0 + Math.max(0, tAt - mcOutStart));
+                  if (vEnv && duckRatio < 0.99 && isTimeInAroll(srcT)) {
+                    const wIdx = Math.min(vEnv.rmsArr.length - 1, Math.max(0, Math.floor(srcT / vEnv.winSec)));
+                    const rms = vEnv.rmsArr[wIdx] || 0;
+                    if (rms > vEnv.onThresh) {
+                      lastSpeechOutT = tAt;
+                      isDucked = true;
+                    } else if (rms <= vEnv.offThresh && isDucked && (tAt - lastSpeechOutT) >= 0.25) {
+                      isDucked = false;
+                    }
+                  } else if (!isTimeInAroll(srcT)) {
+                    isDucked = false;
+                  }
+                  const tgt = (isDucked && duckRatio < 0.99)
+                    ? (kfVol > 0.005 ? Math.max(0.032, kfVol * dynNorm * duckRatio) : 0)
+                    : Math.max(0, kfVol * dynNorm);
+                  mGain.gain.setTargetAtTime(tgt, tAt, isDucked ? 0.06 : 0.14);
+                }
+                const fadeInLen = hasPrevSeam ? xfadeOut : (Number(state.musicFadeIn) || 0);
+                const fadeOutLen = hasNextSeam ? xfadeOut : (Number(state.musicFadeOut) || 0);
+                mFadeGain.gain.setValueAtTime(fadeInLen > 0 ? 0.001 : 1.0, mcOutStart);
+                if (fadeInLen > 0) mFadeGain.gain.linearRampToValueAtTime(1.0, Math.min(mcOutEnd, mcOutStart + fadeInLen));
+                if (fadeOutLen > 0 && mcOutDur > fadeOutLen) {
+                  mFadeGain.gain.setValueAtTime(1.0, Math.max(mcOutStart, mcOutEnd - fadeOutLen));
+                  mFadeGain.gain.linearRampToValueAtTime(0.001, mcOutEnd);
+                }
+                mSrc.connect(mGain); mGain.connect(mFadeGain); mFadeGain.connect(off.destination);
+                const mOff = Math.max(0, Number(mc.offset != null ? mc.offset : (state.musicOffset || 0))) % Math.max(0.1, mBuf.duration || 1);
+                mSrc.start(mcOutStart, mOff, mcOutDur);
+              });
+              const sfxMaster = off.createGain(); sfxMaster.gain.value = sfxTrackMuted ? 0 : (state.sfxVol != null ? Number(state.sfxVol) : 1.0); sfxMaster.connect(off.destination);
+              const expScheduledTimes = [];
+              state.sfxCues.forEach((s) => {
+                if (!s.type || s.type === "none" || !isTimeInAroll(s.time)) return;
+                const atT = Math.max(0, mapSrcToOut(s.time));
+                expScheduledTimes.push(atT);
+                scheduleSynthSfx(off, sfxMaster, s.type, atT, s.volume != null ? Number(s.volume) : 1.0);
+              });
+              const expAutoCues = [];
+              state.brollCues.forEach((b) => {
+                if (b.sfx && b.sfx !== "none" && (getBrollTransHalf(b) > 0 || b.mediaType === "png") && isTimeInAroll(b.start)) {
+                  expAutoCues.push({ atT: Math.max(0, mapSrcToOut(getBrollSfxTriggerTime(b))), type: b.sfx });
+                }
+              });
+              state.popupCues.forEach((p) => {
+                if (p.sfx && p.sfx !== "none" && isTimeInAroll(p.start)) {
+                  expAutoCues.push({ atT: Math.max(0, mapSrcToOut(p.start)), type: p.sfx });
+                }
+              });
+              expAutoCues.sort((a, b) => a.atT - b.atT).forEach((ac) => {
+                if (expScheduledTimes.some((st) => Math.abs(st - ac.atT) <= 0.12)) return;
+                expScheduledTimes.push(ac.atT);
+                scheduleSynthSfx(off, sfxMaster, ac.type, ac.atT, 1.0);
+              });
+              mixedAudioBuf = await off.startRendering();
+              } catch (audErr) {
+                console.warn("Long audio mix fallback to native A-Roll audio:", audErr);
+                mixedAudioBuf = null;
+              }
+            }
+
+            const fps = parseInt(exportFpsSel && exportFpsSel.value, 10) || 30;
+            const pixels = w * h;
+            const bitrate = pixels >= 1920 * 1080 ? 12000000 : pixels >= 1280 * 720 ? 7500000 : 4500000;
+
+            let blob = null, ext = "mp4";
+            let gpuDone = false;
+            const gpuPlug = getGpuExportPlugin();
+            const gpuFs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+            if (!gpuPlug || !gpuFs) {
+              if (typeof VideoEncoder === "undefined" || typeof AudioEncoder === "undefined") {
+                throw new Error("Desktop Export ke liye Chrome/Edge WebCodecs support chahiye.");
+              }
+              exportStatus.textContent = "Desktop GPU Rendering (0%)...";
+              exportProgress.style.width = "6%";
+              const dCvs = document.createElement("canvas");
+              dCvs.width = w; dCvs.height = h;
+              const dCtx = dCvs.getContext("2d");
+              renderVid = document.createElement("video");
+              renderVid.src = state.videoUrl;
+              renderVid.muted = true;
+              renderVid.playsInline = true;
+              await new Promise((res) => {
+                if (renderVid.readyState >= 1) { res(); return; }
+                renderVid.addEventListener("loadedmetadata", res, { once: true });
+                setTimeout(res, 2500);
+              });
+
+              let avcC = null, aacCfg = null;
+              const vChunks = [], aChunks = [];
+              let vErr = null, aErr = null;
+              const vEnc = new VideoEncoder({
+                output: (chunk, meta) => {
+                  if (meta && meta.decoderConfig && meta.decoderConfig.description && !avcC) avcC = new Uint8Array(meta.decoderConfig.description);
+                  const ab = new Uint8Array(chunk.byteLength); chunk.copyTo(ab);
+                  vChunks.push({ ptsUs: chunk.timestamp, data: ab, isKey: chunk.type === "key" });
+                },
+                error: (e) => { vErr = e; }
+              });
+              const vCfg = { codec: "avc1.42E01E", width: w, height: h, bitrate, framerate: fps, hardwareAcceleration: "prefer-hardware" };
+              try {
+                const sup = await VideoEncoder.isConfigSupported(vCfg);
+                if (!sup || !sup.supported) vCfg.codec = "avc1.640028";
+              } catch {}
+              vEnc.configure(vCfg);
+
+              const aEnc = mixedAudioBuf ? new AudioEncoder({
+                output: (chunk, meta) => {
+                  if (meta && meta.decoderConfig && meta.decoderConfig.description && !aacCfg) aacCfg = new Uint8Array(meta.decoderConfig.description);
+                  const ab = new Uint8Array(chunk.byteLength); chunk.copyTo(ab);
+                  aChunks.push(ab);
+                },
+                error: (e) => { aErr = e; }
+              }) : null;
+              if (aEnc && mixedAudioBuf) {
+                aEnc.configure({ codec: "mp4a.40.2", sampleRate: mixedAudioBuf.sampleRate, numberOfChannels: 2, bitrate: 128000 });
+                const nCh = Math.min(2, mixedAudioBuf.numberOfChannels);
+                const len = mixedAudioBuf.length;
+                const sr = mixedAudioBuf.sampleRate;
+                const step = 1024;
+                for (let off = 0; off < len; off += step) {
+                  if (state.abortFlag) break;
+                  const frames = Math.min(step, len - off);
+                  const planar = new Float32Array(frames * 2);
+                  planar.set(mixedAudioBuf.getChannelData(0).subarray(off, off + frames), 0);
+                  planar.set((nCh > 1 ? mixedAudioBuf.getChannelData(1) : mixedAudioBuf.getChannelData(0)).subarray(off, off + frames), frames);
+                  const ad = new AudioData({ format: "f32-planar", sampleRate: sr, numberOfFrames: frames, numberOfChannels: 2, timestamp: Math.round((off / sr) * 1e6), data: planar });
+                  aEnc.encode(ad);
+                  ad.close();
+                }
+                await aEnc.flush();
+                aEnc.close();
+              }
+
+              const totalFrames = Math.max(1, Math.round(outDur * fps));
+              const frameUs = Math.round(1e6 / fps);
+              const mapOutToSrcDesk = (ot) => {
+                let acc = 0;
+                for (const c of keptClips) {
+                  const d = (c.end - c.start) / c.speed;
+                  if (ot <= acc + d) return Math.min(c.end - 0.005, c.start + (ot - acc) * c.speed);
+                  acc += d;
+                }
+                return keptClips[keptClips.length - 1].end - 0.005;
+              };
+              for (let fi = 0; fi < totalFrames; fi++) {
+                if (state.abortFlag || vErr || aErr) break;
+                const ot = fi / fps;
+                const st = mapOutToSrcDesk(ot);
+                await seekVideo(renderVid, st);
+                dCtx.fillStyle = "#000";
+                dCtx.fillRect(0, 0, w, h);
+                const vw0 = renderVid.videoWidth || w, vh0 = renderVid.videoHeight || h;
+                const sc0 = Math.max(w / vw0, h / vh0);
+                const dw0 = vw0 * sc0, dh0 = vh0 * sc0;
+                dCtx.drawImage(renderVid, (w - dw0) * 0.5, (h - dh0) * 0.5, dw0, dh0);
+                const actImgs = state.brollCues.filter((x) => { const hh = getBrollTransHalf(x); return st >= x.start - hh && st <= x.end + hh && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
+                actImgs.forEach((bc) => drawMediaElement(dCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, st));
+                drawPopups(dCtx, 0, 0, w, h, st);
+                drawBrandAndFinish(dCtx, 0, 0, w, h, st);
+                const vf = new VideoFrame(dCvs, { timestamp: fi * frameUs, duration: frameUs });
+                vEnc.encode(vf, { keyFrame: fi % fps === 0 });
+                vf.close();
+                if (fi % 10 === 0 || fi === totalFrames - 1) {
+                  const pct = Math.round(((fi + 1) / totalFrames) * 95);
+                  exportProgress.style.width = `${Math.max(8, pct)}%`;
+                  exportStatus.textContent = `Desktop GPU Rendering ${pct}% (${fi + 1}/${totalFrames})...`;
+                  await new Promise((r) => setTimeout(r, 0));
+                }
+              }
+              await vEnc.flush();
+              vEnc.close();
+              if (vErr) throw vErr;
+              if (aErr) throw aErr;
+              if (!state.abortFlag && avcC) {
+                const mux = new SimpleMP4Muxer(w, h, avcC, aacCfg || new Uint8Array([0x11, 0x90]));
+                vChunks.forEach((c) => mux.addVideoSample(c.ptsUs, c.data, c.isKey));
+                aChunks.forEach((a) => mux.addAudioSample(a));
+                blob = mux.finalize(outDur, frameUs);
+              }
+              if (state.abortFlag) {
+                exportBadge.textContent = "Cancelled";
+                exportStatus.textContent = "Export cancelled.";
+              } else if (blob && blob.size > 0) {
+                if (state.exportUrl && state.exportUrl.startsWith("blob:")) URL.revokeObjectURL(state.exportUrl);
+                state.exportCacheFile = "";
+                state.exportBlob = blob;
+                state.exportExt = "mp4";
+                state.exportUrl = URL.createObjectURL(blob);
+                exportPreviewVideo.src = state.exportUrl;
+                exportPreviewVideo.classList.add("show");
+                downloadBtn.style.display = "inline-flex";
+                shareSaveBtn.style.display = "inline-flex";
+                if ($("clearExportWorkBtn")) $("clearExportWorkBtn").style.display = "inline-flex";
+                exportProgress.style.width = "100%";
+                exportBadge.textContent = "Ready";
+                exportStatus.textContent = `Ready (MP4, ${(blob.size / (1024 * 1024)).toFixed(1)} MB, ${fmt(outDur)}) — Tap Download to save`;
+                showToast("Desktop Video Export Ready! Tap Download to save.");
+              }
+              return;
+            }
+
+            let progListener = null;
+            try {
+              exportStatus.textContent = "Preparing Phone GPU Export...";
+              exportProgress.style.width = "6%";
+              try { await gpuFs.requestPermissions(); } catch {}
+              const toFsPath = (u) => String(u || "").replace(/^file:\/\//, "");
+
+              if (state._arollSavingPromise) {
+                exportStatus.textContent = "Finishing A-Roll storage save...";
+                try { await state._arollSavingPromise; } catch {}
+              }
+              let arPath = state.arollNativeUri ? toFsPath(state.arollNativeUri) : "";
+              if (!arPath) {
+                const srcBlob = state.arollFile || await (await fetch(state.videoUrl)).blob();
+                const CH = 8 * 1024 * 1024;
+                if (srcBlob.size > 3 * 1024 * 1024 && typeof gpuFs.appendFile === "function") {
+                  for (let off = 0; off < srcBlob.size; off += CH) {
+                    const b64 = await blobToBase64(srcBlob.slice(off, Math.min(srcBlob.size, off + CH)));
+                    if (off === 0) await gpuFs.writeFile({ path: "gpu_aroll_tmp.mp4", data: b64, directory: "CACHE" });
+                    else await gpuFs.appendFile({ path: "gpu_aroll_tmp.mp4", data: b64, directory: "CACHE" });
+                  }
+                } else {
+                  const b64 = await blobToBase64(srcBlob);
+                  await gpuFs.writeFile({ path: "gpu_aroll_tmp.mp4", data: b64, directory: "CACHE" });
+                }
+                const u = await gpuFs.getUri({ path: "gpu_aroll_tmp.mp4", directory: "CACHE" });
+                arPath = toFsPath(u.uri);
+              }
+
+              let audioWavPath = null;
+              if (mixedAudioBuf) {
+                const ch0 = mixedAudioBuf.getChannelData(0);
+                const ch1 = mixedAudioBuf.numberOfChannels > 1 ? mixedAudioBuf.getChannelData(1) : ch0;
+                const nSamples = ch0.length;
+                const wavBuf = new ArrayBuffer(44 + nSamples * 4);
+                const dv = new DataView(wavBuf);
+                const ws = (off, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i)); };
+                ws(0, "RIFF"); dv.setUint32(4, 36 + nSamples * 4, true); ws(8, "WAVE");
+                ws(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+                const wavSr = mixedAudioBuf.sampleRate || mixSr || 48000;
+                // Phase 4 Export Parity: in-place DSP for auto-duck, musicEffects[] (silence_drop, duck_deep, lowpass_muffle) & soft limiter
+                const _sd = (window.SoundDesignUI && typeof window.SoundDesignUI.getPrefs === "function")
+                  ? window.SoundDesignUI.getPrefs()
+                  : { autoDuck: false, duckDb: 12, voiceMuted: false, musicMuted: false, sfxMuted: false };
+                const _mfx = Array.isArray(state.musicEffects) ? state.musicEffects : [];
+                const _wWords = Array.isArray(state.whisperWords) ? state.whisperWords : [];
+                const _duckMult = _sd.autoDuck ? Math.pow(10, -Math.max(4, Math.min(20, _sd.duckDb || 12)) / 20) : 1.0;
+                const _lpAlpha = 1 - Math.exp(-2 * Math.PI * 480 / wavSr);
+                let _lpL = 0, _lpR = 0, _env = 1.0;
+                // When !state.decodedVoice, native GpuExportPlugin runs TRUE stem-isolated DSP only on Music (Voice stays crisp).
+                const _hasDsp = Boolean(state.decodedVoice) && ((_mfx.length > 0) || (_sd.autoDuck && _wWords.length > 0) || _sd.musicMuted);
+                let _wPtr = 0;
+
+                dv.setUint16(22, 2, true); dv.setUint32(24, wavSr, true);
+                dv.setUint32(28, wavSr * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true);
+                ws(36, "data"); dv.setUint32(40, nSamples * 4, true);
+                let p = 44;
+                for (let i = 0; i < nSamples; i++) {
+                  let l = ch0[i];
+                  let r = ch1[i];
+                  if (_hasDsp) {
+                    const tSec = i / wavSr;
+                    let tgt = _sd.musicMuted ? 0.0 : 1.0;
+                    let muffle = false;
+                    // Check Whisper speech window for smooth auto-duck
+                    if (_sd.autoDuck && _wWords.length > 0 && !_sd.musicMuted) {
+                      while (_wPtr < _wWords.length - 1 && (Number(_wWords[_wPtr].end) || 0) + 0.18 < tSec) _wPtr++;
+                      const ww = _wWords[_wPtr];
+                      if (ww && tSec >= (Number(ww.start) || 0) - 0.14 && tSec <= (Number(ww.end) || 0) + 0.18) {
+                        tgt = Math.min(tgt, _duckMult);
+                      }
+                    }
+                    // Check musicEffects[] windows
+                    for (let k = 0; k < _mfx.length; k++) {
+                      const fx = _mfx[k];
+                      if (!fx) continue;
+                      const fs = Number(fx.start != null ? fx.start : fx.time);
+                      const fe = Number(fx.end != null ? fx.end : (fs + (Number(fx.duration) || 1.2)));
+                      if (tSec >= fs && tSec <= fe) {
+                        const kind = String(fx.type || fx.effect || fx.kind || "").toLowerCase();
+                        if (kind.includes("silence") || kind.includes("drop")) tgt = 0.0;
+                        else if (kind.includes("duck")) tgt = Math.min(tgt, 0.31);
+                        else if (kind.includes("muffle") || kind.includes("lowpass") || kind.includes("underwater")) {
+                          tgt = Math.min(tgt, 0.58);
+                          muffle = true;
+                        }
+                      }
+                    }
+                    _env += (tgt - _env) * 0.002;
+                    l *= _env; r *= _env;
+                    if (muffle) {
+                      _lpL += _lpAlpha * (l - _lpL);
+                      _lpR += _lpAlpha * (r - _lpR);
+                      l = _lpL; r = _lpR;
+                    } else {
+                      _lpL = l; _lpR = r;
+                    }
+                  }
+                  l = Math.max(-0.98, Math.min(0.98, l));
+                  r = Math.max(-0.98, Math.min(0.98, r));
+                  dv.setInt16(p, l < 0 ? l * 0x8000 : l * 0x7fff, true);
+                  dv.setInt16(p + 2, r < 0 ? r * 0x8000 : r * 0x7fff, true);
+                  p += 4;
+                }
+                const wavBlob = new Blob([wavBuf], { type: "audio/wav" });
+                if (wavBlob.size > 3 * 1024 * 1024 && typeof gpuFs.appendFile === "function") {
+                  const CH = 2 * 1024 * 1024;
+                  for (let off = 0; off < wavBlob.size; off += CH) {
+                    const b64 = await blobToBase64(wavBlob.slice(off, Math.min(wavBlob.size, off + CH)));
+                    if (off === 0) await gpuFs.writeFile({ path: "gpu_audio.wav", data: b64, directory: "CACHE" });
+                    else await gpuFs.appendFile({ path: "gpu_audio.wav", data: b64, directory: "CACHE" });
+                  }
+                } else {
+                  const wavB64 = await blobToBase64(wavBlob);
+                  await gpuFs.writeFile({ path: "gpu_audio.wav", data: wavB64, directory: "CACHE" });
+                }
+                mixedAudioBuf = null;
+                const au = await gpuFs.getUri({ path: "gpu_audio.wav", directory: "CACHE" });
+                audioWavPath = toFsPath(au.uri);
+              }
+
+              exportStatus.textContent = "Preparing Overlays & Text...";
+              const isTrackMuted = (bc) => Boolean(state.trackFlags["M" + ((Number(bc.track) || 0) + 1)] && state.trackFlags["M" + ((Number(bc.track) || 0) + 1)].muted);
+              const isNativeGpuImgCue = (bc, fo) => {
+                if (!fo || !fo.isImage || isTrackMuted(bc)) return false;
+                if (bc.mediaType === "png" || fo.hasAlpha || bc.gfxData || bc.isCard) return false;
+                if (bc.fit === "contain") return false;
+                const lay = bc.layout || "fullscreen";
+                if (!["fullscreen", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"].includes(lay)) return false;
+                if (bc.mask && bc.mask !== "none") return false;
+                if (Array.isArray(bc.highlights) && bc.highlights.length > 0) return false;
+                if (Array.isArray(bc.keyframes) && bc.keyframes.length > 0) return false;
+                if (bc.borderColor && Number(bc.borderWidth || 0) > 0) return false;
+                const mot = bc.motion || "zoom-in";
+                if (!["none", "zoom-in", "ken-burns", "zoom-out", "pan-left", "pan-right"].includes(mot)) return false;
+                const tr = bc.transition || "fade";
+                if (tr !== "cut" && tr !== "slide-right" && !Object.prototype.hasOwnProperty.call(GL_TRANS_MODE_MAP, tr)) return false;
+                return true;
+              };
+              const nativeImgCueSet = new Set();
+              const brollImgsList = [];
+              const nativeImgPathCache = new Map();
+              for (const bc of state.brollCues) {
+                const fo = resolveMediaForCue(bc);
+                if (!isNativeGpuImgCue(bc, fo)) continue;
+                let ip = fo.nativeUri ? toFsPath(fo.nativeUri) : "";
+                if (!ip && nativeImgPathCache.has(fo)) ip = nativeImgPathCache.get(fo);
+                if (!ip && (fo.blob || fo.imgEl || fo.url)) {
+                  let imgBlob = fo.blob || null;
+                  if (!imgBlob && fo.imgEl && fo.imgEl.naturalWidth) {
+                    const tc = document.createElement("canvas");
+                    tc.width = fo.imgEl.naturalWidth; tc.height = fo.imgEl.naturalHeight;
+                    tc.getContext("2d").drawImage(fo.imgEl, 0, 0);
+                    imgBlob = await new Promise((r) => tc.toBlob(r, "image/png"));
+                  } else if (!imgBlob && fo.url) {
+                    try { imgBlob = await (await fetch(fo.url)).blob(); } catch {}
+                  }
+                  if (imgBlob) {
+                    const ibn = `gpu_brimg_${brollImgsList.length}.png`;
+                    await gpuFs.writeFile({ path: ibn, data: await blobToBase64(imgBlob), directory: "CACHE" });
+                    const ibu = await gpuFs.getUri({ path: ibn, directory: "CACHE" });
+                    ip = toFsPath(ibu.uri);
+                    nativeImgPathCache.set(fo, ip);
+                  }
+                }
+                if (ip) {
+                  nativeImgCueSet.add(bc);
+                  const bg = normalizeColorGrade(bc.colorGrade || "none");
+                  let bb = bc.clrBright != null ? Number(bc.clrBright) : 1;
+                  let bct = bc.clrContrast != null ? Number(bc.clrContrast) : 1;
+                  let bs = bc.clrSat != null ? Number(bc.clrSat) : 1;
+                  let bwm = bc.clrWarm != null ? Number(bc.clrWarm) : 0;
+                  let bgr = 0;
+                  if (bg === "cinematic") { bct *= 1.12; bs *= 1.15; bb *= 0.97; }
+                  else if (bg === "warm") { bwm = Math.max(bwm, 0.16); bs *= 1.20; bct *= 1.06; }
+                  else if (bg === "punchy") { bct *= 1.22; bs *= 1.28; bb *= 1.03; }
+                  else if (bg === "bw") { bgr = 1; bct *= 1.20; }
+                  brollImgsList.push({
+                    start: mapSrcToOut(bc.start),
+                    end: mapSrcToOut(bc.end),
+                    path: ip,
+                    layout: bc.layout || "fullscreen",
+                    transition: bc.transition || "fade",
+                    motion: bc.motion || "zoom-in",
+                    opacity: bc.opacity != null ? Number(bc.opacity) : 1,
+                    scale: Number(bc.overlayScale || 1),
+                    xPct: typeof bc.xPct === "number" ? bc.xPct : 0.5,
+                    yPct: typeof bc.yPct === "number" ? bc.yPct : 0.5,
+                    manualPos: Boolean(bc.manualPos || bc.manualPipPos),
+                    manualPip: Boolean(bc.manualPip || bc.manualPipPos),
+                    manualPipAt: Number(bc.manualPipAt || 0),
+                    splitInnerX: typeof bc.splitInnerX === "number" ? bc.splitInnerX : -1,
+                    splitInnerY: typeof bc.splitInnerY === "number" ? bc.splitInnerY : -1,
+                    splitInnerZoom: typeof bc.splitInnerZoom === "number" ? bc.splitInnerZoom : 1.0,
+                    pipX: typeof bc.pipX === "number" ? bc.pipX : -1,
+                    pipY: typeof bc.pipY === "number" ? bc.pipY : -1,
+                    pipBoxScale: Number(bc.pipBoxScale || 1),
+                    pipInnerZoom: Number(bc.pipInnerZoom != null ? bc.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1.0)),
+                    pipInnerX: typeof bc.pipInnerX === "number" ? bc.pipInnerX : 0.5,
+                    pipInnerY: typeof bc.pipInnerY === "number" ? bc.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.22),
+                    pipBorderColor: bc.pipBorderColor || "",
+                    pipBorderWidth: bc.pipBorderWidth != null ? Number(bc.pipBorderWidth) : -1,
+                    isCircle: bc.layout === "pip-circle" || bc.pipShape === "circle",
+                    cropT: Number(bc.cropT || 0), cropB: Number(bc.cropB || 0),
+                    cropL: Number(bc.cropL || 0), cropR: Number(bc.cropR || 0),
+                    flipH: Boolean(bc.flipH), rotate: Number(bc.rotate || 0),
+                    bright: bb, contrast: bct, sat: bs, warm: bwm, gray: bgr,
+                  });
+                }
+              }
+
+              const ptsSet = new Set([0, outDur]);
+              const addPt = (v) => { if (Number.isFinite(v) && v >= 0 && v <= outDur) ptsSet.add(Number(v.toFixed(4))); };
+              const motionStep = Math.max(1 / 60, 1 / Math.max(1, Number(fps) || 30));
+              state.brollCues.forEach((b) => {
+                const fo = resolveMediaForCue(b);
+                if ((!fo || fo.isImage) && !nativeImgCueSet.has(b)) {
+                  const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
+                  addPt(bs); addPt(be);
+                  if (b.transition && b.transition !== "cut") {
+                    const h = getBrollTransHalf(b); if (h > 0)
+                    for (let dt = -h; dt <= h; dt += 0.05) { addPt(bs + dt); addPt(be + dt); }
+                  }
+                  const hasMotion = (b.motion || "zoom-in") !== "none";
+                  const hasBrollKfs = Array.isArray(b.keyframes) && b.keyframes.length > 0;
+                  if ((hasMotion || hasBrollKfs) && be > bs) {
+                    for (let tPt = bs + motionStep; tPt < be; tPt += motionStep) addPt(tPt);
+                  }
+                }
+                if (Array.isArray(b.highlights)) {
+                  b.highlights.forEach((hl) => {
+                    if (!hl) return;
+                    addPt(mapSrcToOut(Number(hl.start || 0)));
+                    addPt(mapSrcToOut(Number(hl.end || 0)));
+                  });
+                }
+              });
+              state.popupCues.forEach((p) => {
+                const ps = mapSrcToOut(p.start), pe = mapSrcToOut(p.end);
+                addPt(ps); addPt(pe);
+                for (let dt = 0.05; dt <= 0.34; dt += 0.05) addPt(ps + dt);
+                for (let dt = 0.05; dt <= 0.21; dt += 0.05) addPt(pe - dt);
+                if (p.anim === "typewriter" || p.anim === "word-pop" || p.style === "donut-stat") {
+                  addPt(ps + 0.34); addPt(ps + 0.44);
+                }
+                if (Array.isArray(p.keyframes) && p.keyframes.length > 0 && pe > ps) {
+                  for (let tPt = ps + motionStep; tPt < pe; tPt += motionStep) addPt(tPt);
+                }
+              });
+              (state.captionCues || []).forEach((c) => {
+                const cs = mapSrcToOut(c.start), ce = mapSrcToOut(c.end);
+                addPt(cs); addPt(ce);
+                const wCnt = (c.words || []).length;
+                for (let wi = 1; wi < wCnt; wi++) addPt(cs + ((ce - cs) * wi) / wCnt);
+              });
+              // Sample dynamicGfx[] (AI animations & user manual edits / per-asset assetAdjust) so export never freezes/skips them
+              const _dgxItems = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
+                ? window.DynamicEngine.state.gfxList
+                : (Array.isArray(state.dynamicGfx) ? state.dynamicGfx : []);
+              _dgxItems.forEach((gx) => {
+                if (!gx) return;
+                const gs = mapSrcToOut(Number(gx.start) || 0);
+                const ge = mapSrcToOut(Number(gx.end) || ((Number(gx.start) || 0) + 1));
+                if (!(ge > gs + 0.01)) return;
+                addPt(gs); addPt(ge);
+                for (let tPt = gs + motionStep; tPt < ge; tPt += motionStep) addPt(tPt);
+                // Ensure exact word-synced enterAt / enterTimes boundaries are sampled
+                const gp = gx.params || {};
+                const _gBase = Number(gx.start) || 0;
+                const _addEnt = (val) => {
+                  const n = Number(val);
+                  if (!Number.isFinite(n)) return;
+                  const _gDur = Math.max(0.5, (Number(gx.end) || (_gBase + 30)) - _gBase);
+                  const srcT = (n > _gDur + 0.5 && n >= _gBase && n <= (Number(gx.end) || (_gBase + 30)) + 0.5) ? n : (_gBase + n);
+                  addPt(mapSrcToOut(srcT));
+                };
+                if (Array.isArray(gp.enterTimes)) gp.enterTimes.forEach(_addEnt);
+                if (Array.isArray(gp.items)) gp.items.forEach((it) => { if (it && it.enterAt != null) _addEnt(it.enterAt); });
+                if (Array.isArray(gp.values)) gp.values.forEach((it) => { if (it && typeof it === "object" && it.enterAt != null) _addEnt(it.enterAt); });
+              });
+              // topProgBar is rendered natively on GPU (zero PNG overhead)
+              const rawPts = [...ptsSet].sort((a, b) => a - b);
+              const pts = [];
+              for (const p of rawPts) {
+                const _minPtGap = Math.min(0.01, 0.45 / Math.max(1, Number(fps) || 30));
+                if (!pts.length || p - pts[pts.length - 1] >= _minPtGap || p === outDur) pts.push(p);
+              }
+              if (pts.length && pts[pts.length - 1] < outDur - 0.001) pts.push(outDur);
+              const ovCvs = document.createElement("canvas");
+              ovCvs.width = w; ovCvs.height = h;
+              const ovCtx = ovCvs.getContext("2d");
+              const overlaysList = [];
+              const mapOutToSrcSimple = (ot) => {
+                let acc = 0;
+                for (const c of keptClips) {
+                  const d = (c.end - c.start) / c.speed;
+                  if (ot <= acc + d) return Math.min(c.end - 0.005, c.start + (ot - acc) * c.speed);
+                  acc += d;
+                }
+                return keptClips[keptClips.length - 1].end - 0.005;
+              };
+              const savedTopBar = state.topProgBar;
+              state.topProgBar = false;
+              for (let si = 0; si < pts.length - 1; si++) {
+                if (state.abortFlag) break;
+                const s = (overlaysList.length && Math.abs(pts[si] - overlaysList[overlaysList.length - 1].end) < 0.025)
+                  ? overlaysList[overlaysList.length - 1].end
+                  : pts[si];
+                const e = pts[si + 1];
+                if (e - s <= 0.001) continue;
+                const midSrcT = mapOutToSrcSimple((s + e) * 0.5);
+                const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
+                const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
+                const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
+                const activeGfx = _dgxItems.filter((gx) => gx && midSrcT >= (Number(gx.start) || 0) && midSrcT <= (Number(gx.end) || 0));
+                if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
+
+                exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
+                ovCtx.clearRect(0, 0, w, h);
+                activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midSrcT));
+                if (window.CinematicFX && typeof window.CinematicFX.renderAt === "function") {
+                  window.CinematicFX.renderAt(ovCtx, 0, 0, w, h, midSrcT);
+                }
+                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "bg");
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "anim");
+                }
+                drawPopups(ovCtx, 0, 0, w, h, midSrcT);
+                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "text");
+                }
+                drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
+                const dataUrl = ovCvs.toDataURL("image/png");
+                const ovB64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+                if (ovB64) {
+                  const ovName = `gpu_ov_${si}.png`;
+                  await gpuFs.writeFile({ path: ovName, data: ovB64, directory: "CACHE" });
+                  const ou = await gpuFs.getUri({ path: ovName, directory: "CACHE" });
+                  const splitImg = activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
+                  const fullPipImg = activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
+                  const arLayout = splitImg ? splitImg.layout : (fullPipImg ? "pip-aroll" : "auto");
+                  let ovArDx = 0, ovArDy = 0, ovArZoom = 1, ovArTrans = false, ovPipAlpha = 1;
+                  if (splitImg) {
+                    const uOv = getUnifiedBrollTransition(splitImg, midSrcT, w, h);
+                    if (uOv && uOv.isTransitioning) {
+                      ovArTrans = true;
+                      ovArDx = (uOv.arDx / w) * 2.0;
+                      ovArDy = -(uOv.arDy / h) * 2.0;
+                      ovArZoom = uOv.arZoom || 1;
+                    }
+                  }
+                  if (fullPipImg) {
+                    const uPipOv = getUnifiedBrollTransition(fullPipImg, midSrcT, w, h);
+                    if (uPipOv && uPipOv.isTransitioning) {
+                      const hasAdjPrev = state.brollCues.some((ob) => ob !== fullPipImg && Math.abs((ob.end || 0) - (fullPipImg.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
+                      if (uPipOv.outWin && (uPipOv.tr === "fade" || uPipOv.tr === "dissolve")) ovPipAlpha = 0;
+                      else ovPipAlpha = uPipOv.inWin ? (hasAdjPrev ? 1 : uPipOv.ease) : Math.max(0, (uPipOv.outAlpha - 0.35) / 0.65);
+                    }
+                  }
+                  const ovPipClip = fullPipImg ? {
+                    pipBoxScale: Number(fullPipImg.pipBoxScale || 1),
+                    pipInnerZoom: Number(fullPipImg.pipInnerZoom != null ? fullPipImg.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1.0)),
+                    pipInnerX: typeof fullPipImg.pipInnerX === "number" ? fullPipImg.pipInnerX : 0.5,
+                    pipInnerY: typeof fullPipImg.pipInnerY === "number" ? fullPipImg.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.22),
+                    pipX: typeof fullPipImg.pipX === "number" ? fullPipImg.pipX : (h > w ? (1 - 0.08 - (0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1)))) * 0.5) : -1),
+                    pipY: typeof fullPipImg.pipY === "number" ? fullPipImg.pipY : (h > w ? (0.095 + Math.min(0.32 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))), (fullPipImg.layout === "pip-circle" || fullPipImg.pipShape === "circle") ? (w * 0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))) / h) : ((w * 0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))) * 1.18) / h)) * 0.5) : -1),
+                    xPct: typeof fullPipImg.xPct === "number" ? fullPipImg.xPct : 0.5,
+                    yPct: typeof fullPipImg.yPct === "number" ? fullPipImg.yPct : 0.5,
+                    manualPos: Boolean(fullPipImg.manualPos || fullPipImg.manualPipPos),
+                    manualPip: Boolean(fullPipImg.manualPip || fullPipImg.manualPipPos),
+                    manualPipAt: Number(fullPipImg.manualPipAt || 0),
+                    pipBorderColor: fullPipImg.pipBorderColor || "",
+                    pipBorderWidth: fullPipImg.pipBorderWidth != null ? Number(fullPipImg.pipBorderWidth) : -1,
+                    isCircle: fullPipImg.layout === "pip-circle" || fullPipImg.pipShape === "circle",
+                  } : null;
+                  overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout, arDx: ovArDx, arDy: ovArDy, arZoom: ovArZoom, arTrans: ovArTrans, pipAlpha: ovPipAlpha, pipClip: ovPipClip });
+                }
+              }
+              state.topProgBar = savedTopBar;
+
+              const brollVidsList = [];
+              for (const bc of state.brollCues) {
+                const fo = resolveMediaForCue(bc);
+                if (fo && !fo.isImage) {
+                  let bp = fo.nativeUri ? toFsPath(fo.nativeUri) : "";
+                  if (!bp && fo.blob) {
+                    const bn = `gpu_br_${bc.cueId || brollVidsList.length}.mp4`;
+                    await gpuFs.writeFile({ path: bn, data: await blobToBase64(fo.blob), directory: "CACHE" });
+                    const bu = await gpuFs.getUri({ path: bn, directory: "CACHE" });
+                    bp = toFsPath(bu.uri);
+                  }
+                  if (bp) {
+                    const bg = normalizeColorGrade(bc.colorGrade || "none");
+                    let bb = bc.clrBright != null ? Number(bc.clrBright) : 1;
+                    let bct = bc.clrContrast != null ? Number(bc.clrContrast) : 1;
+                    let bs = bc.clrSat != null ? Number(bc.clrSat) : 1;
+                    let bwm = bc.clrWarm != null ? Number(bc.clrWarm) : 0;
+                    let bgr = 0;
+                    if (bg === "cinematic") { bct *= 1.12; bs *= 1.15; bb *= 0.97; }
+                    else if (bg === "warm") { bwm = Math.max(bwm, 0.16); bs *= 1.20; bct *= 1.06; }
+                    else if (bg === "punchy") { bct *= 1.22; bs *= 1.28; bb *= 1.03; }
+                    else if (bg === "bw") { bgr = 1; bct *= 1.20; }
+                    brollVidsList.push({
+                      start: mapSrcToOut(bc.start),
+                      end: mapSrcToOut(bc.end),
+                      speed: Number(bc.speed || 1),
+                      inPoint: Number(bc.inPoint || 0),
+                      path: bp,
+                      layout: bc.layout || "fullscreen",
+                      transition: bc.transition || "fade",
+                      opacity: bc.opacity != null ? Number(bc.opacity) : 1,
+                      scale: Number(bc.overlayScale || 1),
+                      fit: bc.fit || "cover",
+                      xPct: typeof bc.xPct === "number" ? bc.xPct : 0.5,
+                      yPct: typeof bc.yPct === "number" ? bc.yPct : 0.5,
+                      manualPos: Boolean(bc.manualPos || bc.manualPipPos),
+                      manualPip: Boolean(bc.manualPip || bc.manualPipPos),
+                      manualPipAt: Number(bc.manualPipAt || 0),
+                      splitInnerX: typeof bc.splitInnerX === "number" ? bc.splitInnerX : -1,
+                      splitInnerY: typeof bc.splitInnerY === "number" ? bc.splitInnerY : -1,
+                      splitInnerZoom: typeof bc.splitInnerZoom === "number" ? bc.splitInnerZoom : 1.0,
+                      pipX: typeof bc.pipX === "number" ? bc.pipX : -1,
+                      pipY: typeof bc.pipY === "number" ? bc.pipY : -1,
+                      pipBoxScale: Number(bc.pipBoxScale || 1),
+                      pipInnerZoom: Number(bc.pipInnerZoom != null ? bc.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1.0)),
+                      pipInnerX: typeof bc.pipInnerX === "number" ? bc.pipInnerX : 0.5,
+                      pipInnerY: typeof bc.pipInnerY === "number" ? bc.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.22),
+                      pipBorderColor: bc.pipBorderColor || "",
+                      pipBorderWidth: bc.pipBorderWidth != null ? Number(bc.pipBorderWidth) : -1,
+                      isCircle: bc.layout === "pip-circle" || bc.pipShape === "circle",
+                      cropT: Number(bc.cropT || 0), cropB: Number(bc.cropB || 0),
+                      cropL: Number(bc.cropL || 0), cropR: Number(bc.cropR || 0),
+                      flipH: Boolean(bc.flipH), rotate: Number(bc.rotate || 0),
+                      bright: bb, contrast: bct, sat: bs, warm: bwm, gray: bgr,
+                    });
+                  }
+                }
+              }
+
+              const fullClips = (state.arollClips && state.arollClips.length ? [...state.arollClips].sort((a, b) => a.start - b.start) : [{ start: 0, end: rawDur }]).filter((c) => Math.min(rawDur, c.end) > Math.max(0, c.start) + 0.02).map((c) => {
+                const g = normalizeColorGrade(c.colorGrade != null ? c.colorGrade : state.colorGrade);
+                let b = c.clrBright != null ? Number(c.clrBright) : state.clrBright;
+                let ct = c.clrContrast != null ? Number(c.clrContrast) : state.clrContrast;
+                let s = c.clrSat != null ? Number(c.clrSat) : state.clrSat;
+                let wm = c.clrWarm != null ? Number(c.clrWarm) : state.clrWarm;
+                let gr = 0;
+                if (g === "cinematic") { ct *= 1.12; s *= 1.15; b *= 0.97; }
+                else if (g === "warm") { wm = Math.max(wm, 0.16); s *= 1.20; ct *= 1.06; }
+                else if (g === "punchy") { ct *= 1.22; s *= 1.28; b *= 1.03; }
+                else if (g === "bw") { gr = 1; ct *= 1.20; }
+                return {
+                  start: Math.max(0, c.start),
+                  end: Math.min(rawDur, c.end),
+                  speed: Math.max(0.25, Math.min(3.0, Number(c.speed) || 1)),
+                  volume: c.volume != null ? Math.max(0, Math.min(2.0, Number(c.volume))) : 1,
+                  scale: Number(c.scale || 1),
+                  opacity: c.opacity != null ? Number(c.opacity) : 1,
+                  bright: b, contrast: ct, sat: s, warm: wm, gray: gr,
+                  layout: c.layout || "auto",
+                  mask: c.mask || "none",
+                  transition: c.transition || "cut",
+                  xPct: typeof c.xPct === "number" ? c.xPct : 0.5,
+                  yPct: typeof c.yPct === "number" ? c.yPct : 0.5,
+                  splitInnerX: typeof c.splitInnerX === "number" ? c.splitInnerX : -1,
+                  splitInnerY: typeof c.splitInnerY === "number" ? c.splitInnerY : -1,
+                  splitInnerZoom: typeof c.splitInnerZoom === "number" ? c.splitInnerZoom : 1.0,
+                  manualPos: Boolean(c.manualPos),
+                  manualPip: Boolean(c.manualPip),
+                  manualPipAt: Number(c.manualPipAt || 0),
+                  pipX: typeof c.pipX === "number" ? c.pipX : -1,
+                  pipY: typeof c.pipY === "number" ? c.pipY : -1,
+                  pipBoxScale: Number(c.pipBoxScale || 1),
+                  pipInnerZoom: Number(c.pipInnerZoom != null ? c.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1.0)),
+                  pipInnerX: typeof c.pipInnerX === "number" ? c.pipInnerX : 0.5,
+                  pipInnerY: typeof c.pipInnerY === "number" ? c.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.22),
+                  pipBorderColor: c.pipBorderColor || state.pipBorderColor || "#ffffff",
+                  pipBorderWidth: c.pipBorderWidth != null ? Number(c.pipBorderWidth) : (state.pipBorderWidth ?? 2.5),
+                  cropT: Number(c.cropT || 0), cropB: Number(c.cropB || 0),
+                  cropL: Number(c.cropL || 0), cropR: Number(c.cropR || 0),
+                  flipH: Boolean(c.flipH), rotate: Number(c.rotate || 0),
+                  isCircle: c.layout === "pip-circle" || c.pipShape === "circle",
+                };
+              });
+
+              const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+              const outRel = `ExecutorPro/executor_${stamp}.mp4`;
+              const cacheOutName = "gpu_export_out.mp4";
+              const cacheOutUriRes = await gpuFs.getUri({ path: cacheOutName, directory: "CACHE" });
+              const outNativePath = toFsPath(cacheOutUriRes.uri);
+
+              exportStatus.textContent = "Phone GPU Rendering (0%)...";
+              try {
+                Promise.resolve(gpuPlug.addListener("exportProgress", (ev) => {
+                  if (state.abortFlag) return;
+                  if (ev && typeof ev.pct === "number") {
+                    exportProgress.style.width = `${Math.max(10, Math.min(99, ev.pct))}%`;
+                    exportStatus.textContent = `Phone GPU Rendering ${ev.pct}% (${ev.frame}/${ev.total})...`;
+                  }
+                })).then((h) => { progListener = h; }).catch(() => {});
+              } catch {}
+
+              if (state.abortFlag || window._exportRunId !== myRunId) throw new Error("Export cancelled");
+              const gpuRes = await gpuPlug.exportVideo({
+                topProgBar: Boolean(state.topProgBar),
+                arollPath: arPath,
+                audioWavPath: audioWavPath,
+                mixArollAudio: !state.decodedVoice,
+                voiceVol: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().voiceMuted) ? 0.0 : (state.voiceVol != null ? Number(state.voiceVol) : 1.0),
+                autoDuck: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().musicMuted) ? false : Boolean(window.SoundDesignUI ? window.SoundDesignUI.getPrefs().autoDuck : true),
+                duckDb: Number(window.SoundDesignUI ? window.SoundDesignUI.getPrefs().duckDb : 12),
+                musicEffectsJson: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().musicMuted) ? "[]" : JSON.stringify(state.musicEffects || []),
+                outPath: outNativePath,
+                width: w,
+                height: h,
+                fps: fps,
+                bitrate: bitrate,
+                outDuration: outDur,
+                clipsJson: JSON.stringify(fullClips),
+                overlaysJson: JSON.stringify(overlaysList),
+                brollImgsJson: JSON.stringify(brollImgsList),
+                brollVidsJson: JSON.stringify(brollVidsList),
+                camJson: JSON.stringify(state.cameraCues || []),
+              });
+
+              if (gpuRes && gpuRes.outPath) {
+                const webPreviewUrl = window.Capacitor.convertFileSrc ? (window.Capacitor.convertFileSrc(cacheOutUriRes.uri) + "?v=" + Date.now()) : "";
+                ext = "mp4";
+                gpuDone = true;
+                state.exportCacheFile = cacheOutName;
+                state.exportNativePath = gpuRes.outPath || outNativePath;
+                state.exportSizeBytes = gpuRes.size || 0;
+                state.exportBlob = null;
+                state.exportExt = "mp4";
+                downloadBtn.textContent = "Download";
+                downloadBtn.disabled = false;
+                if (state.exportUrl && state.exportUrl.startsWith("blob:")) { try { URL.revokeObjectURL(state.exportUrl); } catch {} }
+                state.exportUrl = webPreviewUrl;
+                exportPreviewVideo.src = state.exportUrl;
+                exportPreviewVideo.classList.add("show");
+                downloadBtn.style.display = "inline-flex";
+                shareSaveBtn.style.display = "inline-flex";
+                if ($("clearExportWorkBtn")) $("clearExportWorkBtn").style.display = "inline-flex";
+                exportProgress.style.width = "100%";
+                exportBadge.textContent = "Ready";
+                exportStatus.textContent = `Ready (MP4, ${((gpuRes.size || 0) / (1024 * 1024)).toFixed(1)} MB, ${fmt(outDur)}) — Tap Download to save`;
+                showToast("Video Export Ready! Tap Download to save.");
+              }
+            } finally {
+              if (progListener && progListener.remove) { try { await progListener.remove(); } catch {} }
+            }
+
+            if (state.exportError) {
+              throw new Error(state.exportError);
+            }
+            if (state.abortFlag || (!gpuDone && (!blob || blob.size === 0))) {
+              exportBadge.textContent = "Cancelled";
+              exportStatus.textContent = "Export cancelled.";
+            } else if (!gpuDone) {
+              if (state.exportUrl && state.exportUrl.startsWith("blob:")) URL.revokeObjectURL(state.exportUrl);
+              state.exportCacheFile = "";
+              state.exportBlob = blob;
+              state.exportExt = ext;
+              state.exportUrl = URL.createObjectURL(blob);
+              exportPreviewVideo.src = state.exportUrl;
+              exportPreviewVideo.classList.add("show");
+              downloadBtn.style.display = "inline-flex";
+              shareSaveBtn.style.display = "inline-flex";
+              if ($("clearExportWorkBtn")) $("clearExportWorkBtn").style.display = "inline-flex";
+              exportProgress.style.width = "100%";
+              exportBadge.textContent = "Ready";
+              exportStatus.textContent = `Ready (${ext.toUpperCase()}, ${(blob.size / (1024 * 1024)).toFixed(1)} MB, ${fmt(outDur)}) — Tap Download to save`;
+            }
+          } catch (err) {
+            const em = String(err && err.message ? err.message : err || "");
+            if (state.abortFlag || /cancel/i.test(em)) {
+              exportBadge.textContent = "Cancelled";
+              exportStatus.textContent = "Export cancelled.";
+            } else {
+              exportBadge.textContent = "Error";
+              exportStatus.textContent = "Export failed: " + em;
+            }
+          } finally {
+            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FastMedia) { try { await window.Capacitor.Plugins.FastMedia.close(); } catch {} }
+            if (videoEncoder) { try { if (videoEncoder.state !== "closed") videoEncoder.close(); } catch (e) { console.warn("VideoEncoder close:", e); } }
+            if (renderVid) { try { renderVid.pause(); renderVid.removeAttribute("src"); renderVid.load(); renderVid.remove(); } catch (e) { console.warn("renderVid cleanup:", e); } }
+            if (wakeLock) wakeLock.release().catch((e) => console.warn("wakeLock release:", e));
+            if (window._exportRunId === myRunId) {
+              state.exportError = null;
+              state.isBusy = false;
+              window._isExportingVideo = false;
+            }
+          }
+        }
+
+        if ($("clearExportWorkBtn")) $("clearExportWorkBtn").addEventListener("click", () => { cleanWorkspaceAfterDownload(); });
+        exportBtn.addEventListener("click", startExecuteExport);
+        step4ExportBtn.addEventListener("click", () => { closeAllStudioWindows(); startExecuteExport(); });
+
+
+        async function saveExportInCapacitorApk(blob, ext) {
+          try {
+            const cap = window.Capacitor;
+            const fs = cap && cap.Plugins && cap.Plugins.Filesystem;
+            if (!cap || !cap.isNativePlatform || !cap.isNativePlatform() || !fs) return false;
+            try { await fs.requestPermissions(); } catch {}
+            const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+            const fname = `ExecutorPro/executor_${stamp}.${ext || "mp4"}`;
+            const base64Data = await new Promise((res, rej) => {
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                const s = String(reader.result || "");
+                const idx = s.indexOf(",");
+                res(idx >= 0 ? s.slice(idx + 1) : s);
+              };
+              reader.onerror = rej;
+              reader.readAsDataURL(blob);
+            });
+            await fs.writeFile({
+              path: fname,
+              data: base64Data,
+              directory: "DOCUMENTS",
+              recursive: true
+            });
+            showToast(`Auto-saved to Documents/${fname} ✓`);
+            return true;
+          } catch (err) {
+            console.warn("Capacitor auto-save fallback:", err);
+            return false;
+          }
+        }
+
+        downloadBtn.addEventListener("click", async () => {
+          if (isCapNative() && state.exportCacheFile) {
+            const origLabel = downloadBtn.textContent;
+            downloadBtn.disabled = true;
+            downloadBtn.textContent = "Downloading...";
+            exportBadge.textContent = "Saving";
+            exportStatus.textContent = "Downloading video to Phone Photos / Gallery...";
+            try {
+              const cap = window.Capacitor;
+              const gpuPlug = (cap.Plugins && cap.Plugins.GpuExport) || (cap.registerPlugin ? cap.registerPlugin("GpuExport") : null);
+              const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+              const fileName = `executor_${stamp}.${state.exportExt || "mp4"}`;
+              if (gpuPlug && typeof gpuPlug.saveToGallery === "function" && state.exportNativePath) {
+                const res = await gpuPlug.saveToGallery({ srcPath: state.exportNativePath, fileName });
+                const disp = (res && res.displayPath) ? res.displayPath : `Movies/ExecutorPro/${fileName}`;
+                exportBadge.textContent = "Saved";
+                exportStatus.textContent = `Saved to Photos (${disp}) ✓`;
+                downloadBtn.textContent = "Downloaded ✓";
+                showToast(`Saved to Photos (${disp}) ✓`);
+                return;
+              }
+              const fs = cap.Plugins.Filesystem;
+              try { await fs.requestPermissions(); } catch {}
+              await fs.mkdir({ path: "ExecutorPro", directory: "DOCUMENTS", recursive: true }).catch(() => {});
+              const outRel = `ExecutorPro/${fileName}`;
+              await fs.copy({ from: state.exportCacheFile, directory: "CACHE", to: outRel, toDirectory: "DOCUMENTS" });
+              exportBadge.textContent = "Saved";
+              exportStatus.textContent = `Saved to Documents/${outRel} ✓`;
+              downloadBtn.textContent = "Downloaded ✓";
+              showToast(`Saved to Documents/${outRel} ✓`);
+              return;
+            } catch (err) {
+              console.warn("Manual native save failed:", err);
+              exportBadge.textContent = "Ready";
+              exportStatus.textContent = "Download failed: " + (err && err.message ? err.message : err);
+              downloadBtn.textContent = origLabel || "Download";
+              showToast("Download failed: " + (err && err.message ? err.message : err));
+              return;
+            } finally {
+              downloadBtn.disabled = false;
+            }
+          }
+          if (!state.exportBlob || !state.exportBlob.size) {
+            showToast("Exported file is empty — please export again");
+            return;
+          }
+          const savedNative = await saveExportInCapacitorApk(state.exportBlob, state.exportExt || "mp4");
+          if (savedNative) return;
+          const filename = `executor_final.${state.exportExt || "mp4"}`;
+          const dlUrl = URL.createObjectURL(state.exportBlob);
+          const a = document.createElement("a");
+          a.href = dlUrl;
+          a.download = filename;
+          a.rel = "noopener";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => a.remove(), 1000);
+          setTimeout(() => { try { URL.revokeObjectURL(dlUrl); } catch {} }, 60000);
+          showToast(`Downloading ${filename} to Downloads...`);
+        });
+
+        shareSaveBtn.addEventListener("click", async () => {
+          let shareBlob = state.exportBlob;
+          if (!shareBlob && state.exportUrl) {
+            try { shareBlob = await (await fetch(state.exportUrl)).blob(); } catch {}
+          }
+          if (!shareBlob) { showToast("No exported file to share"); return; }
+          const filename = `executor_final.${state.exportExt || "mp4"}`;
+          const file = new File([shareBlob], filename, { type: shareBlob.type || "video/mp4" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file], title: filename });
+              showToast("Shared / Saved!");
+              return;
+            } catch (e) {
+              if (e && e.name === "AbortError") return;
+            }
+          }
+          window.open(state.exportUrl, "_blank");
+        });
+        try { renderTimeline(); } catch {}
+        if ($("exportModal")) {
+          $("exportModal").addEventListener("pointerdown", (ev) => {
+            if (state.isBusy) return;
+          });
+        }
+        document.addEventListener("pointerdown", (ev) => {
+          const openEls = ["winPrompt", "winPromptViewer", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"]
+            .map((id) => $(id)).filter((el) => el && el.classList.contains("open"));
+          if (!openEls.length) return;
+          if (ev.target.closest(".win-card, .slider-sheet, .modal-card, #capcutMainDock, #capcutContextDock, [data-go], .dock-tool, .cc-tool-tile, #exportBtn, #openStudioMenuBtn")) return;
+          openEls.forEach((el) => el.classList.remove("open"));
+          window._previewCropMode = false;
+        }, true);
+        document.addEventListener("click", (e) => {
+          const pill = e.target.closest(".cc-set-pill[data-pill]");
+          if (pill) window._previewCropMode = (pill.dataset.pill === "arP_crp" || pill.dataset.pill === "brP_crp");
+          if (!pill) return;
+          const _pid = pill.getAttribute("data-pill");
+          window._previewCropMode = (_pid === "arP_crp" || _pid === "brP_crp");
+          if (typeof renderOverlayAt === "function") renderOverlayAt(mainVideo.currentTime || 0);
+          const bar = pill.closest(".cc-set-pills");
+          const stage = bar ? bar.nextElementSibling : null;
+          if (!bar || !stage) return;
+          bar.querySelectorAll(".cc-set-pill").forEach((p) => p.classList.toggle("active", p === pill));
+          const tid = pill.getAttribute("data-pill");
+          stage.querySelectorAll(".cc-set-pane").forEach((pn) => pn.classList.toggle("active", pn.id === tid));
+        });
+        document.addEventListener("click", (e) => {
+          const tab = e.target.closest(".cc-tab[data-cc-tab]");
+          if (!tab) return;
+          const bar = tab.closest(".cc-tabs");
+          const sheet = tab.closest(".slider-sheet, .win-card, .cue-editor");
+          if (!bar || !sheet) return;
+          bar.querySelectorAll(".cc-tab").forEach((t) => t.classList.toggle("active", t === tab));
+          const targetId = tab.getAttribute("data-cc-tab");
+          sheet.querySelectorAll(".cc-tab-pane").forEach((pane) => {
+            pane.classList.toggle("active", pane.id === targetId);
+          });
+        });
+
+        const refreshGpuStatusLbl = () => {
+          const el = $("gpuPluginStatusLbl");
+          if (!el) return;
+          const hasGpu = Boolean(getGpuExportPlugin());
+          el.innerHTML = hasGpu
+            ? 'Phone GPU Plugin: <b style="color:var(--ok);">Active ✓</b>'
+            : 'Phone GPU Plugin: <b style="color:var(--danger);">Not Found in APK ✗</b>';
+        };
+        refreshGpuStatusLbl();
+
+        // === GitHub OTA Auto-Updater ===
+        const otaRepoInp = $("otaRepoInp");
+        const otaTokenInp = $("otaTokenInp");
+        if (otaRepoInp) {
+          otaRepoInp.value = localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor";
+          otaRepoInp.onchange = () => localStorage.setItem("executorOtaRepo", otaRepoInp.value.trim() || "Execute-Editor-Pro/Executor");
+        }
+        if (otaTokenInp) {
+          otaTokenInp.value = localStorage.getItem("executorOtaToken") || "";
+          otaTokenInp.onchange = () => localStorage.setItem("executorOtaToken", otaTokenInp.value.trim());
+        }
+
+        let pendingOtaCommit = null;
+        async function checkForGithubUpdate(manual = false) {
+          const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
+          const token = (localStorage.getItem("executorOtaToken") || "").trim();
+          const headers = { "Accept": "application/vnd.github.v3+json" };
+          if (token) headers["Authorization"] = `token ${token}`;
+          try {
+            if (manual) showToast("Checking GitHub for updates...");
+            const resp = await fetch(`https://api.github.com/repos/${repo}/commits?path=www/index.html&per_page=1&_=${Date.now()}`, { headers, cache: "no-store" });
+            if (!resp.ok) {
+              if (manual) showToast(resp.status === 404 ? "Repo private hai ya path nahi mila (Settings me Token dalein)" : `Update check failed (${resp.status})`);
+              return;
+            }
+            const arr = await resp.json();
+            const latest = Array.isArray(arr) && arr[0];
+            if (!latest || !latest.sha) return;
+            const currentSha = localStorage.getItem("executorOtaSha") || window.__APP_COMMIT_SHA__ || "";
+            if (!currentSha) {
+              localStorage.setItem("executorOtaSha", latest.sha);
+              if (manual) showToast("App is up to date ✓");
+              return;
+            }
+            if (latest.sha !== currentSha) {
+              pendingOtaCommit = latest;
+              const msg = (latest.commit && latest.commit.message ? latest.commit.message.split("\n")[0] : "New update").slice(0, 80);
+              const dt = (latest.commit && latest.commit.author && latest.commit.author.date) ? new Date(latest.commit.author.date).toLocaleString() : "";
+              if ($("updCommitTitle")) $("updCommitTitle").textContent = msg;
+              if ($("updCommitMeta")) $("updCommitMeta").textContent = `Commit ${latest.sha.slice(0, 7)} · ${dt}`;
+              closeAllStudioWindows();
+              if ($("winAppUpdate")) $("winAppUpdate").classList.add("open");
+            } else if (manual) {
+              showToast("Already on latest version ✓");
+            }
+          } catch (e) {
+            if (manual) showToast("Offline / GitHub unreachable");
+          }
+        }
+
+        if ($("checkUpdateBtn")) $("checkUpdateBtn").onclick = () => checkForGithubUpdate(true);
+        if ($("resetOtaBtn")) {
+          $("resetOtaBtn").onclick = async () => {
+            localStorage.removeItem("executorOtaSha");
+            if (isCapNative()) {
+              await window.Capacitor.Plugins.Filesystem.rmdir({ path: "ota_www", directory: "DATA", recursive: true }).catch(() => {});
+            }
+            showToast("OTA cache reset — reloading built-in version...");
+            setTimeout(() => location.reload(), 600);
+          };
+        }
+        if ($("installOtaUpdateBtn")) {
+          $("installOtaUpdateBtn").onclick = async () => {
+            const btn = $("installOtaUpdateBtn");
+            const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
+            const token = (localStorage.getItem("executorOtaToken") || "").trim();
+            const branch = (pendingOtaCommit && pendingOtaCommit.sha) ? pendingOtaCommit.sha : "main";
+            btn.disabled = true;
+            btn.textContent = "Downloading...";
+            try {
+              const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
+              const url = token
+                ? `https://api.github.com/repos/${repo}/contents/www/index.html?ref=${branch}`
+                : `https://raw.githubusercontent.com/${repo}/${branch}/www/index.html?_=${Date.now()}`;
+              const r = await fetch(url, { headers, cache: "no-store" });
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              const newHtml = await r.text();
+              if (!newHtml || newHtml.length < 5000 || !newHtml.includes("Executor")) {
+                throw new Error("Invalid index.html received");
+              }
+              if (isCapNative()) {
+                const fs = window.Capacitor.Plugins.Filesystem;
+                await fs.writeFile({ path: "ota_www/index.html", data: newHtml, directory: "DATA", encoding: "utf8", recursive: true });
+                if (pendingOtaCommit && pendingOtaCommit.sha) {
+                  localStorage.setItem("executorOtaSha", pendingOtaCommit.sha);
+                }
+                showToast("Update installed! Reloading...");
+                const gPlug = getGpuExportPlugin();
+                if (gPlug && gPlug.applyOtaUpdate) {
+                  await gPlug.applyOtaUpdate();
+                } else {
+                  setTimeout(() => location.reload(), 500);
+                }
+              } else {
+                showToast("Downloaded latest HTML (OTA reload works inside APK)");
+              }
+            } catch (err) {
+              showToast("Update failed: " + (err && err.message ? err.message : err));
+              btn.disabled = false;
+              btn.textContent = "Update Now →";
+            }
+          };
+        }
+
+        setTimeout(() => { checkForGithubUpdate(false); }, 1800);
+
+      })();
+    
