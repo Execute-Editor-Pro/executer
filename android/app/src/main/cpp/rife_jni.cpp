@@ -11,6 +11,7 @@
 #include "net.h"
 #include "mat.h"
 #include "gpu.h"
+#include "layer.h"
 
 #define LOG_TAG "ExecutorRife"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -19,6 +20,75 @@
 static std::mutex g_mutex;
 static ncnn::Net* g_rife = nullptr;
 static bool g_using_vulkan = false;
+static std::string g_last_error = "";
+
+// Custom layer required by nihui / TalasCloud RIFE-v4.6-ncnn-Vulkan flownet.param
+class RifeWarpLayer : public ncnn::Layer {
+public:
+    RifeWarpLayer() {
+        one_blob_only = false;
+        support_inplace = false;
+    }
+
+    int forward(const std::vector<ncnn::Mat>& bottom_blobs,
+                std::vector<ncnn::Mat>& top_blobs,
+                const ncnn::Option& opt) const override {
+        if (bottom_blobs.size() < 2) return -1;
+        const ncnn::Mat& image = bottom_blobs[0];
+        const ncnn::Mat& flow  = bottom_blobs[1];
+
+        const int w = image.w;
+        const int h = image.h;
+        const int c = image.c;
+        if (w <= 0 || h <= 0 || c <= 0 || flow.c < 2) return -1;
+
+        ncnn::Mat& top_blob = top_blobs[0];
+        top_blob.create(w, h, c, sizeof(float), opt.blob_allocator);
+        if (top_blob.empty()) return -100;
+
+        const float* fx = flow.channel(0);
+        const float* fy = flow.channel(1);
+
+        #pragma omp parallel for num_threads(opt.num_threads)
+        for (int q = 0; q < c; ++q) {
+            const float* src = image.channel(q);
+            float* dst = top_blob.channel(q);
+            for (int y = 0; y < h; ++y) {
+                const int rowOff = y * w;
+                for (int x = 0; x < w; ++x) {
+                    const int idx = rowOff + x;
+                    float sx = (float)x + fx[idx];
+                    float sy = (float)y + fy[idx];
+
+                    if (sx < 0.0f) sx = 0.0f;
+                    else if (sx > (float)(w - 1)) sx = (float)(w - 1);
+                    if (sy < 0.0f) sy = 0.0f;
+                    else if (sy > (float)(h - 1)) sy = (float)(h - 1);
+
+                    int x0 = (int)std::floor(sx);
+                    int y0 = (int)std::floor(sy);
+                    int x1 = (x0 + 1 < w) ? (x0 + 1) : x0;
+                    int y1 = (y0 + 1 < h) ? (y0 + 1) : y0;
+
+                    float dx = sx - (float)x0;
+                    float dy = sy - (float)y0;
+
+                    const float v00 = src[y0 * w + x0];
+                    const float v01 = src[y0 * w + x1];
+                    const float v10 = src[y1 * w + x0];
+                    const float v11 = src[y1 * w + x1];
+
+                    const float top = v00 + (v01 - v00) * dx;
+                    const float bot = v10 + (v11 - v10) * dx;
+                    dst[idx] = top + (bot - top) * dy;
+                }
+            }
+        }
+        return 0;
+    }
+};
+
+DEFINE_LAYER_CREATOR(RifeWarpLayer)
 
 static void rgbaToNcnnRgbNorm(const unsigned char* src, int w, int h, int padW, int padH, ncnn::Mat& dst) {
     dst.create(padW, padH, 3);
@@ -75,13 +145,20 @@ static bool loadNet(AAssetManager* mgr, const std::string& paramPath, const std:
     net->opt.num_threads = 4;
     net->opt.use_vulkan_compute = useVk;
 
-    if (net->load_param(mgr, paramPath.c_str()) != 0) {
-        LOGE("Failed to load RIFE param (vulkan=%d): %s", useVk ? 1 : 0, paramPath.c_str());
+    // MUST register custom rife.Warp layer BEFORE load_param
+    net->register_custom_layer("rife.Warp", RifeWarpLayer_layer_creator);
+
+    int lp = net->load_param(mgr, paramPath.c_str());
+    if (lp != 0) {
+        g_last_error = std::string(useVk ? "vk_lp=" : "cpu_lp=") + std::to_string(lp);
+        LOGE("Failed to load RIFE param (%s): %s", g_last_error.c_str(), paramPath.c_str());
         delete net;
         return false;
     }
-    if (net->load_model(mgr, binPath.c_str()) != 0) {
-        LOGE("Failed to load RIFE bin (vulkan=%d): %s", useVk ? 1 : 0, binPath.c_str());
+    int lm = net->load_model(mgr, binPath.c_str());
+    if (lm != 0) {
+        g_last_error = std::string(useVk ? "vk_lm=" : "cpu_lm=") + std::to_string(lm);
+        LOGE("Failed to load RIFE bin (%s): %s", g_last_error.c_str(), binPath.c_str());
         delete net;
         return false;
     }
@@ -97,9 +174,11 @@ Java_com_executor_videostudio_RifeEngine_nativeInit(
     if (g_rife != nullptr) {
         return JNI_TRUE;
     }
+    g_last_error = "";
 
     AAssetManager* mgr = AAssetManager_fromJava(env, assetManager);
     if (!mgr) {
+        g_last_error = "nullAssetMgr";
         LOGE("AAssetManager is null");
         return JNI_FALSE;
     }
@@ -114,7 +193,7 @@ Java_com_executor_videostudio_RifeEngine_nativeInit(
     ncnn::Net* net = nullptr;
     if (!loadNet(mgr, paramPath, binPath, useVk, &net)) {
         if (useVk) {
-            LOGI("Retrying RIFE init on CPU fallback");
+            LOGI("Retrying RIFE init on CPU fallback (vkErr=%s)", g_last_error.c_str());
             useVk = false;
             if (!loadNet(mgr, paramPath, binPath, false, &net)) {
                 return JNI_FALSE;
@@ -126,6 +205,7 @@ Java_com_executor_videostudio_RifeEngine_nativeInit(
 
     g_rife = net;
     g_using_vulkan = useVk;
+    g_last_error = "";
     LOGI("RIFE v4.6 initialized (vulkan=%d)", useVk ? 1 : 0);
     return JNI_TRUE;
 }
@@ -136,14 +216,19 @@ Java_com_executor_videostudio_RifeEngine_nativeInterpolateRgba(
         jobject buf0, jobject buf1, jobject outBuf,
         jint w, jint h, jfloat timestep) {
     std::lock_guard<std::mutex> lock(g_mutex);
-    if (!g_rife || w <= 0 || h <= 0) return JNI_FALSE;
+    if (!g_rife || w <= 0 || h <= 0) {
+        g_last_error = "notInit";
+        return JNI_FALSE;
+    }
 
     const unsigned char* src0 = static_cast<const unsigned char*>(env->GetDirectBufferAddress(buf0));
     const unsigned char* src1 = static_cast<const unsigned char*>(env->GetDirectBufferAddress(buf1));
     unsigned char* dst = static_cast<unsigned char*>(env->GetDirectBufferAddress(outBuf));
-    if (!src0 || !src1 || !dst) return JNI_FALSE;
+    if (!src0 || !src1 || !dst) {
+        g_last_error = "nullDirectBuf";
+        return JNI_FALSE;
+    }
 
-    // RIFE v4.6 requires spatial dims divisible by 32 (1/8 interp + stride-2 conv)
     const int padW = ((w + 31) / 32) * 32;
     const int padH = ((h + 31) / 32) * 32;
 
@@ -151,7 +236,6 @@ Java_com_executor_videostudio_RifeEngine_nativeInterpolateRgba(
     rgbaToNcnnRgbNorm(src0, w, h, padW, padH, in0);
     rgbaToNcnnRgbNorm(src1, w, h, padW, padH, in1);
 
-    // Verified from flownet.param: Concat cat_0 joins in0(3ch) + in1(3ch) + in2(1ch) = 7ch
     in2.create(padW, padH, 1);
     const float tClamped = std::max(0.0f, std::min(1.0f, (float)timestep));
     in2.fill(tClamped);
@@ -165,6 +249,7 @@ Java_com_executor_videostudio_RifeEngine_nativeInterpolateRgba(
     ncnn::Mat out;
     int rc = ex.extract("out0", out);
     if (rc != 0 || out.empty() || out.c < 3) {
+        g_last_error = "ex_rc=" + std::to_string(rc);
         LOGE("RIFE extract failed (rc=%d, w=%d, h=%d, c=%d)", rc, out.w, out.h, out.c);
         return JNI_FALSE;
     }
@@ -179,6 +264,12 @@ Java_com_executor_videostudio_RifeEngine_nativeIsVulkan(JNIEnv* /*env*/, jclass 
     return g_using_vulkan ? JNI_TRUE : JNI_FALSE;
 }
 
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_executor_videostudio_RifeEngine_nativeGetLastError(JNIEnv* env, jclass /*clazz*/) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return env->NewStringUTF(g_last_error.c_str());
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_executor_videostudio_RifeEngine_nativeRelease(JNIEnv* /*env*/, jclass /*clazz*/) {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -186,6 +277,7 @@ Java_com_executor_videostudio_RifeEngine_nativeRelease(JNIEnv* /*env*/, jclass /
         delete g_rife;
         g_rife = nullptr;
         g_using_vulkan = false;
+        g_last_error = "";
         LOGI("RIFE v4.6 released");
     }
 }
