@@ -12453,7 +12453,7 @@ ${styleCnt > 1 ? `{
                   addPt(bs); addPt(be);
                   if (b.transition && b.transition !== "cut") {
                     const h = getBrollTransHalf(b); if (h > 0)
-                    for (let dt = -h; dt <= h; dt += 0.05) { addPt(bs + dt); addPt(be + dt); }
+                    for (let dt = -h; dt <= h; dt += motionStep) { addPt(bs + dt); addPt(be + dt); }
                   }
                   const hasMotion = (b.motion || "zoom-in") !== "none";
                   const hasBrollKfs = Array.isArray(b.keyframes) && b.keyframes.length > 0;
@@ -12472,8 +12472,8 @@ ${styleCnt > 1 ? `{
               state.popupCues.forEach((p) => {
                 const ps = mapSrcToOut(p.start), pe = mapSrcToOut(p.end);
                 addPt(ps); addPt(pe);
-                for (let dt = 0.05; dt <= 0.34; dt += 0.05) addPt(ps + dt);
-                for (let dt = 0.05; dt <= 0.21; dt += 0.05) addPt(pe - dt);
+                for (let dt = motionStep; dt <= 0.34; dt += motionStep) addPt(ps + dt);
+                for (let dt = motionStep; dt <= 0.21; dt += motionStep) addPt(pe - dt);
                 if (p.anim === "typewriter" || p.anim === "word-pop" || p.style === "donut-stat") {
                   addPt(ps + 0.34); addPt(ps + 0.44);
                 }
@@ -12758,8 +12758,10 @@ ${styleCnt > 1 ? `{
                   if (state.abortFlag) return;
                   if (ev && typeof ev.pct === "number") {
                     exportProgress.style.width = `${Math.max(10, Math.min(99, ev.pct))}%`;
+                    const engLbl = ev.engine ? `[${ev.engine}] ` : "";
+                    const staleLbl = (ev.stale && ev.stale > 0) ? ` stale=${ev.stale}` : "";
                     const stLbl = ev.stage ? `[${ev.stage}] ` : "";
-                    exportStatus.textContent = `Phone GPU Rendering ${stLbl}${ev.pct}% (${ev.frame || 0}/${ev.total || 0})...`;
+                    exportStatus.textContent = `Phone GPU Rendering ${engLbl}${stLbl}${ev.pct}% (${ev.frame || 0}/${ev.total || 0})${staleLbl}...`;
                   }
                 })).then((h) => { progListener = h; }).catch(() => {});
               } catch {}
