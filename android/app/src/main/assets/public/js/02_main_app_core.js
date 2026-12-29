@@ -375,10 +375,17 @@
               return;
             }
             try {
-              const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
-              if (!state.arollRelPath || !fs) { showToast("Pehle A-Roll video save hone do."); return; }
-              const u = await fs.getUri({ path: state.arollRelPath, directory: "DATA" });
-              const arollPath = (u && u.uri ? u.uri : "").replace(/^file:\/\//, "");
+              let arollPath = "";
+              if (window.__whisperStateBridge && typeof window.__whisperStateBridge.resolveArollPath === "function") {
+                arollPath = await window.__whisperStateBridge.resolveArollPath();
+              } else {
+                const rawP = String(state.arollNativeUri || state.arollPath || "");
+                arollPath = rawP.startsWith("content://") ? rawP : rawP.replace(/^file:\/\//, "");
+              }
+              if (!arollPath) {
+                showToast("Pehle A-Roll video load karein.");
+                return;
+              }
               showToast("Splitting video into <5m parts...");
               const res = await gp.splitVideoForUpload({ videoUri: arollPath, inputPath: arollPath, maxPartSec: 295 });
               if (res && Array.isArray(res.parts) && res.parts.length) {
@@ -970,7 +977,9 @@ ${styleCnt > 1 ? `{
         });
         mainVideo.addEventListener("error", () => {
           if (!state.duration && mainVideo.error && mainVideo.error.code === 4) {
-            showToast("Video format not supported by browser");
+            if (!window._arollReloadFallbackPending) {
+              showToast("Video format not supported by browser");
+            }
           }
         });
 
@@ -2777,27 +2786,40 @@ ${styleCnt > 1 ? `{
                 state.arollPath = arRes.uri;
                 state.videoUrl = arRes.webUrl;
                 emptyState.classList.add("hidden");
+                window._arollReloadFallbackPending = true;
                 let arBlobFallbackDone = false;
+                const clearFallbackFlag = () => { window._arollReloadFallbackPending = false; };
+                mainVideo.addEventListener("loadedmetadata", clearFallbackFlag, { once: true });
                 const tryArBlobFallback = async () => {
-                  if (arBlobFallbackDone || (mainVideo.readyState >= 1 && !mainVideo.error && mainVideo.duration > 0)) return;
+                  if (arBlobFallbackDone || (mainVideo.readyState >= 1 && !mainVideo.error && mainVideo.duration > 0)) { clearFallbackFlag(); return; }
                   arBlobFallbackDone = true;
                   try {
                     const resp = await fetch(arRes.webUrl);
-                    if (!resp.ok) return;
+                    if (!resp.ok) {
+                      clearFallbackFlag();
+                      showToast("Saved A-Roll video load nahi ho payi — please A-Roll dubara select karein.");
+                      return;
+                    }
                     const blob = await resp.blob();
-                    if (!blob || blob.size < 1024) return;
+                    if (!blob || blob.size < 1024) {
+                      clearFallbackFlag();
+                      showToast("Saved A-Roll video load nahi ho payi — please A-Roll dubara select karein.");
+                      return;
+                    }
                     const bUrl = URL.createObjectURL(blob);
                     state.videoUrl = bUrl;
                     state.arollFile = blob;
                     mainVideo.src = bUrl;
                     mainVideo.load();
+                    setTimeout(clearFallbackFlag, 2000);
                   } catch (e) {
+                    clearFallbackFlag();
                     console.warn("A-Roll blob fallback:", e);
-                    showToast("Saved A-Roll video load nahi ho payi — please reload video.");
+                    showToast("Saved A-Roll video load nahi ho payi — please A-Roll dubara select karein.");
                   }
                 };
                 mainVideo.addEventListener("error", () => { tryArBlobFallback(); }, { once: true });
-                setTimeout(() => { if (mainVideo.readyState < 1 || !mainVideo.duration) tryArBlobFallback(); }, 2500);
+                setTimeout(() => { if (mainVideo.readyState < 1 || !mainVideo.duration) tryArBlobFallback(); else clearFallbackFlag(); }, 2500);
                 mainVideo.src = arRes.webUrl;
                 mainVideo.load();
                 if (mainVideo.readyState >= 1 && mainVideo.duration > 0) onMainVideoReady();
