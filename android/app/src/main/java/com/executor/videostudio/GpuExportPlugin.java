@@ -1040,32 +1040,7 @@ public class GpuExportPlugin extends Plugin {
                         break;
                     }
                 }
-                if (fps > 32 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
-                    try {
-                        if (RifeEngine.ensureInitialized(getContext(), true)) {
-                            int rgbaBytes = Math.max(4, w * h * 4);
-                            rifeFrameBufs[0] = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
-                            rifeFrameBufs[1] = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
-                            rifeOutBuf = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
-                            GLES20.glGenTextures(1, rifeTexArr, 0);
-                            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, rifeTexArr[0]);
-                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
-                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
-                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
-                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-                            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
-                            rifeEnabled = true;
-                            activeEngine = RifeEngine.isVulkanActive() ? "RIFE-VK" : "RIFE-CPU";
-                            android.util.Log.i("GpuExportPlugin", "RIFE v4.6 active for " + fps + "fps export (" + activeEngine + ")");
-                        } else {
-                            String _rErr = RifeEngine.getLastError();
-                            activeEngine = "GLSL-OF(init" + (_rErr.isEmpty() ? "" : ":" + _rErr) + ")";
-                        }
-                    } catch (Throwable rt) {
-                        android.util.Log.w("GpuExportPlugin", "RIFE init fallback to GLSL optical flow: " + rt.getMessage());
-                        rifeEnabled = false;
-                    }
-                }
+
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
                 int[] brImgTexArr = new int[1];
                 GLES20.glGenTextures(1, brImgTexArr, 0);
@@ -1098,6 +1073,37 @@ public class GpuExportPlugin extends Plugin {
                 stage[0] = "aroll-open";
                 emitExportStage("aroll-open", 0, 0, 0);
                 arDec.open(getContext(), arollPath);
+                boolean needOpticalFlow = (fps > 32 || (arDec.srcFps > 0 && arDec.srcFps < fps - 2));
+                if (needOpticalFlow && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
+                    activeEngine = "GLSL-OF";
+                    try {
+                        if (RifeEngine.ensureInitialized(getContext(), true)) {
+                            int rgbaBytes = Math.max(4, w * h * 4);
+                            rifeFrameBufs[0] = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
+                            rifeFrameBufs[1] = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
+                            rifeOutBuf = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
+                            GLES20.glGenTextures(1, rifeTexArr, 0);
+                            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, rifeTexArr[0]);
+                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+                            rifeEnabled = true;
+                            activeEngine = RifeEngine.isVulkanActive() ? "RIFE-VK" : "RIFE-CPU";
+                            android.util.Log.i("GpuExportPlugin", "RIFE v4.6 active for src=" + arDec.srcFps + "fps -> " + fps + "fps (" + activeEngine + ")");
+                        } else {
+                            String _rErr = RifeEngine.getLastError();
+                            activeEngine = "GLSL-OF(init" + (_rErr.isEmpty() ? "" : ":" + _rErr) + ")";
+                        }
+                    } catch (Throwable rt) {
+                        android.util.Log.w("GpuExportPlugin", "RIFE init fallback to GLSL optical flow: " + rt.getMessage());
+                        rifeEnabled = false;
+                        activeEngine = "GLSL-OF(ex)";
+                    }
+                } else {
+                    activeEngine = "DIRECT-" + fps;
+                }
 
                 int wavSr = 48000;
                 if (hasWavAudio) {
@@ -1318,7 +1324,7 @@ public class GpuExportPlugin extends Plugin {
                         arDec.runGuard = activeRunId; arDec.boundRunId = myRunId;
                         arDec.frameUs = Math.max(8_000L, Math.round(1_000_000.0 / Math.max(1, fps)));
                         arDec.decodeTo(arTargetUs);
-                        if (fps > 32 && !inGapSeg && arDec.lastPtsUs >= 0 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
+                        if (needOpticalFlow && !inGapSeg && arDec.lastPtsUs >= 0 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
                             if (activeClip != arLastBlendClip) {
                                 arPrevPtsUs = -1L;
                                 arCurrPtsUs = -1L;
@@ -1951,7 +1957,7 @@ public class GpuExportPlugin extends Plugin {
                                     draw2dOverlay(prog2d, fb, freezeTexArr[0]);
                                 }
                             } else if (activeClip != null) {
-                                boolean useOpticalFlow = (fps > 32);
+                                boolean useOpticalFlow = needOpticalFlow;
                                 boolean canBlendAr = (useOpticalFlow && arPrevPtsUs >= 0 && arCurrPtsUs > arPrevPtsUs
                                     && (arCurrPtsUs - arPrevPtsUs) <= 120_000L
                                     && Math.abs(arInDx) < 0.001f && Math.abs(arInDy) < 0.001f

@@ -44,7 +44,8 @@ public final class RifeEngine {
         try {
             ready = nativeInit(ctx.getAssets(), "rife-v4.6", useVulkan);
             if (!ready) {
-                lastError = "nativeInitFalse";
+                String ne = ""; try { ne = nativeGetLastError(); } catch (Throwable ignored) {}
+                lastError = (ne != null && !ne.isEmpty()) ? ne : "nativeInitFalse";
             } else {
                 lastError = "";
             }
@@ -84,7 +85,7 @@ public final class RifeEngine {
         }
         try {
             boolean ok = nativeInterpolateRgba(rgba0, rgba1, outRgba, w, h, timestep);
-            if (!ok) lastError = "extractFail";
+            if (!ok) { String ne = ""; try { ne = nativeGetLastError(); } catch (Throwable ignored) {} lastError = (ne != null && !ne.isEmpty()) ? ne : "extractFail"; }
             return ok;
         } catch (Throwable t) {
             lastError = "runEx:" + (t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName());
@@ -104,5 +105,6 @@ public final class RifeEngine {
     private static native boolean nativeInit(AssetManager mgr, String modelDir, boolean wantVulkan);
     private static native boolean nativeInterpolateRgba(ByteBuffer rgba0, ByteBuffer rgba1, ByteBuffer outRgba, int w, int h, float timestep);
     private static native boolean nativeIsVulkan();
+    private static native String nativeGetLastError();
     private static native void nativeRelease();
 }
