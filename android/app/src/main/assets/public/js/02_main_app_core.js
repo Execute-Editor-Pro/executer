@@ -12581,20 +12581,20 @@ ${styleCnt > 1 ? `{
                 const activeCaps = (state.captionCues || []).filter((c) => tSec >= c.start && tSec <= c.end);
                 const activeGfx = _dgxItems.filter((gx) => gx && tSec >= (Number(gx.start) || 0) && tSec <= (Number(gx.end) || 0));
                 if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) return false;
+                // Match Preview CSS logical coordinate space so lineWidth, shadowBlur, shadowOffsetY, glow & sheen scale identically
+                const _pvW = (typeof overlayCanvas !== "undefined" && overlayCanvas && overlayCanvas.clientWidth > 50) ? overlayCanvas.clientWidth : 360;
+                const _ovLw = Math.max(240, _pvW);
+                const _ovLh = _ovLw * (h / w);
+                const _ovScale = w / _ovLw;
+                ovCtx.setTransform(1, 0, 0, 1, 0, 0);
                 ovCtx.clearRect(0, 0, w, h);
-                activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, tSec));
-                if (window.CinematicFX && typeof window.CinematicFX.renderAt === "function") {
-                  window.CinematicFX.renderAt(ovCtx, 0, 0, w, h, tSec);
-                }
-                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
-                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, tSec, "bg");
-                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, tSec, "anim");
-                }
-                drawPopups(ovCtx, 0, 0, w, h, tSec);
-                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
-                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, tSec, "text");
-                }
-                drawBrandAndFinish(ovCtx, 0, 0, w, h, tSec);
+                ovCtx.save();
+                ovCtx.setTransform(_ovScale, 0, 0, _ovScale, 0, 0);
+                activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, _ovLw, _ovLh, tSec));
+                // drawPopups() already renders CinematicFX + DynamicEngine bg/anim/text once (avoiding double-draw mismatch)
+                drawPopups(ovCtx, 0, 0, _ovLw, _ovLh, tSec);
+                drawBrandAndFinish(ovCtx, 0, 0, _ovLw, _ovLh, tSec);
+                ovCtx.restore();
                 return true;
               };
 
