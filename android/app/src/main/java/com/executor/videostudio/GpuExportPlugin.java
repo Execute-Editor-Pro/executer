@@ -176,13 +176,65 @@ public class GpuExportPlugin extends Plugin {
         "}";
 
     private static final String FS_BLEND =
-        "precision mediump float;\n" +
+        "precision highp float;\n" +
         "varying vec2 vTex;\n" +
         "uniform sampler2D uTexA;\n" +
         "uniform sampler2D uTexB;\n" +
         "uniform float uAlpha;\n" +
+        "uniform vec2 uTexel;\n" +
+        "float lumaOf(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n" +
+        "float blockSad(vec2 uvA, vec2 uvB, vec2 stepPx) {\n" +
+        "  float s = 0.0;\n" +
+        "  vec2 o0 = vec2(-stepPx.x, -stepPx.y);\n" +
+        "  vec2 o1 = vec2( stepPx.x, -stepPx.y);\n" +
+        "  vec2 o2 = vec2(0.0, 0.0);\n" +
+        "  vec2 o3 = vec2(-stepPx.x,  stepPx.y);\n" +
+        "  vec2 o4 = vec2( stepPx.x,  stepPx.y);\n" +
+        "  s += abs(lumaOf(texture2D(uTexA, clamp(uvA + o0, 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexB, clamp(uvB + o0, 0.0, 1.0)).rgb));\n" +
+        "  s += abs(lumaOf(texture2D(uTexA, clamp(uvA + o1, 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexB, clamp(uvB + o1, 0.0, 1.0)).rgb));\n" +
+        "  s += abs(lumaOf(texture2D(uTexA, clamp(uvA + o2, 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexB, clamp(uvB + o2, 0.0, 1.0)).rgb)) * 1.5;\n" +
+        "  s += abs(lumaOf(texture2D(uTexA, clamp(uvA + o3, 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexB, clamp(uvB + o3, 0.0, 1.0)).rgb));\n" +
+        "  s += abs(lumaOf(texture2D(uTexA, clamp(uvA + o4, 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexB, clamp(uvB + o4, 0.0, 1.0)).rgb));\n" +
+        "  return s * 0.181818;\n" +
+        "}\n" +
         "void main() {\n" +
-        "  gl_FragColor = mix(texture2D(uTexA, vTex), texture2D(uTexB, vTex), uAlpha);\n" +
+        "  vec3 cA0 = texture2D(uTexA, vTex).rgb;\n" +
+        "  vec3 cB0 = texture2D(uTexB, vTex).rgb;\n" +
+        "  float baseDiff = abs(lumaOf(cA0) - lumaOf(cB0));\n" +
+        "  if (baseDiff < 0.012) {\n" +
+        "    gl_FragColor = vec4(mix(cA0, cB0, uAlpha), 1.0);\n" +
+        "    return;\n" +
+        "  }\n" +
+        "  if (baseDiff > 0.42) {\n" +
+        "    gl_FragColor = vec4(uAlpha < 0.5 ? cA0 : cB0, 1.0);\n" +
+        "    return;\n" +
+        "  }\n" +
+        "  vec2 stepBlk = uTexel * 3.0;\n" +
+        "  vec2 bestV = vec2(0.0);\n" +
+        "  float bestSad = blockSad(vTex, vTex, stepBlk);\n" +
+        "  for (int iy = -2; iy <= 2; iy++) {\n" +
+        "    for (int ix = -2; ix <= 2; ix++) {\n" +
+        "      if (ix == 0 && iy == 0) continue;\n" +
+        "      vec2 dv = vec2(float(ix), float(iy)) * uTexel * 4.0;\n" +
+        "      float sad = blockSad(vTex - dv * 0.5, vTex + dv * 0.5, stepBlk);\n" +
+        "      if (sad + 0.002 < bestSad) { bestSad = sad; bestV = dv; }\n" +
+        "    }\n" +
+        "  }\n" +
+        "  vec2 uvAr = clamp(vTex - bestV * 0.5, 0.0, 1.0);\n" +
+        "  vec2 uvBr = clamp(vTex + bestV * 0.5, 0.0, 1.0);\n" +
+        "  float gx = (lumaOf(texture2D(uTexA, clamp(uvAr + vec2(uTexel.x, 0.0), 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexA, clamp(uvAr - vec2(uTexel.x, 0.0), 0.0, 1.0)).rgb)) * 0.5;\n" +
+        "  float gy = (lumaOf(texture2D(uTexA, clamp(uvAr + vec2(0.0, uTexel.y), 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexA, clamp(uvAr - vec2(0.0, uTexel.y), 0.0, 1.0)).rgb)) * 0.5;\n" +
+        "  float gt = lumaOf(texture2D(uTexB, uvBr).rgb) - lumaOf(texture2D(uTexA, uvAr).rgb);\n" +
+        "  float denom = gx * gx + gy * gy + 0.008;\n" +
+        "  vec2 lk = clamp(vec2(-gt * gx / denom, -gt * gy / denom), -2.5, 2.5) * uTexel;\n" +
+        "  vec2 flow = bestV + lk;\n" +
+        "  vec3 wA = texture2D(uTexA, clamp(vTex - flow * uAlpha, 0.0, 1.0)).rgb;\n" +
+        "  vec3 wB = texture2D(uTexB, clamp(vTex + flow * (1.0 - uAlpha), 0.0, 1.0)).rgb;\n" +
+        "  float warpDiff = abs(lumaOf(wA) - lumaOf(wB));\n" +
+        "  float conf = clamp((baseDiff - warpDiff) * 5.0 + 0.5, 0.0, 1.0);\n" +
+        "  vec3 warped = mix(wA, wB, uAlpha);\n" +
+        "  vec3 fallback = mix(cA0, cB0, uAlpha);\n" +
+        "  gl_FragColor = vec4(mix(fallback, warped, conf), 1.0);\n" +
         "}";
 
     private static final String VS_TRANS =
@@ -433,8 +485,8 @@ public class GpuExportPlugin extends Plugin {
         void decodeTo(long targetUs) {
             if (codec == null || extractor == null) return;
             try {
-                long _tolUs = Math.max(4_000L, Math.round(frameUs * 0.45));
-                if (lastPtsUs >= 0 && Math.abs(lastPtsUs - targetUs) < _tolUs) {
+                long _tolUs = Math.max(2_500L, Math.round(frameUs * 0.28));
+                if (lastPtsUs >= 0 && targetUs <= lastPtsUs + _tolUs && targetUs >= lastPtsUs - frameUs) {
                     return;
                 }
                 if (lastPtsUs >= 0 && (targetUs < lastPtsUs - 200_000L || targetUs > lastPtsUs + 2_000_000L)) {
@@ -471,7 +523,7 @@ public class GpuExportPlugin extends Plugin {
                         tryAgainGuard = 0;
                         decodedGuard++;
                         if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true;
-                        long _renLeadUs = Math.max(2_000L, Math.round(frameUs * 0.50));
+                        long _renLeadUs = Math.max(1_500L, Math.round(frameUs * 0.22));
                         boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - _renLeadUs || (outputDone && lastPtsUs < 0));
                         if (render) {
                             synchronized (sync) { avail = false; }
@@ -852,6 +904,10 @@ public class GpuExportPlugin extends Plugin {
             int[] fboIds = new int[2];
         int[] freezeFboArr = new int[1];
         int[] arBlendFbo = new int[2];
+        boolean rifeEnabled = false;
+        int[] rifeTexArr = new int[1];
+        java.nio.ByteBuffer[] rifeFrameBufs = new java.nio.ByteBuffer[2];
+        java.nio.ByteBuffer rifeOutBuf = null;
         int[] arBlendTex = new int[2];
         int[] freezeTexArr = new int[1];
         boolean hasFreezeFrame = false;
@@ -956,6 +1012,28 @@ public class GpuExportPlugin extends Plugin {
                     GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, arBlendFbo[bi]);
                     if (GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) {
                         arBlendFbo[0] = 0; arBlendFbo[1] = 0;
+                    }
+                }
+                if (fps > 32 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
+                    try {
+                        if (RifeEngine.ensureInitialized(getContext(), true)) {
+                            int rgbaBytes = Math.max(4, w * h * 4);
+                            rifeFrameBufs[0] = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
+                            rifeFrameBufs[1] = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
+                            rifeOutBuf = java.nio.ByteBuffer.allocateDirect(rgbaBytes);
+                            GLES20.glGenTextures(1, rifeTexArr, 0);
+                            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, rifeTexArr[0]);
+                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+                            rifeEnabled = true;
+                            Log.i(TAG, "RIFE v4.6 active for " + fps + "fps export (vulkan=" + RifeEngine.isVulkanActive() + ")");
+                        }
+                    } catch (Throwable rt) {
+                        Log.w(TAG, "RIFE init fallback to GLSL optical flow: " + rt.getMessage());
+                        rifeEnabled = false;
                         break;
                     }
                 }
@@ -1233,6 +1311,10 @@ public class GpuExportPlugin extends Plugin {
                                 GLES20.glClearColor(0f, 0f, 0f, 1f);
                                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
                                 drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                                if (rifeEnabled && rifeFrameBufs[arCurrSlot] != null) {
+                                    rifeFrameBufs[arCurrSlot].position(0);
+                                    GLES20.glReadPixels(0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, rifeFrameBufs[arCurrSlot]);
+                                }
                                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
                             }
                         }
@@ -1842,14 +1924,30 @@ public class GpuExportPlugin extends Plugin {
                                     draw2dOverlay(prog2d, fb, freezeTexArr[0]);
                                 }
                             } else if (activeClip != null) {
-                                boolean canBlendAr = (arPrevPtsUs >= 0 && arCurrPtsUs > arPrevPtsUs
+                                boolean useOpticalFlow = (fps > 32);
+                                boolean canBlendAr = (useOpticalFlow && arPrevPtsUs >= 0 && arCurrPtsUs > arPrevPtsUs
                                     && (arCurrPtsUs - arPrevPtsUs) <= 120_000L
                                     && Math.abs(arInDx) < 0.001f && Math.abs(arInDy) < 0.001f
                                     && Math.abs(arInSc - 1f) < 0.001f && arInAl >= 0.99f
                                     && arBlendTex[0] != 0 && arBlendTex[1] != 0);
                                 double bAlpha = canBlendAr ? ((arTargetUs - arPrevPtsUs) / (double) (arCurrPtsUs - arPrevPtsUs)) : 1.0;
-                                if (canBlendAr && bAlpha > 0.06 && bAlpha < 0.94) {
-                                    drawBlendOverlay(progBlend, fb, arBlendTex[1 - arCurrSlot], arBlendTex[arCurrSlot], (float) bAlpha);
+                                if (canBlendAr && bAlpha > 0.04 && bAlpha < 0.96) {
+                                    boolean rifeOk = false;
+                                    if (rifeEnabled && rifeTexArr[0] != 0 && rifeFrameBufs[0] != null && rifeFrameBufs[1] != null && rifeOutBuf != null) {
+                                        rifeOutBuf.position(0);
+                                        rifeOk = RifeEngine.interpolate(rifeFrameBufs[1 - arCurrSlot], rifeFrameBufs[arCurrSlot], rifeOutBuf, w, h, (float) bAlpha);
+                                        if (rifeOk) {
+                                            rifeOutBuf.position(0);
+                                            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, rifeTexArr[0]);
+                                            GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, rifeOutBuf);
+                                            draw2dOverlay(prog2d, fb, rifeTexArr[0]);
+                                        } else {
+                                            rifeEnabled = false;
+                                        }
+                                    }
+                                    if (!rifeOk) {
+                                        drawBlendOverlay(progBlend, fb, arBlendTex[1 - arCurrSlot], arBlendTex[arCurrSlot], (float) bAlpha, w, h);
+                                    }
                                 } else {
                                     float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
                                     float[] trAr = new float[]{baseAr[0] + arInDx, baseAr[1] + arInDy, baseAr[2] + arInDx, baseAr[3] + arInDy};
@@ -2077,6 +2175,7 @@ public class GpuExportPlugin extends Plugin {
                 if (freezeTexArr[0] != 0) { try { GLES20.glDeleteTextures(1, freezeTexArr, 0); } catch (Exception ignored) {} }
                 if (arBlendFbo[0] != 0 || arBlendFbo[1] != 0) { try { GLES20.glDeleteFramebuffers(2, arBlendFbo, 0); } catch (Exception ignored) {} }
                 if (arBlendTex[0] != 0 || arBlendTex[1] != 0) { try { GLES20.glDeleteTextures(2, arBlendTex, 0); } catch (Exception ignored) {} }
+                if (rifeTexArr[0] != 0) { try { GLES20.glDeleteTextures(1, rifeTexArr, 0); } catch (Exception ignored) {} }
                 if (vEnc != null) { try { vEnc.stop(); vEnc.release(); } catch (Exception ignored) {} }
                 if (aEnc != null) { try { aEnc.stop(); aEnc.release(); } catch (Exception ignored) {} }
                 if (muxer != null) { try { muxer.stop(); muxer.release(); } catch (Exception ignored) {} }
@@ -2236,7 +2335,7 @@ public class GpuExportPlugin extends Plugin {
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 
-    private void drawBlendOverlay(int prog, FloatBuffer fb, int texA, int texB, float alpha) {
+    private void drawBlendOverlay(int prog, FloatBuffer fb, int texA, int texB, float alpha, int outW, int outH) {
         GLES20.glUseProgram(prog);
         int aPos = GLES20.glGetAttribLocation(prog, "aPos");
         int aTex = GLES20.glGetAttribLocation(prog, "aTex");
@@ -2253,6 +2352,7 @@ public class GpuExportPlugin extends Plugin {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texB);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTexB"), 1);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uAlpha"), Math.max(0f, Math.min(1f, alpha)));
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uTexel"), 1f / Math.max(1f, (float) outW), 1f / Math.max(1f, (float) outH));
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glDisableVertexAttribArray(aPos);
