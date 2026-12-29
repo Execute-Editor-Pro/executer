@@ -201,12 +201,14 @@ public class GpuExportPlugin extends Plugin {
         "  vec3 cA0 = texture2D(uTexA, vTex).rgb;\n" +
         "  vec3 cB0 = texture2D(uTexB, vTex).rgb;\n" +
         "  float baseDiff = abs(lumaOf(cA0) - lumaOf(cB0));\n" +
-        "  if (baseDiff < 0.012) {\n" +
-        "    gl_FragColor = vec4(mix(cA0, cB0, uAlpha), 1.0);\n" +
+        "  vec3 fallback = mix(cA0, cB0, uAlpha);\n" +
+        "  if (baseDiff < 0.014) {\n" +
+        "    gl_FragColor = vec4(fallback, 1.0);\n" +
         "    return;\n" +
         "  }\n" +
-        "  if (baseDiff > 0.42) {\n" +
-        "    gl_FragColor = vec4(uAlpha < 0.5 ? cA0 : cB0, 1.0);\n" +
+        "  float cutBlend = smoothstep(0.30, 0.50, baseDiff);\n" +
+        "  if (cutBlend > 0.99) {\n" +
+        "    gl_FragColor = vec4(mix(fallback, uAlpha < 0.5 ? cA0 : cB0, 0.85), 1.0);\n" +
         "    return;\n" +
         "  }\n" +
         "  vec2 stepBlk = uTexel * 3.0;\n" +
@@ -215,26 +217,26 @@ public class GpuExportPlugin extends Plugin {
         "  for (int iy = -2; iy <= 2; iy++) {\n" +
         "    for (int ix = -2; ix <= 2; ix++) {\n" +
         "      if (ix == 0 && iy == 0) continue;\n" +
-        "      vec2 dv = vec2(float(ix), float(iy)) * uTexel * 4.0;\n" +
+        "      vec2 dv = vec2(float(ix), float(iy)) * uTexel * 2.5;\n" +
         "      float sad = blockSad(vTex - dv * 0.5, vTex + dv * 0.5, stepBlk);\n" +
-        "      if (sad + 0.002 < bestSad) { bestSad = sad; bestV = dv; }\n" +
+        "      if (sad + 0.008 < bestSad) { bestSad = sad; bestV = dv; }\n" +
         "    }\n" +
         "  }\n" +
         "  vec2 uvAr = clamp(vTex - bestV * 0.5, 0.0, 1.0);\n" +
         "  vec2 uvBr = clamp(vTex + bestV * 0.5, 0.0, 1.0);\n" +
-        "  float gx = (lumaOf(texture2D(uTexA, clamp(uvAr + vec2(uTexel.x, 0.0), 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexA, clamp(uvAr - vec2(uTexel.x, 0.0), 0.0, 1.0)).rgb)) * 0.5;\n" +
-        "  float gy = (lumaOf(texture2D(uTexA, clamp(uvAr + vec2(0.0, uTexel.y), 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexA, clamp(uvAr - vec2(0.0, uTexel.y), 0.0, 1.0)).rgb)) * 0.5;\n" +
+        "  float gx = (lumaOf(texture2D(uTexA, clamp(uvAr + vec2(uTexel.x * 2.0, 0.0), 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexA, clamp(uvAr - vec2(uTexel.x * 2.0, 0.0), 0.0, 1.0)).rgb)) * 0.25;\n" +
+        "  float gy = (lumaOf(texture2D(uTexA, clamp(uvAr + vec2(0.0, uTexel.y * 2.0), 0.0, 1.0)).rgb) - lumaOf(texture2D(uTexA, clamp(uvAr - vec2(0.0, uTexel.y * 2.0), 0.0, 1.0)).rgb)) * 0.25;\n" +
         "  float gt = lumaOf(texture2D(uTexB, uvBr).rgb) - lumaOf(texture2D(uTexA, uvAr).rgb);\n" +
-        "  float denom = gx * gx + gy * gy + 0.008;\n" +
-        "  vec2 lk = clamp(vec2(-gt * gx / denom, -gt * gy / denom), -2.5, 2.5) * uTexel;\n" +
+        "  float denom = gx * gx + gy * gy + 0.035;\n" +
+        "  vec2 lk = clamp(vec2(-gt * gx / denom, -gt * gy / denom), -1.5, 1.5) * uTexel;\n" +
         "  vec2 flow = bestV + lk;\n" +
         "  vec3 wA = texture2D(uTexA, clamp(vTex - flow * uAlpha, 0.0, 1.0)).rgb;\n" +
         "  vec3 wB = texture2D(uTexB, clamp(vTex + flow * (1.0 - uAlpha), 0.0, 1.0)).rgb;\n" +
         "  float warpDiff = abs(lumaOf(wA) - lumaOf(wB));\n" +
-        "  float conf = clamp((baseDiff - warpDiff) * 5.0 + 0.5, 0.0, 1.0);\n" +
+        "  float conf = smoothstep(0.008, 0.075, baseDiff - warpDiff) * (1.0 - cutBlend);\n" +
         "  vec3 warped = mix(wA, wB, uAlpha);\n" +
-        "  vec3 fallback = mix(cA0, cB0, uAlpha);\n" +
-        "  gl_FragColor = vec4(mix(fallback, warped, conf), 1.0);\n" +
+        "  vec3 blended = mix(fallback, warped, conf);\n" +
+        "  gl_FragColor = vec4(mix(blended, uAlpha < 0.5 ? cA0 : cB0, cutBlend * 0.5), 1.0);\n" +
         "}";
 
     private static final String VS_TRANS =
@@ -1043,6 +1045,8 @@ public class GpuExportPlugin extends Plugin {
                             rifeEnabled = true;
                             activeEngine = RifeEngine.isVulkanActive() ? "RIFE-VK" : "RIFE-CPU";
                             android.util.Log.i("GpuExportPlugin", "RIFE v4.6 active for " + fps + "fps export (" + activeEngine + ")");
+                        } else {
+                            activeEngine = "GLSL-OF(init)";
                         }
                     } catch (Throwable rt) {
                         android.util.Log.w("GpuExportPlugin", "RIFE init fallback to GLSL optical flow: " + rt.getMessage());
@@ -1205,10 +1209,8 @@ public class GpuExportPlugin extends Plugin {
                                                     s1L = (int) Math.round(mL);
                                                     s1R = (int) Math.round(mR);
                                                 }
-                                                int sumL = s1L + s2L;
-                                                int sumR = s1R + s2R;
-                                                if (sumL > 32767) sumL = 32767; else if (sumL < -32768) sumL = -32768;
-                                                if (sumR > 32767) sumR = 32767; else if (sumR < -32768) sumR = -32768;
+                                                int sumL = softLimitPcm(s1L + s2L);
+                                                int sumR = softLimitPcm(s1R + s2R);
                                                 mixBuf[bi] = (byte) (sumL & 0xFF);
                                                 mixBuf[bi + 1] = (byte) ((sumL >> 8) & 0xFF);
                                                 if (bi + 3 < r) {
@@ -1958,7 +1960,7 @@ public class GpuExportPlugin extends Plugin {
                                             rifeConsecFails++;
                                             if (rifeConsecFails >= 5) {
                                                 rifeEnabled = false;
-                                                activeEngine = "GLSL-OF";
+                                                activeEngine = "GLSL-OF(run)";
                                             }
                                         }
                                     }
@@ -2977,6 +2979,17 @@ public class GpuExportPlugin extends Plugin {
         }).start();
     }
 
+    private static int softLimitPcm(double sample) {
+        final double knee = 26214.0; // ~0.80 full-scale
+        final double maxVal = 32760.0;
+        double abs = Math.abs(sample);
+        if (abs <= knee) return (int) Math.round(sample);
+        double over = (abs - knee) / (maxVal - knee);
+        double shaped = knee + (maxVal - knee) * Math.tanh(over);
+        if (shaped > maxVal) shaped = maxVal;
+        return (int) Math.round(sample < 0 ? -shaped : shaped);
+    }
+
     private File extractArollPcm(Context ctx, String arollPath, List<ClipSeg> clips, double voiceVol, int targetSr) {
         MediaExtractor ex = null;
         MediaCodec dec = null;
@@ -3104,15 +3117,19 @@ public class GpuExportPlugin extends Plugin {
                                 if (srcPos < firstF) srcPos = firstF;
                                 int maxSafeOff = Math.min(ob.limit(), info.offset + info.size) - (srcCh >= 2 ? 4 : 2);
                                 while (srcPos < lastF && !cancelled) {
-                                    int fIdx = (int) srcPos;
+                                    int fIdx = (int) Math.floor(srcPos);
+                                    double frac = srcPos - fIdx;
                                     int byteOff = info.offset + fIdx * frameBytes;
                                     if (byteOff < info.offset || byteOff > maxSafeOff) break;
-                                    short l = ob.getShort(byteOff);
-                                    short r = (srcCh >= 2) ? ob.getShort(byteOff + 2) : l;
-                                    int lv = (int) Math.round(l * gain);
-                                    int rv = (int) Math.round(r * gain);
-                                    if (lv > 32767) lv = 32767; else if (lv < -32768) lv = -32768;
-                                    if (rv > 32767) rv = 32767; else if (rv < -32768) rv = -32768;
+                                    short l0 = ob.getShort(byteOff);
+                                    short r0 = (srcCh >= 2) ? ob.getShort(byteOff + 2) : l0;
+                                    int nextOff = byteOff + frameBytes;
+                                    short l1 = (nextOff <= maxSafeOff) ? ob.getShort(nextOff) : l0;
+                                    short r1 = (nextOff <= maxSafeOff) ? ((srcCh >= 2) ? ob.getShort(nextOff + 2) : l1) : r0;
+                                    double lInterp = l0 + (l1 - l0) * frac;
+                                    double rInterp = r0 + (r1 - r0) * frac;
+                                    int lv = softLimitPcm(lInterp * gain);
+                                    int rv = softLimitPcm(rInterp * gain);
                                     outPair[0] = (byte) (lv & 0xFF);
                                     outPair[1] = (byte) ((lv >> 8) & 0xFF);
                                     outPair[2] = (byte) (rv & 0xFF);
@@ -3121,7 +3138,6 @@ public class GpuExportPlugin extends Plugin {
                                     srcPos += stride;
                                 }
                                 srcPos -= nFrames;
-                                if (srcPos < 0) srcPos = 0;
                             }
                             if (bufStartSec > cEnd + 0.05) outDone = true;
                         }
