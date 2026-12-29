@@ -365,6 +365,64 @@ public class GpuExportPlugin extends Plugin {
         "    vec4 cA = getA(vTex); float lm = dot(cA.rgb, vec3(0.299, 0.587, 0.114));\n" +
         "    cA.rgb = mix(cA.rgb, vec3(lm), min(1.0, p * 1.4));\n" +
         "    col = mix(cA, getB(vTex), p);\n" +
+        "  } else if (uMode == 17) {\n" +
+        "    // cross-zoom: 5-tap radial directional zoom blur\n" +
+        "    float strength = sin(p * 3.14159) * 0.085;\n" +
+        "    vec2 dir = vTex - 0.5;\n" +
+        "    vec4 accA = vec4(0.0); vec4 accB = vec4(0.0);\n" +
+        "    for (int i = 0; i < 5; i++) {\n" +
+        "      float t = float(i) * 0.25;\n" +
+        "      vec2 off = dir * strength * t;\n" +
+        "      accA += getA(zoomUv(vTex - off, 1.0 + 0.35 * p));\n" +
+        "      accB += getB(zoomUv(vTex + off, 1.35 - 0.35 * p));\n" +
+        "    }\n" +
+        "    col = mix(accA * 0.2, accB * 0.2, p);\n" +
+        "  } else if (uMode == 18) {\n" +
+        "    // film-burn: warm amber diagonal light-leak bloom sweep\n" +
+        "    float diag = (vTex.x * 0.72 + vTex.y * 0.28);\n" +
+        "    float wave = exp(-pow((diag - p) * 3.6, 2.0)) * sin(p * 3.14159);\n" +
+        "    vec3 burn = vec3(1.0, 0.52, 0.14) * wave * 1.15;\n" +
+        "    col = mix(getA(vTex), getB(vTex), smoothstep(0.18, 0.82, p)) + vec4(burn, 0.0);\n" +
+        "  } else if (uMode == 19) {\n" +
+        "    // rgb-split: smooth chromatic aberration wave + micro zoom bounce\n" +
+        "    float ch = sin(p * 3.14159) * 0.024;\n" +
+        "    float sc = 1.0 + sin(p * 3.14159) * 0.08;\n" +
+        "    vec2 u = zoomUv(vTex, sc);\n" +
+        "    vec2 shift = vec2(ch, ch * 0.22 * sin(vTex.y * 12.0 + p * 6.283));\n" +
+        "    vec4 cA = vec4(getA(u + shift).r, getA(u).g, getA(u - shift).b, 1.0);\n" +
+        "    vec4 cB = vec4(getB(u - shift).r, getB(u).g, getB(u + shift).b, 1.0);\n" +
+        "    col = mix(cA, cB, p);\n" +
+        "  } else if (uMode == 20) {\n" +
+        "    // luma-dissolve: smooth luminance-threshold ink melt\n" +
+        "    vec4 cA = getA(vTex); vec4 cB = getB(vTex);\n" +
+        "    float lum = dot(cA.rgb, vec3(0.299, 0.587, 0.114));\n" +
+        "    float mask = smoothstep(p * 1.25 - 0.25, p * 1.25, 1.0 - lum);\n" +
+        "    col = mix(cA, cB, clamp(mask, 0.0, 1.0));\n" +
+        "  } else if (uMode == 21) {\n" +
+        "    // whip-up: 5-tap vertical motion-blurred whip tilt (great for 9:16)\n" +
+        "    float b = sin(p * 3.14159) * 0.022;\n" +
+        "    vec4 acc = vec4(0.0);\n" +
+        "    for (int i = -2; i <= 2; i++) {\n" +
+        "      float oy = float(i) * b;\n" +
+        "      vec2 uv = vTex + vec2(0.0, oy);\n" +
+        "      acc += (uv.y + p < 1.0) ? getA(uv + vec2(0.0, p)) : getB(uv - vec2(0.0, 1.0 - p));\n" +
+        "    }\n" +
+        "    col = acc * 0.2;\n" +
+        "  } else if (uMode == 22) {\n" +
+        "    // cube-flip: horizontal perspective 3D flip with depth shading\n" +
+        "    float s = smoothstep(0.0, 1.0, p);\n" +
+        "    float ang = s * 3.14159;\n" +
+        "    float cs = cos(ang);\n" +
+        "    float scaleX = max(0.001, abs(cs));\n" +
+        "    float ux = (vTex.x - 0.5) / scaleX + 0.5;\n" +
+        "    float persp = 1.0 + (1.0 - scaleX) * 0.14 * (vTex.x - 0.5);\n" +
+        "    vec2 fuv = vec2(ux, (vTex.y - 0.5) * persp + 0.5);\n" +
+        "    if (ux < 0.0 || ux > 1.0 || fuv.y < 0.0 || fuv.y > 1.0) {\n" +
+        "      col = vec4(0.0, 0.0, 0.0, 1.0);\n" +
+        "    } else {\n" +
+        "      float shade = 0.55 + 0.45 * scaleX;\n" +
+        "      col = (s < 0.5 ? getA(fuv) : getB(vec2(1.0 - fuv.x, fuv.y))) * vec4(vec3(shade), 1.0);\n" +
+        "    }\n" +
         "  } else {\n" +
         "    col = mix(getA(vTex), getB(vTex), p);\n" +
         "  }\n" +
@@ -2706,6 +2764,13 @@ public class GpuExportPlugin extends Plugin {
             case "flash":
             case "light-leak": return 15;
             case "bw-fade": return 16;
+            case "cross-zoom":
+            case "zoom-blur": return 17;
+            case "film-burn": return 18;
+            case "rgb-split": return 19;
+            case "luma-dissolve": return 20;
+            case "whip-up": return 21;
+            case "cube-flip": return 22;
             default: return 0;
         }
     }
