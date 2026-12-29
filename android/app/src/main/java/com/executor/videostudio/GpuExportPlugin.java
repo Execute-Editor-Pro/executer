@@ -58,6 +58,10 @@ import java.io.BufferedOutputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
@@ -71,6 +75,15 @@ public class GpuExportPlugin extends Plugin {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean cancelled = false;
     private final java.util.concurrent.atomic.AtomicLong activeRunId = new java.util.concurrent.atomic.AtomicLong(0L);
+    // Pillar 2: Zero-PNG Live Loopback Overlay Stream (127.0.0.1 ephemeral port)
+    private volatile ServerSocket liveOvServer = null;
+    private volatile boolean liveOvServerStop = false;
+    private volatile int liveOvPort = 0;
+    private volatile int liveOvW = 0, liveOvH = 0;
+    private final Object liveOvSync = new Object();
+    private ByteBuffer liveOvBuf = null;
+    private volatile long liveOvReadyReq = -1L;
+    private volatile String liveOvReadyStatus = "";
 
     private static final float[] FULL_QUAD = {
         -1f, -1f, 0f, 0f,
@@ -405,6 +418,7 @@ public class GpuExportPlugin extends Plugin {
     static class OverlaySeg {
         double start, end;
         String path;
+        double midSrcT = -1.0;
         String arLayout;
         double arDx = 0, arDy = 0, arZoom = 1.0, pipAlpha = 1.0;
         boolean arTrans = false;
@@ -862,6 +876,183 @@ public class GpuExportPlugin extends Plugin {
         call.resolve();
     }
 
+    private void stopLiveOvServer() {
+        liveOvServerStop = true;
+        ServerSocket srv = liveOvServer;
+        liveOvServer = null;
+        liveOvPort = 0;
+        if (srv != null) {
+            try { srv.close(); } catch (Exception ignored) {}
+        }
+        synchronized (liveOvSync) {
+            liveOvReadyReq = -1L;
+            liveOvReadyStatus = "err";
+            liveOvBuf = null;
+            liveOvW = 0;
+            liveOvH = 0;
+            liveOvSync.notifyAll();
+        }
+    }
+
+    private static String extractQueryParam(String query, String key) {
+        if (query == null || query.isEmpty()) return "";
+        String[] parts = query.split("&");
+        String prefix = key + "=";
+        for (String p : parts) {
+            if (p.startsWith(prefix)) return p.substring(prefix.length());
+        }
+        return "";
+    }
+
+    private void handleLiveOvClient(Socket sock, int expectedBytes) {
+        try {
+            sock.setSoTimeout(3000);
+            InputStream in = sock.getInputStream();
+            OutputStream out = sock.getOutputStream();
+
+            ByteArrayOutputStream hdrBuf = new ByteArrayOutputStream(512);
+            int prev3 = 0, prev2 = 0, prev1 = 0, b;
+            while ((b = in.read()) != -1) {
+                hdrBuf.write(b);
+                if (prev3 == '\r' && prev2 == '\n' && prev1 == '\r' && b == '\n') break;
+                if (hdrBuf.size() > 16384) break;
+                prev3 = prev2; prev2 = prev1; prev1 = b;
+            }
+            String hdrText = new String(hdrBuf.toByteArray(), StandardCharsets.US_ASCII);
+            if (hdrText.isEmpty()) return;
+            String[] lines = hdrText.split("\r\n");
+            String reqLine = lines[0];
+            String[] reqParts = reqLine.split(" ");
+            String method = reqParts.length > 0 ? reqParts[0].toUpperCase() : "";
+            String target = reqParts.length > 1 ? reqParts[1] : "/";
+            String path = target;
+            String query = "";
+            int qIdx = target.indexOf('?');
+            if (qIdx >= 0) {
+                path = target.substring(0, qIdx);
+                query = target.substring(qIdx + 1);
+            }
+
+            int contentLen = 0;
+            for (int i = 1; i < lines.length; i++) {
+                String ln = lines[i];
+                int cIdx = ln.indexOf(':');
+                if (cIdx > 0 && ln.substring(0, cIdx).trim().equalsIgnoreCase("content-length")) {
+                    try { contentLen = Integer.parseInt(ln.substring(cIdx + 1).trim()); } catch (Exception ignored) {}
+                }
+            }
+
+            String cors = "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nConnection: close\r\n";
+            if ("OPTIONS".equals(method)) {
+                byte[] resp = ("HTTP/1.1 204 No Content\r\n" + cors + "Content-Length: 0\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+                out.write(resp); out.flush();
+                return;
+            }
+            if ("GET".equals(method) && "/ping".equals(path)) {
+                byte[] resp = ("HTTP/1.1 200 OK\r\n" + cors + "Content-Type: text/plain\r\nContent-Length: 2\r\n\r\nok").getBytes(StandardCharsets.US_ASCII);
+                out.write(resp); out.flush();
+                return;
+            }
+            if ("POST".equals(method) && "/ov".equals(path)) {
+                long reqId = -1L;
+                try { reqId = Long.parseLong(extractQueryParam(query, "req")); } catch (Exception ignored) {}
+                String st = extractQueryParam(query, "st");
+                if ("raw".equals(st)) {
+                    boolean ok = false;
+                    if (contentLen == expectedBytes && expectedBytes > 0) {
+                        synchronized (liveOvSync) {
+                            if (liveOvBuf != null && liveOvBuf.capacity() >= expectedBytes) {
+                                liveOvBuf.clear();
+                                byte[] chunk = new byte[65536];
+                                int rem = expectedBytes;
+                                while (rem > 0) {
+                                    int r = in.read(chunk, 0, Math.min(chunk.length, rem));
+                                    if (r <= 0) break;
+                                    liveOvBuf.put(chunk, 0, r);
+                                    rem -= r;
+                                }
+                                if (rem == 0) {
+                                    liveOvBuf.flip();
+                                    ok = true;
+                                }
+                            }
+                        }
+                    }
+                    synchronized (liveOvSync) {
+                        liveOvReadyReq = reqId;
+                        liveOvReadyStatus = ok ? "raw" : "err";
+                        liveOvSync.notifyAll();
+                    }
+                } else {
+                    if (contentLen > 0) {
+                        byte[] drain = new byte[Math.min(contentLen, 4096)];
+                        int rem = contentLen;
+                        while (rem > 0) {
+                            int r = in.read(drain, 0, Math.min(drain.length, rem));
+                            if (r <= 0) break;
+                            rem -= r;
+                        }
+                    }
+                    synchronized (liveOvSync) {
+                        liveOvReadyReq = reqId;
+                        liveOvReadyStatus = ("same".equals(st) || "empty".equals(st)) ? st : "empty";
+                        liveOvSync.notifyAll();
+                    }
+                }
+                byte[] resp = ("HTTP/1.1 200 OK\r\n" + cors + "Content-Type: text/plain\r\nContent-Length: 2\r\n\r\nok").getBytes(StandardCharsets.US_ASCII);
+                out.write(resp); out.flush();
+                return;
+            }
+            byte[] resp = ("HTTP/1.1 404 Not Found\r\n" + cors + "Content-Length: 0\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+            out.write(resp); out.flush();
+        } catch (Exception ignored) {
+        } finally {
+            try { sock.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    @PluginMethod
+    public void openOverlayStream(PluginCall call) {
+        stopLiveOvServer();
+        final int reqW = Math.max(16, call.getInt("width", 720) & ~15);
+        final int reqH = Math.max(16, call.getInt("height", 1280) & ~15);
+        final int expectedBytes = reqW * reqH * 4;
+        try {
+            final ServerSocket srv = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
+            synchronized (liveOvSync) {
+                liveOvBuf = ByteBuffer.allocateDirect(expectedBytes);
+                liveOvW = reqW;
+                liveOvH = reqH;
+                liveOvReadyReq = -1L;
+                liveOvReadyStatus = "";
+            }
+            liveOvServerStop = false;
+            liveOvServer = srv;
+            liveOvPort = srv.getLocalPort();
+            Thread th = new Thread(() -> {
+                while (!liveOvServerStop && !srv.isClosed()) {
+                    try {
+                        Socket s = srv.accept();
+                        handleLiveOvClient(s, expectedBytes);
+                    } catch (Exception e) {
+                        if (liveOvServerStop || srv.isClosed()) break;
+                    }
+                }
+            }, "GpuLiveOvHttp");
+            th.setDaemon(true);
+            th.start();
+            JSObject ret = new JSObject();
+            ret.put("port", liveOvPort);
+            call.resolve(ret);
+        } catch (Exception e) {
+            stopLiveOvServer();
+            JSObject ret = new JSObject();
+            ret.put("port", 0);
+            ret.put("error", e.getMessage());
+            call.resolve(ret);
+        }
+    }
+
     @PluginMethod
     public void exportVideo(PluginCall call) {
         final long myRunId = activeRunId.incrementAndGet();
@@ -881,6 +1072,7 @@ public class GpuExportPlugin extends Plugin {
         String brollImgsJson = call.getString("brollImgsJson", "[]");
         String camJson = call.getString("camJson", "[]");
         boolean topProgBar = call.getBoolean("topProgBar", false);
+        final boolean liveOvActive = call.getBoolean("liveOvActive", false) && liveOvPort > 0 && liveOvBuf != null && liveOvW == w && liveOvH == h;
         boolean mixArollAudio = call.getBoolean("mixArollAudio", false);
         double voiceVol = call.getDouble("voiceVol", 1.0);
         final boolean autoDuckEnabled = call.getBoolean("autoDuck", false);
@@ -1295,6 +1487,9 @@ public class GpuExportPlugin extends Plugin {
                 int totalFrames = Math.max(1, (int) Math.ceil(outDur * fps));
                 long frameDurNs = 1_000_000_000L / fps;
                 String loadedOvPath = "";
+                int lastLiveOvIdx = -1;
+                boolean liveOvHasTex = false;
+                long liveOvReqSeq = 0L;
                 MediaCodec.BufferInfo vInfo = new MediaCodec.BufferInfo();
                 int aPktIdx = 0;
 
@@ -1383,7 +1578,48 @@ public class GpuExportPlugin extends Plugin {
                     int nextOvIdx = findOverlayIdxAt(overlays, outT, ovHintIdx);
                     OverlaySeg activeOv = (nextOvIdx >= 0) ? overlays.get(nextOvIdx) : null;
                     if (nextOvIdx >= 0) ovHintIdx = nextOvIdx;
-                    if (activeOv != null && !activeOv.path.equals(loadedOvPath)) {
+                    if (activeOv != null && liveOvActive && activeOv.path.isEmpty()) {
+                        if (nextOvIdx != lastLiveOvIdx) {
+                            long reqId = ++liveOvReqSeq;
+                            synchronized (liveOvSync) {
+                                liveOvReadyReq = -1L;
+                                liveOvReadyStatus = "";
+                            }
+                            JSObject ev = new JSObject();
+                            ev.put("reqId", reqId);
+                            ev.put("segIdx", nextOvIdx);
+                            ev.put("fIdx", fIdx);
+                            ev.put("outT", outT);
+                            ev.put("midSrcT", activeOv.midSrcT >= 0 ? activeOv.midSrcT : outT);
+                            notifyListeners("overlayNeedFrame", ev);
+                            String gotSt = "err";
+                            long deadlineMs = System.currentTimeMillis() + 2500L;
+                            synchronized (liveOvSync) {
+                                while (liveOvReadyReq != reqId && !cancelled && activeRunId.get() == myRunId) {
+                                    long waitMs = deadlineMs - System.currentTimeMillis();
+                                    if (waitMs <= 0) break;
+                                    try { liveOvSync.wait(Math.min(waitMs, 200L)); } catch (InterruptedException ignored) {}
+                                }
+                                if (liveOvReadyReq == reqId) gotSt = liveOvReadyStatus;
+                                if ("raw".equals(gotSt) && liveOvBuf != null) {
+                                    liveOvBuf.position(0);
+                                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovTexId);
+                                    if (!liveOvHasTex) {
+                                        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, liveOvBuf);
+                                        liveOvHasTex = true;
+                                    } else {
+                                        GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, liveOvBuf);
+                                    }
+                                    loadedOvPath = "__live__";
+                                } else if ("same".equals(gotSt) && liveOvHasTex) {
+                                    loadedOvPath = "__live__";
+                                } else {
+                                    loadedOvPath = "";
+                                }
+                            }
+                            lastLiveOvIdx = nextOvIdx;
+                        }
+                    } else if (activeOv != null && !activeOv.path.isEmpty() && !activeOv.path.equals(loadedOvPath)) {
                         Bitmap bmp = BitmapFactory.decodeFile(activeOv.path);
                         if (bmp != null) {
                             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovTexId);
@@ -1391,6 +1627,8 @@ public class GpuExportPlugin extends Plugin {
                             bmp.recycle();
                             loadedOvPath = activeOv.path;
                         }
+                    } else if (activeOv == null) {
+                        lastLiveOvIdx = -1;
                     }
 
                     if (hasAnyHoldGap && activeClip != null && (!inGapSeg || !hasFreezeFrame) && arDec.lastPtsUs >= 0 && freezeFboArr[0] != 0) {
@@ -2212,6 +2450,7 @@ public class GpuExportPlugin extends Plugin {
                 arDec.release();
                 if (brDec != null) brDec.release();
                 if (ovTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{ovTexId}, 0); } catch (Exception ignored) {} }
+                if (activeRunId.get() == myRunId) stopLiveOvServer();
                 if (brImgTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{brImgTexId}, 0); } catch (Exception ignored) {} }
                 if (fboTexIds[0] != 0 || fboTexIds[1] != 0) { try { GLES20.glDeleteTextures(2, fboTexIds, 0); } catch (Exception ignored) {} }
                 if (fboIds[0] != 0 || fboIds[1] != 0) { try { GLES20.glDeleteFramebuffers(2, fboIds, 0); } catch (Exception ignored) {} }
@@ -2588,6 +2827,7 @@ public class GpuExportPlugin extends Plugin {
             OverlaySeg ov = new OverlaySeg();
             ov.start = o.optDouble("start", 0); ov.end = o.optDouble("end", 0);
             ov.path = o.optString("path", "");
+            ov.midSrcT = o.optDouble("midSrcT", -1.0);
             ov.arLayout = o.optString("arLayout", "auto");
             ov.arDx = o.optDouble("arDx", 0.0);
             ov.arDy = o.optDouble("arDy", 0.0);
