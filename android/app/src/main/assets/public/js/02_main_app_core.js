@@ -5748,21 +5748,81 @@ ${styleCnt > 1 ? `{
         }
         enhanceColorInputs(document);
 
-        function openMaterialUploadCard() {
+        function _normSfxName(s) {
+          return String(s || "").replace(/\.[a-z0-9]{2,5}$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+        }
+        function openMaterialUploadCard(forceTab) {
           const rowsEl = $("matCardRows");
           if (!rowsEl) return;
           closeAllStudioWindows();
           $("winMaterialCard").classList.add("open");
+          if (forceTab === "visuals" || forceTab === "music" || forceTab === "sfx") window._matActiveTab = forceTab;
+          if (!window._matActiveTab) window._matActiveTab = "visuals";
+
+          // Collect counts for all 3 tabs
+          const _animSlots = [];
+          if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) {
+            window.DynamicEngine.state.gfxList.forEach((g) => {
+              if (!g || !Array.isArray(g.assets)) return;
+              g.assets.forEach((a, ai) => {
+                if (!a || typeof a !== "object") return;
+                const key = String(a.key || `asset_${ai + 1}`).trim();
+                const slotId = String(a.slotId || `${g.id}_${key}`).trim();
+                const uploaded = Boolean(window.DynamicEngine.state.assetMap && window.DynamicEngine.state.assetMap[slotId]);
+                _animSlots.push({ gfxName: g.name || g.id, key, slotId, aspectRatio: a.aspectRatio || "1:1", prompt: a.prompt || "", uploaded });
+              });
+            });
+          }
+          const brollList = Array.isArray(state.brollCues) ? state.brollCues : [];
+          const musicList = Array.isArray(state.musicClips) ? state.musicClips : [];
+          const _sfxSeen = new Map();
+          (state.sfxCues || []).forEach((sc) => {
+            const tp = String((sc && sc.type) || "").trim();
+            if (!tp || tp === "none") return;
+            const k = tp.toLowerCase();
+            if (!_sfxSeen.has(k)) _sfxSeen.set(k, { key: k, type: tp, downloadUrl: sc.downloadUrl || "", sourceUrl: sc.sourceUrl || "" });
+          });
+          const sSlots = Array.from(_sfxSeen.values());
+          const visCount = brollList.length + _animSlots.length;
+          if ($("matCardCountTag")) $("matCardCountTag").textContent = `${visCount} visuals · ${musicList.length} music · ${sSlots.length} sfx`;
+
+          // Ensure single sticky 3-tab bar inside #winMaterialCard (no index.html edits needed)
+          let tabBar = $("matCardTabBar");
+          if (!tabBar && rowsEl.parentNode) {
+            tabBar = document.createElement("div");
+            tabBar.id = "matCardTabBar";
+            tabBar.style.cssText = "display:flex;gap:6px;margin:6px 0 8px;padding:4px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);position:sticky;top:0;z-index:5;";
+            rowsEl.parentNode.insertBefore(tabBar, rowsEl);
+          }
+          if (tabBar) {
+            const mkTab = (id, label, cnt) => {
+              const active = window._matActiveTab === id;
+              return `<button type="button" data-mat-tab="${id}" style="flex:1;min-width:0;height:32px;border-radius:7px;border:1px solid ${active ? "rgba(124,92,255,0.65)" : "transparent"};background:${active ? "rgba(124,92,255,0.22)" : "transparent"};color:${active ? "#fff" : "rgba(255,255,255,0.72)"};font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;">${label} (${cnt})</button>`;
+            };
+            tabBar.innerHTML = mkTab("visuals", "🎬 Visuals", visCount) + mkTab("music", "🎵 Music", musicList.length) + mkTab("sfx", "🔊 SFX", sSlots.length);
+            tabBar.querySelectorAll("[data-mat-tab]").forEach((btn) => {
+              btn.onclick = () => {
+                window._matActiveTab = btn.getAttribute("data-mat-tab") || "visuals";
+                openMaterialUploadCard();
+              };
+            });
+          }
+
           rowsEl.replaceChildren();
-          const mSlots = (state.musicClips || []).filter((mc) => mc.trackName || mc.source || !mc.decodedAudio);
-          if ($("matCardCountTag")) $("matCardCountTag").textContent = `${state.brollCues.length} visuals · ${mSlots.length} music`;
-          if (mSlots.length) {
+          const activeTab = window._matActiveTab;
+
+          // ── TAB 2: MUSIC ONLY (Zero-Copy Native Picker + Crash Fix) ──
+          if (activeTab === "music") {
+            if (!musicList.length) {
+              rowsEl.innerHTML = '<div class="row-sub" style="padding:12px 4px;">No background music slots in timeline yet. Apply a recipe or add music from the top bar.</div>';
+              return;
+            }
             const mHdr = document.createElement("div");
-            mHdr.style.cssText = "font-size:11px;font-weight:800;color:var(--accent);margin:2px 0 4px;";
-            mHdr.textContent = "🎵 Background Music Slots (Auto-Cut)";
+            mHdr.style.cssText = "font-size:11px;font-weight:800;color:var(--accent);margin:2px 0 6px;";
+            mHdr.textContent = "🎵 Background Music Slots (Zero-Copy Native Link)";
             rowsEl.appendChild(mHdr);
-            state.musicClips.forEach((mc, mi) => {
-              const hasAudio = Boolean(mc.decodedAudio || state.decodedMusic);
+            musicList.forEach((mc, mi) => {
+              const hasAudio = Boolean(mc.decodedAudio || mc.isStream || mc.streamObj || mc.nativeUri || state.decodedMusic || state._streamMusic);
               const mRow = document.createElement("div");
               mRow.className = "plan-slot";
               const cutInfo = (mc.clipStart != null && mc.clipEnd != null) ? `Auto-cut ${fmt(mc.clipStart)} → ${fmt(mc.clipEnd)}` : `Offset ${fmt(mc.offset || 0)}`;
@@ -5772,11 +5832,11 @@ ${styleCnt > 1 ? `{
                   <span class="plan-badge ${hasAudio ? "confirmed" : "missing"}">${hasAudio ? "Uploaded ✓" : "Upload Needed"}</span>
                 </div>
                 <div class="row-title">🎵 ${escapeHtml(mc.trackName || state.musicName || `Background Track #${mi + 1}`)}</div>
-                <div class="row-sub">Source: <b>${escapeHtml(mc.source || "Pixabay Music / YouTube Audio Library")}</b>${mc.sourceUrl ? ` · <a href="${escapeHtml(mc.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--accent-2);text-decoration:underline;">Free Link ↗</a>` : ""}${mc.musicFileName ? ` · File: ${escapeHtml(mc.musicFileName)}` : ""}</div>
+                <div class="row-sub">Source: <b>${escapeHtml(mc.source || "Pixabay Music / YouTube Audio Library")}</b>${mc.sourceUrl ? ` · <a href="${escapeHtml(mc.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--accent-2);text-decoration:underline;">Free Link ↗</a>` : ""}${mc.musicFileName ? ` · File: ${escapeHtml(mc.musicFileName)}` : (mc.nativeUri ? ` · Native Zero-Copy ✓` : "")}</div>
                 <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;">
                   <button class="btn mat-m-copy" type="button" style="height:26px;">Copy Name</button>
                   <button class="btn mat-m-play" type="button" style="height:26px;${hasAudio ? "" : "display:none;"}">▶ Preview</button>
-                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasAudio ? "🔄 Replace" : "📁 Upload Music"}<input type="file" accept="audio/*" class="mat-m-file" hidden /></label>
+                  <label class="btn btn-accent mat-m-up-lbl" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasAudio ? "🔄 Replace" : "📁 Upload Music"}<input type="file" accept="audio/*" class="mat-m-file" hidden /></label>
                 </div>`;
               mRow.querySelector(".mat-m-copy").onclick = async () => {
                 const ok = await copyTextReliable(`${mc.trackName || "Music"} (${mc.source || ""})`);
@@ -5784,6 +5844,18 @@ ${styleCnt > 1 ? `{
               };
               const playBtnEl = mRow.querySelector(".mat-m-play");
               if (playBtnEl) playBtnEl.onclick = () => {
+                const sObj = mc.streamObj || state._streamMusic;
+                if (sObj && sObj.el) {
+                  try {
+                    const off = Math.max(0, Number(mc.offset || 0));
+                    sObj.el.currentTime = off;
+                    sObj.el.volume = 0.7;
+                    sObj.el.play().catch(() => {});
+                    setTimeout(() => { try { sObj.el.pause(); } catch {} }, 8000);
+                    showToast(`Previewing stream ${fmt(off)}...`);
+                  } catch {}
+                  return;
+                }
                 const buf = mc.decodedAudio || state.decodedMusic;
                 if (!buf) return;
                 const ctx = ensurePreviewAudio();
@@ -5798,7 +5870,51 @@ ${styleCnt > 1 ? `{
                 showToast(`Previewing cut ${fmt(off)}...`);
               };
               const _matMInp = mRow.querySelector(".mat-m-file");
-              _matMInp.addEventListener("click", markFilePickerOpen);
+              _matMInp.addEventListener("click", async (e) => {
+                // Zero-copy native Android picker prevents WebView OOM/reload
+                if (isCapNative() && window.openNativeMediaPicker) {
+                  e.preventDefault();
+                  try {
+                    let pick = await window.openNativeMediaPicker("audio");
+                    if (!pick) return;
+                    if (pick.fallback) {
+                      const gp = getGpuExportPlugin();
+                      if (gp && typeof gp.pickMedia === "function") {
+                        pick = await gp.pickMedia({ type: "audio/*" });
+                      } else { return; }
+                    }
+                    if (!pick || pick.cancelled || !pick.uri) return;
+                    disposeStreamMusic(mc.streamObj);
+                    if (state._streamMusic && state._streamMusic !== mc.streamObj) disposeStreamMusic(state._streamMusic);
+                    const streamUrl = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
+                      ? window.Capacitor.convertFileSrc(pick.uri) : pick.uri;
+                    const el = new Audio();
+                    el.preload = "metadata";
+                    el.src = streamUrl;
+                    const entry = { el, url: streamUrl, uri: pick.uri, name: pick.name || "Music", isStream: true, isNativeUri: true };
+                    mc.streamObj = entry;
+                    mc.isStream = true;
+                    mc.decodedAudio = null;
+                    mc.nativeUri = pick.uri;
+                    mc.nativeRelPath = "";
+                    mc.musicFileName = pick.name || "Music";
+                    if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
+                    state._streamMusic = entry;
+                    state.decodedMusic = null;
+                    state.musicName = pick.name || "Music";
+                    state.musicNativeUri = pick.uri;
+                    state.musicRelPath = "";
+                    if (musicLabel) musicLabel.textContent = `Music: ${state.musicName}`;
+                    try { await saveMusicToGlobalLibrary(mc.trackName || state.musicName, { name: state.musicName }, pick.uri); } catch {}
+                    scheduleAutosave(); renderTimeline(); scheduleMaterialCardRefresh();
+                    showToast(`Music #${mi + 1} linked (zero copy, no reload) ✓`);
+                  } catch (err) {
+                    showToast(`Music pick failed: ${(err && err.message) || err}`);
+                  }
+                  return;
+                }
+                markFilePickerOpen();
+              });
               _matMInp.addEventListener("cancel", markFilePickerClosedSoon);
               _matMInp.onchange = (ev) => {
                 markFilePickerClosedSoon();
@@ -5818,14 +5934,12 @@ ${styleCnt > 1 ? `{
                       mc.isStream = true;
                       mc.musicFileName = f.name;
                       if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
+                      state._streamMusic = mc.streamObj;
                       state.musicName = f.name;
                       if (musicLabel) musicLabel.textContent = `Music: ${f.name} (Stream)`;
                       showToast("Music (>1.5MB) → Streaming mode (low RAM, zero reload).");
                     } else {
-                      if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.put === "function") {
-                      window.ExecutorAssetDB.put(`sfx:${sl.key}`, f, { key: sl.key, name: f.name || sl.key, kind: "sfx" });
-                    }
-                    let ab = await f.arrayBuffer();
+                      let ab = await f.arrayBuffer();
                       const buf = await ctx.decodeAudioData(ab);
                       ab = null;
                       await new Promise((r) => setTimeout(r, 80));
@@ -5839,14 +5953,7 @@ ${styleCnt > 1 ? `{
                         if (musicLabel) musicLabel.textContent = `Music: ${f.name}`;
                       }
                     }
-                    if (isCapNative() && f.size <= NATIVE_MUSIC_COPY_MAX) {
-                      const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(f.name, "audio.mp3")}`;
-                      try {
-                        await new Promise((r) => setTimeout(r, 120));
-                        await writeNativeDocFile(rel, f, false);
-                        mc.nativeRelPath = rel; state.musicRelPath = rel;
-                      } catch {}
-                    } else if (!isCapNative()) {
+                    if (!isCapNative()) {
                       try { await saveMusicToGlobalLibrary(mc.trackName || f.name, f); } catch {}
                     }
                     await new Promise((r) => setTimeout(r, 60));
@@ -5857,24 +5964,194 @@ ${styleCnt > 1 ? `{
               };
               rowsEl.appendChild(mRow);
             });
+            return;
           }
-          // Animation B-Roll Slots (dynamicGfx[].assets[])
-          const _animSlots = [];
-          if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) {
-            window.DynamicEngine.state.gfxList.forEach((g) => {
-              if (!g || !Array.isArray(g.assets)) return;
-              g.assets.forEach((a, ai) => {
-                if (!a || typeof a !== "object") return;
-                const key = String(a.key || `asset_${ai + 1}`).trim();
-                const slotId = String(a.slotId || `${g.id}_${key}`).trim();
-                const uploaded = Boolean(window.DynamicEngine.state.assetMap && window.DynamicEngine.state.assetMap[slotId]);
-                _animSlots.push({ gfxName: g.name || g.id, key, slotId, aspectRatio: a.aspectRatio || "1:1", prompt: a.prompt || "", uploaded });
+
+          // ── TAB 3: SFX ONLY (Per-Slot + Safe Batch Map Review) ──
+          if (activeTab === "sfx") {
+            const topBar = document.createElement("div");
+            topBar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px;flex-wrap:wrap;";
+            topBar.innerHTML = `
+              <span style="font-size:11px;font-weight:700;color:#fbbf24;">🔊 SFX Upgrade Slots (${sSlots.length})</span>
+              <label class="btn btn-accent" style="height:28px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;">📦 Batch Upload &amp; Map<input type="file" accept="audio/*" multiple class="mat-s-batch" hidden /></label>`;
+            const batchInp = topBar.querySelector(".mat-s-batch");
+            if (typeof markFilePickerOpen === "function") batchInp.addEventListener("click", markFilePickerOpen);
+            if (typeof markFilePickerClosedSoon === "function") batchInp.addEventListener("cancel", markFilePickerClosedSoon);
+            batchInp.onchange = (ev) => {
+              if (typeof markFilePickerClosedSoon === "function") markFilePickerClosedSoon();
+              const files = ev.target.files ? Array.from(ev.target.files) : [];
+              ev.target.value = "";
+              if (!files.length) return;
+              const runBatch = async () => {
+                const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+                if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+                const pending = [];
+                let skippedBig = 0;
+                for (const f of files) {
+                  if (f.size > 5 * 1024 * 1024) { skippedBig++; continue; }
+                  try {
+                    let ab = await f.arrayBuffer();
+                    const buf = await ctx.decodeAudioData(ab);
+                    ab = null;
+                    const nf = _normSfxName(f.name);
+                    // ONLY pre-select on EXACT normalized match — never guess blindly!
+                    const exact = sSlots.find((sl) => _normSfxName(sl.type) === nf);
+                    pending.push({ name: f.name, file: f, buf, dur: buf.duration || 0, selectedKey: exact ? exact.key : "", exactMatch: Boolean(exact) });
+                  } catch {}
+                }
+                window._pendingSfxBatch = pending;
+                openMaterialUploadCard("sfx");
+                if (skippedBig) showToast(`${skippedBig} file (>5MB) skipped`);
+                else if (pending.length) showToast(`${pending.length} SFX loaded — mapping check karke Apply karein`);
+              };
+              if (typeof enqueueAudioUpload === "function") enqueueAudioUpload(runBatch); else runBatch();
+            };
+            rowsEl.appendChild(topBar);
+
+            // Safe Batch Review & Manual Mapping Box (zero wrong-slot auto-overwrite!)
+            const pendingBatch = Array.isArray(window._pendingSfxBatch) ? window._pendingSfxBatch : [];
+            if (pendingBatch.length) {
+              const mapBox = document.createElement("div");
+              mapBox.className = "plan-slot";
+              mapBox.style.cssText = "border:1px solid rgba(251,191,36,0.45);background:rgba(251,191,36,0.06);margin-bottom:10px;";
+              const hdr = document.createElement("div");
+              hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;";
+              hdr.innerHTML = `<span style="font-size:11px;font-weight:800;color:#fbbf24;">Review &amp; Map SFX (${pendingBatch.length} files)</span><button type="button" class="btn mat-s-batch-clear" style="height:24px;font-size:10px;">Cancel</button>`;
+              hdr.querySelector(".mat-s-batch-clear").onclick = () => { window._pendingSfxBatch = []; openMaterialUploadCard("sfx"); };
+              mapBox.appendChild(hdr);
+              const note = document.createElement("div");
+              note.className = "row-sub";
+              note.style.cssText = "margin-bottom:6px;font-size:10.5px;";
+              note.textContent = "Sirf exact match auto-select hai. Baaki files ke liye dropdown se sahi slot chuno ya Skip chhod do.";
+              mapBox.appendChild(note);
+
+              pendingBatch.forEach((item, bi) => {
+                const mr = document.createElement("div");
+                mr.style.cssText = "display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid rgba(255,255,255,0.06);flex-wrap:wrap;";
+                const optsHtml = `<option value="">— Skip —</option>` + sSlots.map((sl) => `<option value="${escapeHtml(sl.key)}"${item.selectedKey === sl.key ? " selected" : ""}>${escapeHtml(sl.type)}</option>`).join("");
+                mr.innerHTML = `
+                  <button type="button" class="btn mat-sb-play" style="height:26px;padding:0 8px;">▶</button>
+                  <div style="flex:1;min-width:110px;">
+                    <div style="font-size:11px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.name)}</div>
+                    <div style="font-size:9.5px;color:${item.exactMatch ? "#34d399" : "#fbbf24"};">${item.dur.toFixed(2)}s · ${item.exactMatch ? "Exact Match" : "Pick Slot Manually"}</div>
+                  </div>
+                  <select class="mat-sb-sel" style="height:28px;border-radius:6px;background:#161922;color:#fff;border:1px solid rgba(255,255,255,0.18);font-size:11px;padding:0 6px;max-width:140px;">${optsHtml}</select>`;
+                mr.querySelector(".mat-sb-play").onclick = () => {
+                  try {
+                    const ctx = ensurePreviewAudio();
+                    if (!ctx) return;
+                    const s = ctx.createBufferSource(); s.buffer = item.buf;
+                    const g = ctx.createGain(); g.gain.value = 0.8;
+                    s.connect(g); g.connect(ctx.destination); s.start(0);
+                  } catch {}
+                };
+                mr.querySelector(".mat-sb-sel").onchange = (e) => { pendingBatch[bi].selectedKey = e.target.value; };
+                mapBox.appendChild(mr);
               });
+
+              const applyBtn = document.createElement("button");
+              applyBtn.type = "button";
+              applyBtn.className = "btn btn-accent";
+              applyBtn.style.cssText = "width:100%;height:32px;margin-top:8px;font-weight:700;";
+              applyBtn.textContent = "✅ Apply Mapped SFX";
+              applyBtn.onclick = () => {
+                if (!state.sfxAssetMap) state.sfxAssetMap = {};
+                if (!state.sfxMetaMap) state.sfxMetaMap = {};
+                let applied = 0;
+                pendingBatch.forEach((item) => {
+                  if (!item.selectedKey) return;
+                  state.sfxAssetMap[item.selectedKey] = item.buf;
+                  state.sfxAssetMap[`__name_${item.selectedKey}`] = item.name;
+                  if (typeof window.analyzeSfxBuffer === "function") {
+                    state.sfxMetaMap[item.selectedKey] = window.analyzeSfxBuffer(item.buf);
+                  }
+                  if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.put === "function" && item.file) {
+                    window.ExecutorAssetDB.put(`sfx:${item.selectedKey}`, item.file, { key: item.selectedKey, name: item.name, kind: "sfx" });
+                  }
+                  applied++;
+                });
+                window._pendingSfxBatch = [];
+                renderTimeline();
+                openMaterialUploadCard("sfx");
+                showToast(applied ? `${applied} SFX sahi slots par apply ho gaye ✓` : "Koi slot select nahi tha (sab skipped)");
+              };
+              mapBox.appendChild(applyBtn);
+              rowsEl.appendChild(mapBox);
+            }
+
+            if (!sSlots.length) {
+              rowsEl.innerHTML += '<div class="row-sub" style="padding:12px 4px;">No SFX slots in timeline yet. Apply a JSON recipe first.</div>';
+              return;
+            }
+            sSlots.forEach((sl) => {
+              const hasUp = Boolean(state.sfxAssetMap && state.sfxAssetMap[sl.key]);
+              const meta = (state.sfxMetaMap && state.sfxMetaMap[sl.key]) || null;
+              const sRow = document.createElement("div");
+              sRow.className = "plan-slot";
+              sRow.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-family:var(--mono);font-size:10px;color:#fbbf24;">SFX · ${escapeHtml(sl.type)}</span>
+                  <span class="plan-badge ${hasUp ? "confirmed" : "missing"}">${hasUp ? "Custom ✓" : "Built-in Synth"}</span>
+                </div>
+                <div class="row-sub">${hasUp && meta ? `${meta.trimmedDur.toFixed(2)}s (peak @ ${meta.peakOffset.toFixed(2)}s)${state.sfxAssetMap[`__name_${sl.key}`] ? ` · ${escapeHtml(state.sfxAssetMap[`__name_${sl.key}`])}` : ""}` : "Upload MP3/WAV to replace built-in synth"}</div>
+                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap;">
+                  ${hasUp ? '<button class="btn mat-s-trim" type="button" style="height:26px;">🎯 Trim & Sync</button>' : ""}
+                  <button class="btn mat-s-test" type="button" style="height:26px;">▶ Test</button>
+                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasUp ? "🔄 Replace" : "📁 Upload SFX"}<input type="file" accept="audio/*" class="mat-s-file" hidden /></label>
+                </div>`;
+              const tb = sRow.querySelector(".mat-s-trim");
+              if (tb && meta) tb.onclick = () => {
+                (state.sfxCues || []).forEach((sc) => {
+                  if (String(sc.type || "").toLowerCase() === sl.key) {
+                    sc.offset = Number(meta.trimStart.toFixed(3));
+                    sc.duration = Number(meta.trimmedDur.toFixed(3));
+                  }
+                });
+                renderTimeline();
+                showToast(`Synced "${sl.type}" · ${meta.trimmedDur.toFixed(2)}s ✓`);
+              };
+              sRow.querySelector(".mat-s-test").onclick = () => { if (typeof auditionSfx === "function") auditionSfx(sl.type, Number(sfxVolSlider && sfxVolSlider.value) || 1); };
+              const sInp = sRow.querySelector(".mat-s-file");
+              if (typeof markFilePickerOpen === "function") sInp.addEventListener("click", markFilePickerOpen);
+              if (typeof markFilePickerClosedSoon === "function") sInp.addEventListener("cancel", markFilePickerClosedSoon);
+              sInp.onchange = (ev) => {
+                if (typeof markFilePickerClosedSoon === "function") markFilePickerClosedSoon();
+                const f = ev.target.files && ev.target.files[0];
+                ev.target.value = "";
+                if (!f) return;
+                if (f.size > 5 * 1024 * 1024) { showToast("SFX file bahut badi hai (>5MB) — chhoti clip use karein."); return; }
+                const run = async () => {
+                  try {
+                    const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+                    if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+                    if (state.sfxAssetMap && state.sfxAssetMap[sl.key]) state.sfxAssetMap[sl.key] = null;
+                    let ab = await f.arrayBuffer();
+                    const buf = await ctx.decodeAudioData(ab);
+                    ab = null;
+                    if (!state.sfxAssetMap) state.sfxAssetMap = {};
+                    if (!state.sfxMetaMap) state.sfxMetaMap = {};
+                    state.sfxAssetMap[sl.key] = buf;
+                    state.sfxAssetMap[`__name_${sl.key}`] = f.name;
+                    state.sfxMetaMap[sl.key] = window.analyzeSfxBuffer(buf);
+                    if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.put === "function") {
+                      window.ExecutorAssetDB.put(`sfx:${sl.key}`, f, { key: sl.key, name: f.name || sl.key, kind: "sfx" });
+                    }
+                    renderTimeline();
+                    scheduleMaterialCardRefresh();
+                    showToast(`SFX "${sl.type}" upgraded ✓`);
+                  } catch { showToast("SFX decode failed"); }
+                };
+                if (typeof enqueueAudioUpload === "function") enqueueAudioUpload(run); else run();
+              };
+              rowsEl.appendChild(sRow);
             });
+            return;
           }
+
+          // ── TAB 1: VISUALS & GFX (Animation Assets + B-Roll Cues) ──
           if (_animSlots.length) {
             const ah = document.createElement("div");
-            ah.style.cssText = "font-size:11px;font-weight:700;color:#c4b5fd;margin:6px 0 4px;";
+            ah.style.cssText = "font-size:11px;font-weight:700;color:#c4b5fd;margin:2px 0 4px;";
             ah.textContent = `🎬 Animation B-Roll Slots (${_animSlots.length})`;
             rowsEl.appendChild(ah);
             _animSlots.forEach((entry) => {
@@ -5921,86 +6198,11 @@ ${styleCnt > 1 ? `{
             });
           }
 
-          // SFX Upload Slots (.mat-s-file) with auto-trim & peak metadata
-          const _sfxSeen = new Map();
-          (state.sfxCues || []).forEach((sc) => {
-            const tp = String((sc && sc.type) || "").trim();
-            if (!tp || tp === "none") return;
-            const k = tp.toLowerCase();
-            if (!_sfxSeen.has(k)) _sfxSeen.set(k, { key: k, type: tp, downloadUrl: sc.downloadUrl || "", sourceUrl: sc.sourceUrl || "" });
-          });
-          const sSlots = Array.from(_sfxSeen.values());
-          if (sSlots.length) {
-            const sh = document.createElement("div");
-            sh.style.cssText = "font-size:11px;font-weight:700;color:#fbbf24;margin:6px 0 4px;";
-            sh.textContent = `🔊 SFX Upgrade Slots (${sSlots.length})`;
-            rowsEl.appendChild(sh);
-            sSlots.forEach((sl) => {
-              const hasUp = Boolean(state.sfxAssetMap && state.sfxAssetMap[sl.key]);
-              const meta = (state.sfxMetaMap && state.sfxMetaMap[sl.key]) || null;
-              const sRow = document.createElement("div");
-              sRow.className = "plan-slot";
-              sRow.innerHTML = `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                  <span style="font-family:var(--mono);font-size:10px;color:#fbbf24;">SFX · ${escapeHtml(sl.type)}</span>
-                  <span class="plan-badge ${hasUp ? "confirmed" : "missing"}">${hasUp ? "Custom ✓" : "Built-in Synth"}</span>
-                </div>
-                <div class="row-sub">${hasUp && meta ? `${meta.trimmedDur.toFixed(2)}s (peak @ ${meta.peakOffset.toFixed(2)}s)` : "Upload MP3/WAV to replace built-in synth"}</div>
-                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap;">
-                  ${hasUp ? '<button class="btn mat-s-trim" type="button" style="height:26px;">🎯 Trim & Sync</button>' : ""}
-                  <button class="btn mat-s-test" type="button" style="height:26px;">▶ Test</button>
-                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasUp ? "🔄 Replace" : "📁 Upload SFX"}<input type="file" accept="audio/*" class="mat-s-file" hidden /></label>
-                </div>`;
-              const tb = sRow.querySelector(".mat-s-trim");
-              if (tb && meta) tb.onclick = () => {
-                (state.sfxCues || []).forEach((sc) => {
-                  if (String(sc.type || "").toLowerCase() === sl.key) {
-                    sc.offset = Number(meta.trimStart.toFixed(3));
-                    sc.duration = Number(meta.trimmedDur.toFixed(3));
-                  }
-                });
-                renderTimeline();
-                showToast(`Synced "${sl.type}" · ${meta.trimmedDur.toFixed(2)}s ✓`);
-              };
-              sRow.querySelector(".mat-s-test").onclick = () => { if (typeof auditionSfx === "function") auditionSfx(sl.type, Number(sfxVolSlider && sfxVolSlider.value) || 1); };
-              const sInp = sRow.querySelector(".mat-s-file");
-              if (typeof markFilePickerOpen === "function") sInp.addEventListener("click", markFilePickerOpen);
-              if (typeof markFilePickerClosedSoon === "function") sInp.addEventListener("cancel", markFilePickerClosedSoon);
-              sInp.onchange = (ev) => {
-                if (typeof markFilePickerClosedSoon === "function") markFilePickerClosedSoon();
-                const f = ev.target.files && ev.target.files[0];
-                ev.target.value = "";
-                if (!f) return;
-                if (f.size > 5 * 1024 * 1024) { showToast("SFX file bahut badi hai (>5MB) — chhoti clip use karein."); return; }
-                const run = async () => {
-                  try {
-                    const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
-                    if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
-                    if (state.sfxAssetMap && state.sfxAssetMap[sl.key]) state.sfxAssetMap[sl.key] = null;
-                    let ab = await f.arrayBuffer();
-                    const buf = await ctx.decodeAudioData(ab);
-                    ab = null;
-                    if (!state.sfxAssetMap) state.sfxAssetMap = {};
-                    if (!state.sfxMetaMap) state.sfxMetaMap = {};
-                    state.sfxAssetMap[sl.key] = buf;
-                    state.sfxAssetMap[`__name_${sl.key}`] = f.name;
-                    state.sfxMetaMap[sl.key] = window.analyzeSfxBuffer(buf);
-                    renderTimeline();
-                    scheduleMaterialCardRefresh();
-                    showToast(`SFX "${sl.type}" upgraded ✓`);
-                  } catch { showToast("SFX decode failed"); }
-                };
-                if (typeof enqueueAudioUpload === "function") enqueueAudioUpload(run); else run();
-              };
-              rowsEl.appendChild(sRow);
-            });
-          }
-
-          if (!state.brollCues.length && !mSlots.length && !_animSlots.length && !sSlots.length) {
-            rowsEl.innerHTML = '<div class="row-sub">No material slots in timeline yet. Apply a JSON recipe first.</div>';
+          if (!brollList.length && !_animSlots.length) {
+            rowsEl.innerHTML = '<div class="row-sub" style="padding:12px 4px;">No B-Roll or graphics asset slots in timeline yet. Apply a JSON recipe first.</div>';
             return;
           }
-          state.brollCues.forEach((cue, idx) => {
+          brollList.forEach((cue, idx) => {
             const resolved = resolveMediaForCue(cue);
             const row = document.createElement("div");
             row.className = "plan-slot";
@@ -6116,6 +6318,24 @@ ${styleCnt > 1 ? `{
         if ($("kitPickerCloseBtn")) $("kitPickerCloseBtn").onclick = () => { $("kitPickerBox").style.display = "none"; };
         if ($("openMatCardBtn")) $("openMatCardBtn").onclick = openMaterialUploadCard;
         if ($("matCopyAllBtn")) $("matCopyAllBtn").onclick = async () => {
+          const tab = window._matActiveTab || "visuals";
+          if (tab === "music") {
+            const list = state.musicClips || [];
+            if (!list.length) { showToast("No music slots to copy"); return; }
+            const txt = list.map((m, i) => `#${i + 1} [MUSIC] (${fmt(m.start)}-${fmt(m.end)}): ${m.trackName || "Track"} — ${m.source || ""}`).join("\n");
+            const ok = await copyTextReliable(txt);
+            showToast(ok ? `Copied ${list.length} music slots!` : "Copy failed");
+            return;
+          }
+          if (tab === "sfx") {
+            const seen = new Set();
+            const list = [];
+            (state.sfxCues || []).forEach((s) => { const tp = String((s && s.type) || "").trim(); if (tp && tp !== "none" && !seen.has(tp.toLowerCase())) { seen.add(tp.toLowerCase()); list.push(tp); } });
+            if (!list.length) { showToast("No SFX slots to copy"); return; }
+            const ok = await copyTextReliable(list.map((t, i) => `#${i + 1} [SFX]: ${t}`).join("\n"));
+            showToast(ok ? `Copied ${list.length} SFX names!` : "Copy failed");
+            return;
+          }
           const missing = state.brollCues.filter((b) => !resolveMediaForCue(b));
           const list = missing.length ? missing : state.brollCues;
           if (!list.length) { showToast("No items to copy"); return; }
