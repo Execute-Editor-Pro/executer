@@ -317,12 +317,28 @@ public class WhisperLocalPlugin extends Plugin {
         File internalDir = new File(getContext().getFilesDir(), "whisper");
         if (!internalDir.exists()) internalDir.mkdirs();
         File f1 = new File(internalDir, modelName);
-        if (f1.exists()) return f1.getAbsolutePath();
+        if (f1.exists() && f1.length() > 1_000_000L) return f1.getAbsolutePath();
+        // Copy bundled model from APK assets/whisper/<modelName> (1-time, 100% offline)
+        try (java.io.InputStream is = getContext().getAssets().open("whisper/" + modelName);
+             java.io.BufferedOutputStream bos = new java.io.BufferedOutputStream(new java.io.FileOutputStream(f1), 65536)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+            bos.flush();
+            if (f1.exists() && f1.length() > 1_000_000L) return f1.getAbsolutePath();
+        } catch (Exception e) {
+            Log.w(TAG, "No bundled asset whisper/" + modelName + ": " + e.getMessage());
+            if (f1.exists() && f1.length() < 1_000_000L) { try { f1.delete(); } catch (Exception ignored) {} }
+        }
         File extDir = getContext().getExternalFilesDir("whisper");
         if (extDir != null) {
             File f2 = new File(extDir, modelName);
-            if (f2.exists()) return f2.getAbsolutePath();
+            if (f2.exists() && f2.length() > 1_000_000L) return f2.getAbsolutePath();
         }
+        try {
+            File pubDoc = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "ExecutorPro/whisper/" + modelName);
+            if (pubDoc.exists() && pubDoc.length() > 1_000_000L) return pubDoc.getAbsolutePath();
+        } catch (Exception ignored) {}
         return f1.getAbsolutePath();
     }
 }
