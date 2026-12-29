@@ -12081,7 +12081,7 @@ ${styleCnt > 1 ? `{
 
             const fps = parseInt(exportFpsSel && exportFpsSel.value, 10) || 30;
             const pixels = w * h;
-            const bitrate = pixels >= 1920 * 1080 ? 12000000 : pixels >= 1280 * 720 ? 7500000 : 4500000;
+            const bitrate = pixels >= 1920 * 1080 ? 18000000 : pixels >= 1280 * 720 ? 11000000 : 6500000;
 
             let blob = null, ext = "mp4";
             let gpuDone = false;
@@ -12527,6 +12527,7 @@ ${styleCnt > 1 ? `{
               const ovCvs = document.createElement("canvas");
               ovCvs.width = w; ovCvs.height = h;
               const ovCtx = ovCvs.getContext("2d");
+              if (ovCtx) ovCtx.imageSmoothingQuality = "high";
               const overlaysList = [];
               const mapOutToSrcSimple = (ot) => {
                 let acc = 0;
