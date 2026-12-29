@@ -435,6 +435,9 @@ public class GpuExportPlugin extends Plugin {
         final Object sync = new Object();
         boolean avail = false;
         int staleFrameCount = 0;
+        int dupFrameCount = 0;
+        int skipFrameCount = 0;
+        int srcFps = 0;
         android.os.HandlerThread frameThread = null;
         android.os.Handler frameHandler = null;
         final float[] stMatrix = new float[16];
@@ -480,6 +483,13 @@ public class GpuExportPlugin extends Plugin {
             int rot = fmt.containsKey(MediaFormat.KEY_ROTATION) ? fmt.getInteger(MediaFormat.KEY_ROTATION) : 0;
             if (rot == 90 || rot == 270) { vidW = rawH; vidH = rawW; }
             else { vidW = rawW; vidH = rawH; }
+            try {
+                if (fmt.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                    srcFps = Math.round(fmt.getFloat(MediaFormat.KEY_FRAME_RATE));
+                }
+            } catch (Exception e1) {
+                try { srcFps = fmt.getInteger(MediaFormat.KEY_FRAME_RATE); } catch (Exception ignored) {}
+            }
 
             codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME));
             codec.configure(fmt, surf, null, 0);
@@ -493,8 +503,10 @@ public class GpuExportPlugin extends Plugin {
         void decodeTo(long targetUs) {
             if (codec == null || extractor == null) return;
             try {
-                long _tolUs = Math.max(2_500L, Math.round(frameUs * 0.28));
-                if (lastPtsUs >= 0 && targetUs <= lastPtsUs + _tolUs && targetUs >= lastPtsUs - frameUs) {
+                long _srcStepUs = (srcFps > 0) ? Math.round(1_000_000.0 / srcFps) : frameUs;
+                long _halfSrcUs = Math.max(3_000L, _srcStepUs / 2L);
+                if (lastPtsUs >= 0 && targetUs <= lastPtsUs + _halfSrcUs && targetUs >= lastPtsUs - _srcStepUs) {
+                    dupFrameCount++;
                     return;
                 }
                 if (lastPtsUs >= 0 && (targetUs < lastPtsUs - 200_000L || targetUs > lastPtsUs + 2_000_000L)) {
@@ -531,8 +543,7 @@ public class GpuExportPlugin extends Plugin {
                         tryAgainGuard = 0;
                         decodedGuard++;
                         if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true;
-                        long _renLeadUs = Math.max(1_500L, Math.round(frameUs * 0.22));
-                        boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - _renLeadUs || (outputDone && lastPtsUs < 0));
+                        boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - _halfSrcUs || (outputDone && lastPtsUs < 0));
                         if (render) {
                             synchronized (sync) { avail = false; }
                             codec.releaseOutputBuffer(outIdx, true);
@@ -561,6 +572,7 @@ public class GpuExportPlugin extends Plugin {
                             break;
                         } else {
                             codec.releaseOutputBuffer(outIdx, false);
+                            skipFrameCount++;
                             lastPtsUs = info.presentationTimeUs;
                         }
                     }
@@ -1046,7 +1058,8 @@ public class GpuExportPlugin extends Plugin {
                             activeEngine = RifeEngine.isVulkanActive() ? "RIFE-VK" : "RIFE-CPU";
                             android.util.Log.i("GpuExportPlugin", "RIFE v4.6 active for " + fps + "fps export (" + activeEngine + ")");
                         } else {
-                            activeEngine = "GLSL-OF(init)";
+                            String _rErr = RifeEngine.getLastError();
+                            activeEngine = "GLSL-OF(init" + (_rErr.isEmpty() ? "" : ":" + _rErr) + ")";
                         }
                     } catch (Throwable rt) {
                         android.util.Log.w("GpuExportPlugin", "RIFE init fallback to GLSL optical flow: " + rt.getMessage());
@@ -1960,7 +1973,8 @@ public class GpuExportPlugin extends Plugin {
                                             rifeConsecFails++;
                                             if (rifeConsecFails >= 5) {
                                                 rifeEnabled = false;
-                                                activeEngine = "GLSL-OF(run)";
+                                                String _rErr2 = RifeEngine.getLastError();
+                                                activeEngine = "GLSL-OF(run" + (_rErr2.isEmpty() ? "" : ":" + _rErr2) + ")";
                                             }
                                         }
                                     }
@@ -2114,6 +2128,9 @@ public class GpuExportPlugin extends Plugin {
                         prog.put("total", totalFrames);
                         prog.put("engine", activeEngine);
                         prog.put("stale", arDec.staleFrameCount);
+                        prog.put("srcFps", arDec.srcFps);
+                        prog.put("dup", arDec.dupFrameCount);
+                        prog.put("skip", arDec.skipFrameCount);
                         prog.put("pct", Math.min(99, (int) Math.round(((fIdx + 1) * 100.0) / totalFrames)));
                         notifyListeners("exportProgress", prog);
                     }
