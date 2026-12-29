@@ -12760,8 +12760,9 @@ ${styleCnt > 1 ? `{
                     exportProgress.style.width = `${Math.max(10, Math.min(99, ev.pct))}%`;
                     const engLbl = ev.engine ? `[${ev.engine}] ` : "";
                     const staleLbl = (ev.stale && ev.stale > 0) ? ` stale=${ev.stale}` : "";
+                    const diagLbl = (ev.srcFps ? ` src=${ev.srcFps}fps` : "") + ((ev.dup || ev.skip) ? ` d=${ev.dup || 0}/s=${ev.skip || 0}` : "");
                     const stLbl = ev.stage ? `[${ev.stage}] ` : "";
-                    exportStatus.textContent = `Phone GPU Rendering ${engLbl}${stLbl}${ev.pct}% (${ev.frame || 0}/${ev.total || 0})${staleLbl}...`;
+                    exportStatus.textContent = `Phone GPU Rendering ${engLbl}${stLbl}${ev.pct}% (${ev.frame || 0}/${ev.total || 0})${diagLbl}${staleLbl}...`;
                   }
                 })).then((h) => { progListener = h; }).catch(() => {});
               } catch {}
