@@ -2410,12 +2410,14 @@ ${styleCnt > 1 ? `{
         }
 
         async function cleanWorkspaceAfterDownload() {
+          window._suppressAutosave = true;
+          try {
           clearTimeout(autosaveTimer);
           if (state.videoUrl && state.videoUrl.startsWith("blob:")) { try { URL.revokeObjectURL(state.videoUrl); } catch {} }
           if (state.exportUrl) { try { URL.revokeObjectURL(state.exportUrl); } catch {} }
           (state.brollFiles || []).forEach((bf) => { if (bf && bf.url && bf.url.startsWith("blob:")) { try { URL.revokeObjectURL(bf.url); } catch {} } });
           state.videoUrl = ""; state.arollName = "A-Roll"; state.arollFile = null; state.arollRelPath = ""; state.arollNativeUri = ""; state.duration = 0;
-          state.decodedVoice = null; state._nativeDuckEnv = null; state.decodedMusic = null; state.musicRelPath = ""; state.musicName = ""; state.musicClips = []; state.musicBeats = []; state.waveformPeaks = null; state.audioExtracted = false; state.arollThumbUrl = null;
+          state.decodedVoice = null; state._nativeDuckEnv = null; state.decodedMusic = null; state.musicRelPath = ""; state.musicNativeUri = ""; state.musicName = ""; state.projectId = "proj_" + Date.now(); state.musicClips = []; state.musicBeats = []; state.waveformPeaks = null; state.audioExtracted = false; state.arollThumbUrl = null;
           state.arollClips = []; state.brollCues = []; state.popupCues = [];
           state.cameraCues = []; state.sfxCues = []; state.captionCues = []; state.editPlan = null;
           state.brollFiles = [];
@@ -2483,6 +2485,9 @@ ${styleCnt > 1 ? `{
             try { await window.ExecutorAssetDB.clearAll(); } catch {}
           }
           showToast("Workspace fully reset ✓ (clean state)");
+          } finally {
+            window._suppressAutosave = false;
+          }
         }
 
         function buildProjectPayload() {
@@ -2491,7 +2496,9 @@ ${styleCnt > 1 ? `{
             projectId: state.projectId,
             arollName: state.arollName,
             arollRelPath: state.arollRelPath || "",
+            arollNativeUri: state.arollNativeUri || "",
             musicRelPath: state.musicRelPath || "",
+            musicNativeUri: state.musicNativeUri || "",
             musicName: state.musicName || "",
             musicClips: state.musicClips || [],
             recipeText: recipeInput.value,
@@ -2555,7 +2562,7 @@ ${styleCnt > 1 ? `{
           autosaveTimer = 0;
           const sp = $("saveStatusPill");
           const projPayload = buildProjectPayload();
-          if (isCapNative() && (state.arollRelPath || state.brollCues.length || state.popupCues.length || recipeInput.value.trim())) {
+          if (isCapNative() && (state.arollRelPath || state.arollNativeUri || state.brollCues.length || state.popupCues.length || recipeInput.value.trim())) {
             try {
               localStorage.setItem("executorActiveProjectId", state.projectId);
               await writeNativeDocFile(`ExecutorPro/Projects/${state.projectId}/project.json`, JSON.stringify(projPayload), true);
@@ -2707,7 +2714,7 @@ ${styleCnt > 1 ? `{
           if (d.socialFb != null) { state.socialFb = d.socialFb; if (socialFbInp) socialFbInp.value = d.socialFb; }
           if (d.socialYt != null) { state.socialYt = d.socialYt; if (socialYtInp) socialYtInp.value = d.socialYt; }
           if (d.capHighlight) { state.capHighlight = d.capHighlight; if (capHighlightClr) capHighlightClr.value = d.capHighlight; }
-          if (d.previewRatio && $("previewRatioSel")) $("previewRatioSel").value = d.previewRatio;
+          if (d.previewRatio && $("previewRatioSel")) { $("previewRatioSel").value = d.previewRatio; try { resizeOverlay(); renderOverlayAt(mainVideo.currentTime || 0); } catch {} }
           if (d.exportRes && exportResSel) exportResSel.value = d.exportRes;
           if (d.exportFps && exportFpsSel) exportFpsSel.value = d.exportFps;
           if (d.colorGrade) { state.colorGrade = d.colorGrade; if (colorGradeSelect) colorGradeSelect.value = d.colorGrade; }
@@ -2722,8 +2729,13 @@ ${styleCnt > 1 ? `{
             state.brollFiles = [];
             state.arollFile = null;
             state.arollNativeUri = "";
-            if (d.arollRelPath) {
-              const arRes = await resolveNativeDocUrl(d.arollRelPath);
+            let arRes = d.arollRelPath ? await resolveNativeDocUrl(d.arollRelPath) : null;
+            if ((!arRes || !arRes.webUrl) && d.arollNativeUri && window.Capacitor && typeof window.Capacitor.convertFileSrc === "function") {
+              try {
+                arRes = { uri: d.arollNativeUri, webUrl: window.Capacitor.convertFileSrc(d.arollNativeUri) };
+              } catch {}
+            }
+            if (d.arollRelPath || d.arollNativeUri) {
               if (!arRes || !arRes.webUrl) {
                 showToast("Saved A-Roll video storage mein nahi mili — please reload video.");
               } else {
@@ -2791,12 +2803,19 @@ ${styleCnt > 1 ? `{
               brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
               renderMediaChipList();
             }
-            if (!d.musicRelPath && Array.isArray(state.musicClips) && state.musicClips.length && !state.decodedMusic) {
+            if (!d.musicRelPath && !d.musicNativeUri && Array.isArray(state.musicClips) && state.musicClips.length && !state.decodedMusic) {
               await autoAttachSavedMusicForRecipe({ musicTracks: state.musicClips.map((mc) => ({ ...mc, name: mc.trackName || d.musicName || "" })) });
             }
-            if (d.musicRelPath) {
-              const mRes = await resolveNativeDocUrl(d.musicRelPath);
+            state.musicNativeUri = "";
+            if (d.musicRelPath || d.musicNativeUri) {
+              let mRes = d.musicRelPath ? await resolveNativeDocUrl(d.musicRelPath) : null;
+              if ((!mRes || !mRes.webUrl) && d.musicNativeUri && window.Capacitor && typeof window.Capacitor.convertFileSrc === "function") {
+                try {
+                  mRes = { uri: d.musicNativeUri, webUrl: window.Capacitor.convertFileSrc(d.musicNativeUri) };
+                } catch {}
+              }
               if (mRes && mRes.webUrl) {
+                state.musicNativeUri = mRes.uri || d.musicNativeUri || "";
                 try {
                   const AC = window.AudioContext || window.webkitAudioContext;
                   if (AC) {
