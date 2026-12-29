@@ -3509,6 +3509,56 @@ public class GpuExportPlugin extends Plugin {
      * Never modifies the original video; writes lightweight gemini_part_N.mp4 files to cache.
      */
     @PluginMethod
+    public void resolvePlayableVideo(PluginCall call) {
+        final String uriStr = call.getString("uri", "");
+        if (uriStr == null || uriStr.trim().isEmpty()) {
+            call.reject("Missing uri");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                Context ctx = getContext();
+                if (uriStr.startsWith("file://")) {
+                    File f = new File(Uri.parse(uriStr).getPath());
+                    if (f.exists() && f.length() > 1024L) {
+                        JSObject r = new JSObject();
+                        r.put("uri", Uri.fromFile(f).toString());
+                        r.put("path", f.getAbsolutePath());
+                        call.resolve(r);
+                        return;
+                    }
+                }
+                if (uriStr.startsWith("content://")) {
+                    Uri srcUri = Uri.parse(uriStr);
+                    File cacheOut = new File(ctx.getCacheDir(), "reload_aroll_preview.mp4");
+                    if (cacheOut.exists()) { try { cacheOut.delete(); } catch (Exception ignored) {} }
+                    try (java.io.InputStream is = ctx.getContentResolver().openInputStream(srcUri);
+                         java.io.BufferedOutputStream bos = new java.io.BufferedOutputStream(new java.io.FileOutputStream(cacheOut), 65536)) {
+                        if (is == null) {
+                            call.reject("Cannot open content URI");
+                            return;
+                        }
+                        byte[] cp = new byte[65536];
+                        int n;
+                        while ((n = is.read(cp)) > 0) bos.write(cp, 0, n);
+                        bos.flush();
+                    }
+                    if (cacheOut.exists() && cacheOut.length() > 1024L) {
+                        JSObject r = new JSObject();
+                        r.put("uri", Uri.fromFile(cacheOut).toString());
+                        r.put("path", cacheOut.getAbsolutePath());
+                        call.resolve(r);
+                        return;
+                    }
+                }
+                call.reject("Video URI unreadable");
+            } catch (Exception e) {
+                call.reject("resolvePlayableVideo failed: " + e.getMessage());
+            }
+        }, "resolve-playable-video").start();
+    }
+
+    @PluginMethod
     public void splitVideoForUpload(PluginCall call) {
         final String videoUriStr = call.getString("videoUri", call.getString("inputPath", ""));
         final double maxPartSec = Math.max(30.0, call.getDouble("maxPartSec", 295.0));
@@ -3541,10 +3591,13 @@ public class GpuExportPlugin extends Plugin {
                 java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(1024 * 1024);
                 MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
 
+                final long batchTs = System.currentTimeMillis();
                 int partIdx = 0;
                 long cursorUs = 0L;
-                while (cursorUs < totalUs - 100_000L) {
+                boolean reachedEof = false;
+                while (!reachedEof && cursorUs < totalUs - 250_000L) {
                     long partEndUs = Math.min(totalUs, cursorUs + maxPartUs);
+                    long nextCursorUs = -1L;
                     java.io.File outFile = new java.io.File(ctx.getCacheDir(), "gemini_part_" + (partIdx + 1) + ".mp4");
                     if (outFile.exists()) { try { outFile.delete(); } catch (Exception ignored) {} }
 
@@ -3586,10 +3639,16 @@ public class GpuExportPlugin extends Plugin {
                         while (true) {
                             buf.clear();
                             int sz = vEx.readSampleData(buf, 0);
-                            if (sz < 0) break;
+                            if (sz < 0) { reachedEof = true; break; }
                             long sampleTime = vEx.getSampleTime();
-                            if (sampleTime > partEndUs && (vEx.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0) break;
-                            if (sampleTime > partEndUs + 2_000_000L) break;
+                            if (partEndUs < totalUs - 500_000L && sampleTime >= partEndUs && (vEx.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                                nextCursorUs = sampleTime;
+                                break;
+                            }
+                            if (partEndUs < totalUs - 500_000L && sampleTime > partEndUs + 4_000_000L) {
+                                nextCursorUs = sampleTime;
+                                break;
+                            }
                             info.offset = 0;
                             info.size = sz;
                             info.presentationTimeUs = Math.max(0L, sampleTime - actualStartUs);
@@ -3629,7 +3688,7 @@ public class GpuExportPlugin extends Plugin {
                         try {
                             long nowMs = System.currentTimeMillis();
                             long nowSec = nowMs / 1000L;
-                            String dispName = "ExecutorSplit_Part" + (partIdx + 1) + "_" + nowMs + ".mp4";
+                            String dispName = "ExecutorSplit_" + batchTs + "_Part" + String.format(java.util.Locale.US, "%02d", (partIdx + 1)) + ".mp4";
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                                 ContentResolver resolver = ctx.getContentResolver();
                                 ContentValues cv = new ContentValues();
@@ -3687,8 +3746,10 @@ public class GpuExportPlugin extends Plugin {
                         pObj.put("sizeBytes", partSizeBytes);
                         partsArr.put(pObj);
 
-                        if (actualEndUs <= cursorUs + 100_000L) break;
-                        cursorUs = actualEndUs;
+                        if (reachedEof || actualEndUs >= totalUs - 250_000L) break;
+                        long candidate = (nextCursorUs > actualStartUs + 100_000L) ? nextCursorUs : (actualEndUs + 33_333L);
+                        if (candidate <= cursorUs + 100_000L) candidate = actualEndUs + 33_333L;
+                        cursorUs = candidate;
                         partIdx++;
                     } finally {
                         if (muxer != null) { try { muxer.stop(); } catch (Exception ignored) {} try { muxer.release(); } catch (Exception ignored) {} }
