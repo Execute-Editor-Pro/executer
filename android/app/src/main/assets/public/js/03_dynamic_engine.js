@@ -52,6 +52,419 @@
           return false;
         }
 
+
+        // ═══════════════════════════════════════════════════════════════
+        // MGKit — Composable Motion Graphics Primitives (Zero-Lag, Token-Light)
+        // Supports pure JSON `layers[]` mode AND short `customCanvasJs` calls
+        // Automatically honors all 5 individual color pickers
+        // ═══════════════════════════════════════════════════════════════
+        const MGKit = (function () {
+          const clamp01 = (v) => (v < 0 ? 0 : (v > 1 ? 1 : v));
+          const ease = {
+            linear: (x) => clamp01(x),
+            outCubic: (x) => { x = clamp01(x); return 1 - Math.pow(1 - x, 3); },
+            outQuart: (x) => { x = clamp01(x); return 1 - Math.pow(1 - x, 4); },
+            inOutCubic: (x) => { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; },
+            outBack: (x) => { x = clamp01(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); },
+            spring: (x) => { x = clamp01(x); return x === 0 || x === 1 ? x : Math.pow(2, -9 * x) * Math.sin((x * 9 - 0.75) * ((2 * Math.PI) / 3)) + 1; },
+          };
+
+          function beat(t, delay, dur, mode) {
+            const p = clamp01((Number(t || 0) - Number(delay || 0)) / Math.max(0.05, Number(dur || 0.5)));
+            const fn = ease[mode || "outCubic"] || ease.outCubic;
+            return fn(p);
+          }
+
+          function hexToRgb(hex) {
+            const m = String(hex || "").trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+            if (!m) return [45, 212, 191];
+            let h = m[1];
+            if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+            return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+          }
+          function rgba(hex, a) {
+            const c = hexToRgb(hex);
+            return `rgba(${c[0]},${c[1]},${c[2]},${clamp01(a).toFixed(3)})`;
+          }
+
+          function colors(p) {
+            p = p || {};
+            const anim = String(p.animColor || p.accent || p.accentColor || p.primary || "#2dd4bf");
+            return {
+              bg: String(p.bgColor || p.bg || "#07181a"),
+              anim,
+              accent: anim,
+              title: String(p.titleColor || p.textColor || "#f8fafc"),
+              sub: String(p.subtitleColor || p.textColor || "#cbd5e1"),
+              label: String(p.labelColor || anim || "#5eead4"),
+            };
+          }
+
+          function rr(ctx, x, y, w, h, r) {
+            const rad = Math.max(0, Math.min(r || 0, w * 0.5, h * 0.5));
+            ctx.beginPath();
+            ctx.moveTo(x + rad, y);
+            ctx.lineTo(x + w - rad, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+            ctx.lineTo(x + w, y + h - rad);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+            ctx.lineTo(x + rad, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+            ctx.lineTo(x, y + rad);
+            ctx.quadraticCurveTo(x, y, x + rad, y);
+            ctx.closePath();
+          }
+
+          function hash(n) {
+            const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+            return s - Math.floor(s);
+          }
+
+          function bg(ctx, w, h, t, opts, pal) {
+            opts = opts || {};
+            const c = pal || colors(opts);
+            const mode = String(opts.style || opts.mode || "aurora").toLowerCase();
+            const bgCol = opts.color || c.bg;
+            const acc = opts.accent || c.anim;
+            const alpha = opts.opacity != null ? clamp01(opts.opacity) : 1;
+
+            ctx.save();
+            ctx.globalAlpha *= alpha;
+            if (mode !== "particles") {
+              ctx.fillStyle = bgCol;
+              ctx.fillRect(0, 0, w, h);
+            }
+            if (mode === "aurora" || mode === "mesh") {
+              const bx1 = w * (0.28 + 0.14 * Math.sin(t * 0.55));
+              const by1 = h * (0.25 + 0.12 * Math.cos(t * 0.42));
+              const g1 = ctx.createRadialGradient(bx1, by1, 0, bx1, by1, Math.max(w, h) * 0.65);
+              g1.addColorStop(0, rgba(acc, 0.28));
+              g1.addColorStop(1, rgba(acc, 0));
+              ctx.fillStyle = g1;
+              ctx.fillRect(0, 0, w, h);
+
+              const bx2 = w * (0.76 + 0.12 * Math.cos(t * 0.48));
+              const by2 = h * (0.78 + 0.10 * Math.sin(t * 0.52));
+              const g2 = ctx.createRadialGradient(bx2, by2, 0, bx2, by2, Math.max(w, h) * 0.55);
+              g2.addColorStop(0, rgba(opts.color2 || acc, 0.18));
+              g2.addColorStop(1, rgba(opts.color2 || acc, 0));
+              ctx.fillStyle = g2;
+              ctx.fillRect(0, 0, w, h);
+            } else if (mode === "spotlight") {
+              const sx = w * (0.5 + 0.08 * Math.sin(t * 0.6));
+              const g = ctx.createRadialGradient(sx, 0, 0, sx, h * 0.45, Math.max(w, h) * 0.8);
+              g.addColorStop(0, rgba(acc, 0.30));
+              g.addColorStop(1, rgba(acc, 0));
+              ctx.fillStyle = g;
+              ctx.fillRect(0, 0, w, h);
+            }
+            if (mode === "grid" || opts.grid) {
+              const step = Math.max(18, Math.round(Math.min(w, h) * 0.075));
+              const ox = (t * 8) % step;
+              ctx.fillStyle = rgba(acc, 0.14);
+              for (let gx = ox; gx < w; gx += step) {
+                for (let gy = step * 0.5; gy < h; gy += step) {
+                  ctx.beginPath();
+                  ctx.arc(gx, gy, Math.max(0.8, step * 0.045), 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              }
+            }
+            if (mode === "particles" || opts.particles !== false) {
+              const cnt = Math.min(28, Number(opts.count) || 16);
+              for (let i = 0; i < cnt; i++) {
+                const px = ((hash(i + 1.3) + t * (0.012 + hash(i + 7.1) * 0.018)) % 1) * w;
+                const py = ((hash(i + 3.7) - t * (0.010 + hash(i + 9.2) * 0.014)) % 1 + 1) % 1 * h;
+                const pr = Math.max(1, (0.004 + hash(i + 5.5) * 0.008) * Math.min(w, h));
+                const pa = 0.08 + 0.16 * (0.5 + 0.5 * Math.sin(t * 1.4 + i));
+                ctx.fillStyle = rgba(acc, pa);
+                ctx.beginPath();
+                ctx.arc(px, py, pr, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
+
+          function glass(ctx, x, y, cw, ch, t, opts, pal) {
+            opts = opts || {};
+            const c = pal || colors(opts);
+            const p = opts.progress != null ? clamp01(opts.progress) : 1;
+            const active = Boolean(opts.active);
+            const rad = opts.radius != null ? opts.radius : Math.min(cw, ch) * 0.10;
+            const pulse = active ? (0.5 + 0.5 * Math.sin(t * 3.8)) : 0;
+            const acc = opts.accent || c.anim;
+            const lw = Math.max(1.2, Math.min(cw, ch) * (active ? 0.022 : 0.011));
+            const dy = (1 - ease.outCubic(p)) * Math.min(24, ch * 0.18);
+            const sc = 0.94 + 0.06 * ease.outBack(p);
+
+            ctx.save();
+            ctx.globalAlpha *= clamp01(p * 1.2);
+            ctx.translate(x + cw * 0.5, y + ch * 0.5 + dy);
+            ctx.scale(sc, sc);
+            ctx.translate(-cw * 0.5, -ch * 0.5);
+
+            // Soft drop shadow
+            ctx.shadowColor = active ? rgba(acc, 0.35 + pulse * 0.2) : "rgba(0,0,0,0.48)";
+            ctx.shadowBlur = active ? Math.max(12, Math.min(cw, ch) * 0.22) : Math.max(8, Math.min(cw, ch) * 0.16);
+            ctx.shadowOffsetY = Math.max(3, ch * 0.055);
+            rr(ctx, 0, 0, cw, ch, rad);
+            ctx.fillStyle = opts.fill || "rgba(255,255,255,0.065)";
+            ctx.fill();
+            ctx.shadowColor = "transparent";
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+
+            // Glossy inner gradient + animated sheen sweep
+            ctx.save();
+            rr(ctx, 0, 0, cw, ch, rad);
+            ctx.clip();
+            const ig = ctx.createLinearGradient(0, 0, 0, ch);
+            ig.addColorStop(0, "rgba(255,255,255,0.14)");
+            ig.addColorStop(0.45, "rgba(255,255,255,0.02)");
+            ig.addColorStop(1, "rgba(0,0,0,0.18)");
+            ctx.fillStyle = ig;
+            ctx.fillRect(0, 0, cw, ch);
+            if (opts.sheen !== false) {
+              const sw = cw * 0.32;
+              const sx = -sw + ((t * 0.35 + (opts.sheenOffset || 0)) % 1.9) * (cw + sw);
+              const sg = ctx.createLinearGradient(sx, 0, sx + sw, ch * 0.35);
+              sg.addColorStop(0, "rgba(255,255,255,0)");
+              sg.addColorStop(0.5, "rgba(255,255,255,0.11)");
+              sg.addColorStop(1, "rgba(255,255,255,0)");
+              ctx.fillStyle = sg;
+              ctx.fillRect(sx, 0, sw, ch);
+            }
+            ctx.restore();
+
+            // Crisp border
+            rr(ctx, 0, 0, cw, ch, rad);
+            ctx.lineWidth = lw;
+            ctx.strokeStyle = active ? rgba(acc, 0.85 + 0.15 * pulse) : rgba(acc, 0.30);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          function drawTextLine(ctx, txt, x, y, maxW, fontPx, weight, color, align) {
+            ctx.save();
+            ctx.font = `${weight || 700} ${Math.max(8, Math.round(fontPx))}px system-ui, -apple-system, sans-serif`;
+            ctx.fillStyle = color;
+            ctx.textAlign = align || "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(String(txt || ""), x, y, maxW);
+            ctx.restore();
+          }
+
+          const viz = {
+            counter(ctx, x, y, w, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const from = Number(opts.from || 0);
+              const to = Number(opts.to != null ? opts.to : 100);
+              const dec = Number(opts.decimals || 0);
+              const val = (from + (to - from) * ease.outQuart(p)).toFixed(dec);
+              const txt = `${opts.prefix || ""}${val}${opts.suffix || ""}`;
+              const fs = opts.size || Math.max(16, w * 0.22);
+              drawTextLine(ctx, txt, x, y, w * 0.92, fs, 800, opts.color || c.label, opts.align || "center");
+            },
+            ring(ctx, cx, cy, r, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const val = clamp01(opts.value != null ? opts.value : 0.75) * ease.outQuart(p);
+              const lw = Math.max(3, r * 0.16);
+              const startA = -Math.PI * 0.5;
+              const endA = startA + Math.PI * 2 * val;
+              ctx.save();
+              ctx.lineCap = "round";
+              ctx.lineWidth = lw;
+              ctx.strokeStyle = "rgba(255,255,255,0.12)";
+              ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+              ctx.strokeStyle = opts.color || c.anim;
+              ctx.shadowColor = rgba(opts.color || c.anim, 0.55);
+              ctx.shadowBlur = lw * 1.8;
+              ctx.beginPath(); ctx.arc(cx, cy, r, startA, endA); ctx.stroke();
+              ctx.restore();
+              if (opts.text != null) {
+                drawTextLine(ctx, opts.text, cx, cy, r * 1.6, opts.size || r * 0.44, 800, opts.textColor || c.title, "center");
+              }
+            },
+            bars(ctx, x, y, bw, bh, t, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const items = Array.isArray(opts.items) ? opts.items : [];
+              if (!items.length) return;
+              const maxV = Math.max(1, ...items.map((it) => Number(it.value || it.v || 0)));
+              const gap = bw * 0.06;
+              const colW = (bw - gap * (items.length - 1)) / items.length;
+              items.forEach((it, idx) => {
+                const bp = beat(t, (opts.delay || 0) + idx * 0.12, 0.65, "outBack");
+                const frac = clamp01(Number(it.value || it.v || 0) / maxV) * bp;
+                const hBar = Math.max(2, bh * 0.78 * frac);
+                const bx = x + idx * (colW + gap);
+                const by = y + bh * 0.82 - hBar;
+                ctx.save();
+                const gg = ctx.createLinearGradient(0, by, 0, by + hBar);
+                gg.addColorStop(0, it.color || c.anim);
+                gg.addColorStop(1, rgba(it.color || c.anim, 0.35));
+                rr(ctx, bx, by, colW, hBar, Math.min(colW * 0.3, 8));
+                ctx.fillStyle = gg;
+                ctx.fill();
+                ctx.restore();
+                if (it.label) drawTextLine(ctx, it.label, bx + colW * 0.5, y + bh * 0.93, colW * 1.1, Math.max(8, bh * 0.08), 600, c.label, "center");
+                if (it.valText != null) drawTextLine(ctx, it.valText, bx + colW * 0.5, by - bh * 0.08, colW * 1.2, Math.max(9, bh * 0.085), 700, c.title, "center");
+              });
+            },
+            timeline(ctx, x, y, tw, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const steps = Array.isArray(opts.steps) ? opts.steps : [];
+              if (!steps.length) return;
+              const prog = ease.outCubic(p);
+              ctx.save();
+              ctx.lineWidth = Math.max(2, tw * 0.008);
+              ctx.strokeStyle = "rgba(255,255,255,0.16)";
+              ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + tw, y); ctx.stroke();
+              ctx.strokeStyle = c.anim;
+              ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + tw * prog, y); ctx.stroke();
+              const r = Math.max(4, tw * 0.018);
+              steps.forEach((st, i) => {
+                const frac = steps.length === 1 ? 0.5 : i / (steps.length - 1);
+                const sx = x + tw * frac;
+                const lit = prog >= frac - 0.01;
+                ctx.fillStyle = lit ? c.anim : "rgba(255,255,255,0.22)";
+                ctx.beginPath(); ctx.arc(sx, y, lit ? r * 1.18 : r * 0.85, 0, Math.PI * 2); ctx.fill();
+                drawTextLine(ctx, String(st.label || st), sx, y + r * 3.1, tw / steps.length, Math.max(8, tw * 0.026), 600, lit ? c.title : c.sub, "center");
+              });
+              ctx.restore();
+            },
+            pulse(ctx, cx, cy, r, t, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const col = opts.color || c.anim;
+              ctx.save();
+              for (let k = 0; k < 2; k++) {
+                const ph = (t * 0.9 + k * 0.5) % 1;
+                ctx.strokeStyle = rgba(col, (1 - ph) * 0.65);
+                ctx.lineWidth = Math.max(1.5, r * 0.08);
+                ctx.beginPath(); ctx.arc(cx, cy, r * (0.4 + ph * 0.95), 0, Math.PI * 2); ctx.stroke();
+              }
+              ctx.fillStyle = col;
+              ctx.beginPath(); ctx.arc(cx, cy, Math.max(3, r * 0.24), 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+            },
+          };
+
+          const text = {
+            kicker(ctx, txt, x, y, w, p, opts, pal) {
+              const c = pal || colors(opts);
+              ctx.save();
+              ctx.globalAlpha *= ease.outCubic(p);
+              drawTextLine(ctx, String(txt || "").toUpperCase(), x, y + (1 - ease.outCubic(p)) * 8, w * 0.9, (opts && opts.size) || Math.max(8, w * 0.022), 700, (opts && opts.color) || c.label, (opts && opts.align) || "center");
+              ctx.restore();
+            },
+            headline(ctx, txt, x, y, w, p, opts, pal) {
+              const c = pal || colors(opts);
+              const ep = ease.outQuart(p);
+              ctx.save();
+              ctx.globalAlpha *= ep;
+              drawTextLine(ctx, txt, x, y + (1 - ep) * 14, w * 0.9, (opts && opts.size) || Math.max(14, w * 0.052), 800, (opts && opts.color) || c.title, (opts && opts.align) || "center");
+              ctx.restore();
+            },
+            subtitle(ctx, txt, x, y, w, p, opts, pal) {
+              const c = pal || colors(opts);
+              const ep = ease.outCubic(p);
+              ctx.save();
+              ctx.globalAlpha *= ep;
+              drawTextLine(ctx, txt, x, y + (1 - ep) * 10, w * 0.88, (opts && opts.size) || Math.max(9, w * 0.028), 500, (opts && opts.color) || c.sub, (opts && opts.align) || "center");
+              ctx.restore();
+            },
+            badge(ctx, txt, x, y, w, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const fs = opts.size || Math.max(8, w * 0.024);
+              const bw = Math.max(fs * 3.5, String(txt || "").length * fs * 0.65 + fs * 1.6);
+              const bh = fs * 1.95;
+              const ep = ease.outBack(p);
+              ctx.save();
+              ctx.globalAlpha *= clamp01(p * 1.3);
+              ctx.translate(x, y);
+              ctx.scale(0.85 + 0.15 * ep, 0.85 + 0.15 * ep);
+              rr(ctx, -bw * 0.5, -bh * 0.5, bw, bh, bh * 0.5);
+              ctx.fillStyle = rgba(opts.color || c.anim, 0.18);
+              ctx.fill();
+              ctx.lineWidth = Math.max(1, bh * 0.06);
+              ctx.strokeStyle = rgba(opts.color || c.anim, 0.72);
+              ctx.stroke();
+              drawTextLine(ctx, txt, 0, 0, bw * 0.9, fs, 700, opts.textColor || c.label, "center");
+              ctx.restore();
+            },
+            callout(ctx, x1, y1, x2, y2, txt, w, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const ep = ease.outCubic(p);
+              const ex = x1 + (x2 - x1) * ep;
+              const ey = y1 + (y2 - y1) * ep;
+              ctx.save();
+              ctx.strokeStyle = opts.color || c.anim;
+              ctx.lineWidth = Math.max(1.5, w * 0.004);
+              ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(ex, ey); ctx.stroke();
+              ctx.fillStyle = opts.color || c.anim;
+              ctx.beginPath(); ctx.arc(x1, y1, Math.max(3, w * 0.009), 0, Math.PI * 2); ctx.fill();
+              if (ep > 0.65) {
+                ctx.globalAlpha *= (ep - 0.65) / 0.35;
+                drawTextLine(ctx, txt, x2, y2 - w * 0.025, w * 0.4, Math.max(9, w * 0.026), 700, c.title, x2 >= x1 ? "left" : "right");
+              }
+              ctx.restore();
+            },
+            lowerThird(ctx, x, y, lw, lh, t, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              glass(ctx, x, y, lw, lh, t, { progress: p, active: true, radius: lh * 0.5, accent: c.anim, sheen: true }, c);
+              ctx.save();
+              ctx.globalAlpha *= ease.outCubic(p);
+              drawTextLine(ctx, opts.title || "", x + lw * 0.06, y + lh * (opts.subtitle ? 0.38 : 0.5), lw * 0.62, lh * 0.30, 800, c.title, "left");
+              if (opts.subtitle) drawTextLine(ctx, opts.subtitle, x + lw * 0.06, y + lh * 0.70, lw * 0.62, lh * 0.21, 500, c.sub, "left");
+              if (opts.cta) text.badge(ctx, opts.cta, x + lw * 0.84, y + lh * 0.5, lw, p, { size: lh * 0.23, color: c.anim }, c);
+              ctx.restore();
+            },
+          };
+
+          function renderLayers(ctx, t, dur, w, h, layers, params) {
+            if (!Array.isArray(layers) || !layers.length) return;
+            const pal = colors(params);
+            for (const L of layers) {
+              if (!L || typeof L !== "object") continue;
+              const type = String(L.type || "").toLowerCase();
+              const delay = Number(L.delay || 0);
+              const lDur = Number(L.dur || 0.55);
+              const p = beat(t, delay, lDur, L.ease || "outCubic");
+              if (p <= 0.001 && type !== "bg") continue;
+              const x = (L.x != null ? Number(L.x) : 0.5) * w;
+              const y = (L.y != null ? Number(L.y) : 0.5) * h;
+              const lw = (L.w != null ? Number(L.w) : 0.4) * w;
+              const lh = (L.h != null ? Number(L.h) : 0.28) * h;
+              if (type === "bg") bg(ctx, w, h, t, L, pal);
+              else if (type === "card" || type === "glass") {
+                const isAct = L.active === true || (Number.isFinite(L.activeAt) && t >= L.activeAt && (L.activeEnd == null || t <= L.activeEnd));
+                glass(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, Object.assign({}, L, { progress: p, active: isAct }), pal);
+              } else if (type === "kicker") text.kicker(ctx, L.text, x, y, lw || w, p, L, pal);
+              else if (type === "headline" || type === "title") text.headline(ctx, L.text, x, y, lw || w, p, L, pal);
+              else if (type === "subtitle" || type === "sub") text.subtitle(ctx, L.text, x, y, lw || w, p, L, pal);
+              else if (type === "badge") text.badge(ctx, L.text, x, y, w, p, L, pal);
+              else if (type === "counter") viz.counter(ctx, x, y, lw, p, L, pal);
+              else if (type === "ring" || type === "gauge") viz.ring(ctx, x, y, (L.r != null ? Number(L.r) : 0.14) * Math.min(w, h), p, L, pal);
+              else if (type === "bars") viz.bars(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, L, pal);
+              else if (type === "timeline") viz.timeline(ctx, x - lw * 0.5, y, lw, p, L, pal);
+              else if (type === "pulse") viz.pulse(ctx, x, y, (L.r != null ? Number(L.r) : 0.08) * Math.min(w, h), t, L, pal);
+              else if (type === "callout") text.callout(ctx, x, y, (L.x2 != null ? Number(L.x2) : 0.65) * w, (L.y2 != null ? Number(L.y2) : 0.35) * h, L.text || "", w, p, L, pal);
+              else if (type === "lowerthird") text.lowerThird(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, p, L, pal);
+            }
+          }
+
+          return { ease, beat, rgba, colors, rr, bg, glass, viz, text, renderLayers };
+        })();
+        window.MGKit = MGKit;
+
         function normalizeItem(g, idx) {
           const st = Math.max(0, Number(g.start) || 0);
           const en = Number(g.end) > st ? Number(g.end) : st + 3;
@@ -76,7 +489,7 @@
             allowDuplicate: Boolean(g.allowDuplicate),
             assets: Array.isArray(g.assets) ? g.assets : [],
             params: (() => {
-              const _meta = new Set(["id", "sceneId", "name", "technique", "layer", "zIndex", "start", "end", "isFullScreen", "x", "y", "anchorX", "anchorY", "scale", "opacity", "allowDuplicate", "assets", "params", "customCanvasJs", "anchorWord", "endAnchorWord", "synthId", "transition", "_origFraming", "assetAdjust"]);
+              const _meta = new Set(["id", "sceneId", "name", "technique", "layer", "zIndex", "start", "end", "isFullScreen", "x", "y", "anchorX", "anchorY", "scale", "opacity", "allowDuplicate", "assets", "params", "customCanvasJs", "layers", "anchorWord", "endAnchorWord", "synthId", "transition", "_origFraming", "assetAdjust"]);
               const _merged = {};
               Object.keys(g).forEach((k) => {
                 if (!_meta.has(k) && g[k] !== undefined) _merged[k] = g[k];
@@ -84,6 +497,7 @@
               if (g.params && typeof g.params === "object") Object.assign(_merged, g.params);
               return _merged;
             })(),
+            layers: Array.isArray(g.layers) ? g.layers : (g.params && Array.isArray(g.params.layers) ? g.params.layers : null),
             customCanvasJs: typeof g.customCanvasJs === "string" ? g.customCanvasJs : "",
           };
         }
@@ -124,7 +538,7 @@
           }
           try {
             const adapted = buildAutoAdaptedCode(code, swapMode);
-            const fn = new Function("ctx", "t", "dur", "w", "h", "params", adapted);
+            const fn = new Function("ctx", "t", "dur", "w", "h", "params", "MGKit", adapted);
             if (dyn.errors) delete dyn.errors[item.id];
             dyn.compiled.set(item.id, { code: cacheKey, fn });
             return fn;
@@ -318,11 +732,16 @@
                 effParams._gfxStart = Number(item.start) || 0;
                 effParams._gfxEnd = Number(item.end) || (effParams._gfxStart + dur);
               }
-              const fn = compileCanvasFn(item);
-              if (fn) {
-                fn(ctx, localT, dur, vw, vh, effParams);
+              const _layers = Array.isArray(item.layers) ? item.layers : (effParams && Array.isArray(effParams.layers) ? effParams.layers : null);
+              if (_layers && _layers.length) {
+                MGKit.renderLayers(ctx, localT, dur, vw, vh, _layers, effParams);
               } else {
-                renderFallback(ctx, vw, vh, effParams);
+                const fn = compileCanvasFn(item);
+                if (fn) {
+                  fn(ctx, localT, dur, vw, vh, effParams, MGKit);
+                } else {
+                  renderFallback(ctx, vw, vh, effParams);
+                }
               }
             } catch (err) {
               console.warn("DynamicEngine render error:", item.id, err);
