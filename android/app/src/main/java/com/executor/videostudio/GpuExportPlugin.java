@@ -1012,6 +1012,7 @@ public class GpuExportPlugin extends Plugin {
                     GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, arBlendFbo[bi]);
                     if (GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) {
                         arBlendFbo[0] = 0; arBlendFbo[1] = 0;
+                        break;
                     }
                 }
                 if (fps > 32 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
@@ -1029,12 +1030,11 @@ public class GpuExportPlugin extends Plugin {
                             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
                             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
                             rifeEnabled = true;
-                            Log.i(TAG, "RIFE v4.6 active for " + fps + "fps export (vulkan=" + RifeEngine.isVulkanActive() + ")");
+                            android.util.Log.i("GpuExportPlugin", "RIFE v4.6 active for " + fps + "fps export (vulkan=" + RifeEngine.isVulkanActive() + ")");
                         }
                     } catch (Throwable rt) {
-                        Log.w(TAG, "RIFE init fallback to GLSL optical flow: " + rt.getMessage());
+                        android.util.Log.w("GpuExportPlugin", "RIFE init fallback to GLSL optical flow: " + rt.getMessage());
                         rifeEnabled = false;
-                        break;
                     }
                 }
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
