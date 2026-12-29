@@ -432,6 +432,9 @@ public class GpuExportPlugin extends Plugin {
         long lastPtsUs = -1;
         final Object sync = new Object();
         boolean avail = false;
+        int staleFrameCount = 0;
+        android.os.HandlerThread frameThread = null;
+        android.os.Handler frameHandler = null;
         final float[] stMatrix = new float[16];
 
         void open(android.content.Context ctx, String path) throws Exception {
@@ -446,9 +449,12 @@ public class GpuExportPlugin extends Plugin {
             GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
 
             st = new SurfaceTexture(texId);
+            frameThread = new android.os.HandlerThread("GpuFrameAvail");
+            frameThread.start();
+            frameHandler = new android.os.Handler(frameThread.getLooper());
             st.setOnFrameAvailableListener(s -> {
                 synchronized (sync) { avail = true; sync.notifyAll(); }
-            });
+            }, frameHandler);
             surf = new Surface(st);
 
             extractor = new MediaExtractor();
@@ -547,7 +553,8 @@ public class GpuExportPlugin extends Plugin {
                                 st.getTransformMatrix(stMatrix);
                                 lastPtsUs = info.presentationTimeUs;
                             } else {
-                                android.util.Log.w("GpuExport", "SurfaceTexture frame timeout after retry at pts=" + info.presentationTimeUs);
+                                staleFrameCount++;
+                                android.util.Log.w("GpuExport", "SurfaceTexture frame timeout (#" + staleFrameCount + ") at pts=" + info.presentationTimeUs);
                             }
                             break;
                         } else {
@@ -569,6 +576,7 @@ public class GpuExportPlugin extends Plugin {
             if (extractor != null) { try { extractor.release(); } catch (Exception ignored) {} extractor = null; }
             if (surf != null) { try { surf.release(); } catch (Exception ignored) {} surf = null; }
             if (st != null) { try { st.release(); } catch (Exception ignored) {} st = null; }
+            if (frameThread != null) { try { frameThread.quitSafely(); } catch (Exception ignored) {} frameThread = null; frameHandler = null; }
             if (texId != 0) { try { GLES20.glDeleteTextures(1, new int[]{texId}, 0); } catch (Exception ignored) {} texId = 0; }
         }
     }
@@ -905,6 +913,8 @@ public class GpuExportPlugin extends Plugin {
         int[] freezeFboArr = new int[1];
         int[] arBlendFbo = new int[2];
         boolean rifeEnabled = false;
+        int rifeConsecFails = 0;
+        String activeEngine = (fps > 32) ? "GLSL-OF" : "DIRECT-30";
         int[] rifeTexArr = new int[1];
         java.nio.ByteBuffer[] rifeFrameBufs = new java.nio.ByteBuffer[2];
         java.nio.ByteBuffer rifeOutBuf = null;
@@ -970,6 +980,7 @@ public class GpuExportPlugin extends Plugin {
 
                 int progOes = buildProgram(VS_OES, FS_OES);
                 int prog2d = buildProgram(VS_2D, FS_2D);
+                int progRaw2d = buildProgram(VS_BLEND, FS_2D);
                 int progBlend = buildProgram(VS_BLEND, FS_BLEND);
                 int progImg = buildProgram(VS_IMG, FS_IMG);
                 int progTrans = buildProgram(VS_TRANS, FS_TRANS);
@@ -1030,7 +1041,8 @@ public class GpuExportPlugin extends Plugin {
                             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
                             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
                             rifeEnabled = true;
-                            android.util.Log.i("GpuExportPlugin", "RIFE v4.6 active for " + fps + "fps export (vulkan=" + RifeEngine.isVulkanActive() + ")");
+                            activeEngine = RifeEngine.isVulkanActive() ? "RIFE-VK" : "RIFE-CPU";
+                            android.util.Log.i("GpuExportPlugin", "RIFE v4.6 active for " + fps + "fps export (" + activeEngine + ")");
                         }
                     } catch (Throwable rt) {
                         android.util.Log.w("GpuExportPlugin", "RIFE init fallback to GLSL optical flow: " + rt.getMessage());
@@ -1291,7 +1303,7 @@ public class GpuExportPlugin extends Plugin {
                         arDec.runGuard = activeRunId; arDec.boundRunId = myRunId;
                         arDec.frameUs = Math.max(8_000L, Math.round(1_000_000.0 / Math.max(1, fps)));
                         arDec.decodeTo(arTargetUs);
-                        if (!inGapSeg && arDec.lastPtsUs >= 0 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
+                        if (fps > 32 && !inGapSeg && arDec.lastPtsUs >= 0 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
                             if (activeClip != arLastBlendClip) {
                                 arPrevPtsUs = -1L;
                                 arCurrPtsUs = -1L;
@@ -1937,12 +1949,17 @@ public class GpuExportPlugin extends Plugin {
                                         rifeOutBuf.position(0);
                                         rifeOk = RifeEngine.interpolate(rifeFrameBufs[1 - arCurrSlot], rifeFrameBufs[arCurrSlot], rifeOutBuf, w, h, (float) bAlpha);
                                         if (rifeOk) {
+                                            rifeConsecFails = 0;
                                             rifeOutBuf.position(0);
                                             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, rifeTexArr[0]);
                                             GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, rifeOutBuf);
-                                            draw2dOverlay(prog2d, fb, rifeTexArr[0]);
+                                            draw2dOverlay(progRaw2d, fb, rifeTexArr[0]);
                                         } else {
-                                            rifeEnabled = false;
+                                            rifeConsecFails++;
+                                            if (rifeConsecFails >= 5) {
+                                                rifeEnabled = false;
+                                                activeEngine = "GLSL-OF";
+                                            }
                                         }
                                     }
                                     if (!rifeOk) {
@@ -2093,6 +2110,8 @@ public class GpuExportPlugin extends Plugin {
                         prog.put("stage", "gpu-frame-loop");
                         prog.put("frame", fIdx + 1);
                         prog.put("total", totalFrames);
+                        prog.put("engine", activeEngine);
+                        prog.put("stale", arDec.staleFrameCount);
                         prog.put("pct", Math.min(99, (int) Math.round(((fIdx + 1) * 100.0) / totalFrames)));
                         notifyListeners("exportProgress", prog);
                     }
