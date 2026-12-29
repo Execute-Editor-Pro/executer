@@ -195,7 +195,8 @@
             }
             const path = (typeof b.resolveArollPath === "function") ? await b.resolveArollPath() : b.get().arollPath;
             if (!path) {
-              b.notify("Pehle A-Roll video load karein.", "warn");
+              const hasLoaded = (typeof b.hasLoadedAroll === "function") && b.hasLoadedAroll();
+              b.notify(hasLoaded ? "A-Roll loaded hai, par Whisper ke liye native file path nahi mila — A-Roll dubara pick karein." : "Pehle A-Roll video load karein.", "warn");
               return;
             }
             exBtn.disabled = true;

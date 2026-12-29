@@ -483,33 +483,65 @@
           if (typeof scheduleMaterialCardRefresh === "function") scheduleMaterialCardRefresh();
         };
         window.__whisperStateBridge = {
+          hasLoadedAroll() {
+            const mv = (typeof mainVideo !== "undefined" && mainVideo) ? mainVideo : document.getElementById("mainVideo");
+            return Boolean(state.arollPath || state.arollNativeUri || state.arollRelPath || state.arollFile || state.videoUrl || (mv && (mv.currentSrc || mv.src)));
+          },
           get() {
+            const raw = String(state.arollPath || state.arollNativeUri || "");
             return {
               words: Array.isArray(state.whisperWords) ? state.whisperWords : [],
               includeInPrompt: Boolean(state.includeWhisperInPrompt),
               mode: state.tsSourceMode || "gemini",
-              arollPath: String(state.arollPath || state.arollNativeUri || "").replace(/^file:\/\//, "")
+              arollPath: raw.startsWith("content://") ? raw : raw.replace(/^file:\/\//, "")
             };
           },
           async resolveArollPath() {
             try {
               if (state._arollSavingPromise) await state._arollSavingPromise;
             } catch {}
-            const direct = String(state.arollPath || state.arollNativeUri || "").replace(/^file:\/\//, "");
+            const normPath = (p) => {
+              const s = String(p || "").trim();
+              if (!s) return "";
+              return s.startsWith("content://") ? s : s.replace(/^file:\/\//, "");
+            };
+            const direct = normPath(state.arollPath || state.arollNativeUri || "");
             if (direct) return direct;
             const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
             if (state.arollRelPath && fs && typeof fs.getUri === "function") {
-              for (const dir of ["DOCUMENTS", "DATA"]) {
+              for (const dir of ["DOCUMENTS", "DATA", "CACHE"]) {
                 try {
                   const u = await fs.getUri({ path: state.arollRelPath, directory: dir });
-                  const resolved = String((u && u.uri) || "").replace(/^file:\/\//, "");
+                  const resolved = normPath(u && u.uri);
                   if (resolved) {
                     state.arollNativeUri = u.uri;
+                    state.arollPath = u.uri;
                     return resolved;
                   }
                 } catch {}
               }
             }
+            // Fallback: if A-Roll is loaded as a Blob/File (e.g. HTML picker), write to CACHE once
+            if (state.arollFile && fs && typeof fs.writeFile === "function" && typeof fs.getUri === "function") {
+              try {
+                const tmpRel = "whisper_aroll_tmp.mp4";
+                if (typeof writeNativeDocFile === "function") {
+                  await writeNativeDocFile(tmpRel, state.arollFile, false, "CACHE");
+                }
+                const u = await fs.getUri({ path: tmpRel, directory: "CACHE" });
+                const resolved = normPath(u && u.uri);
+                if (resolved) {
+                  state.arollNativeUri = u.uri;
+                  state.arollPath = u.uri;
+                  return resolved;
+                }
+              } catch {}
+            }
+            // Last-resort: if mainVideo uses a file:// URL, return its real path
+            const mv = (typeof mainVideo !== "undefined" && mainVideo) ? mainVideo : document.getElementById("mainVideo");
+            const mvSrc = String((mv && (mv.currentSrc || mv.src)) || state.videoUrl || "");
+            if (mvSrc.startsWith("file://")) return normPath(mvSrc);
+            if (mvSrc.startsWith("content://")) return mvSrc;
             return "";
           },
           setWords(words) {
@@ -1096,6 +1128,7 @@ ${styleCnt > 1 ? `{
           state.musicName = "";
           state.arollRelPath = "";
           state.arollNativeUri = "";
+          state.arollPath = "";
           state.undoStack = [];
           state.redoStack = [];
           if (recipeInput) recipeInput.value = "";
@@ -2380,6 +2413,7 @@ ${styleCnt > 1 ? `{
             if (res && res.uri) {
               state.arollRelPath = rel;
               state.arollNativeUri = res.uri;
+              state.arollPath = res.uri;
               if (window.Capacitor && window.Capacitor.convertFileSrc && mainVideo) {
                 const diskUrl = window.Capacitor.convertFileSrc(res.uri);
                 if (diskUrl && state.videoUrl !== diskUrl && (!state.videoUrl || state.videoUrl.startsWith("blob:") || mainVideo.readyState < 1)) {
@@ -2646,7 +2680,7 @@ ${styleCnt > 1 ? `{
             localStorage.setItem("executorActiveProjectId", targetPid);
             if (state.arollRelPath) {
               const arRes = await resolveNativeDocUrl(state.arollRelPath);
-              if (arRes) state.arollNativeUri = arRes.uri;
+              if (arRes) { state.arollNativeUri = arRes.uri; state.arollPath = arRes.uri; }
             }
             state.brollFiles.forEach((bf) => {
               if (bf.nativeRelPath && bf.nativeRelPath.startsWith(oldPrefix)) {
@@ -2740,6 +2774,7 @@ ${styleCnt > 1 ? `{
                 showToast("Saved A-Roll video storage mein nahi mili — please reload video.");
               } else {
                 state.arollNativeUri = arRes.uri;
+                state.arollPath = arRes.uri;
                 state.videoUrl = arRes.webUrl;
                 emptyState.classList.add("hidden");
                 let arBlobFallbackDone = false;
