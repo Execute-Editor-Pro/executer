@@ -3,6 +3,7 @@ apply plugin: 'com.android.application'
 android {
     namespace "com.executor.videostudio"
     compileSdk rootProject.ext.compileSdkVersion
+    ndkVersion "30.0.16248370"
 
     defaultConfig {
         applicationId "com.executor.videostudio"
