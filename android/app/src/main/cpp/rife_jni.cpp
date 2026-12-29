@@ -66,6 +66,29 @@ static void ncnnRgbNormToRgba(const ncnn::Mat& src, unsigned char* dst, int w, i
     }
 }
 
+static bool loadNet(AAssetManager* mgr, const std::string& paramPath, const std::string& binPath, bool useVk, ncnn::Net** outNet) {
+    ncnn::Net* net = new ncnn::Net();
+    net->opt.use_fp16_packed = true;
+    net->opt.use_fp16_storage = true;
+    net->opt.use_fp16_arithmetic = true;
+    net->opt.lightmode = true;
+    net->opt.num_threads = 4;
+    net->opt.use_vulkan_compute = useVk;
+
+    if (net->load_param(mgr, paramPath.c_str()) != 0) {
+        LOGE("Failed to load RIFE param (vulkan=%d): %s", useVk ? 1 : 0, paramPath.c_str());
+        delete net;
+        return false;
+    }
+    if (net->load_model(mgr, binPath.c_str()) != 0) {
+        LOGE("Failed to load RIFE bin (vulkan=%d): %s", useVk ? 1 : 0, binPath.c_str());
+        delete net;
+        return false;
+    }
+    *outNet = net;
+    return true;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_executor_videostudio_RifeEngine_nativeInit(
         JNIEnv* env, jclass /*clazz*/,
@@ -87,25 +110,18 @@ Java_com_executor_videostudio_RifeEngine_nativeInit(
     std::string paramPath = modelDir + "/flownet.param";
     std::string binPath   = modelDir + "/flownet.bin";
 
-    ncnn::Net* net = new ncnn::Net();
-    net->opt.use_fp16_packed = true;
-    net->opt.use_fp16_storage = true;
-    net->opt.use_fp16_arithmetic = true;
-    net->opt.lightmode = true;
-    net->opt.num_threads = 4;
-
     bool useVk = (wantVulkan == JNI_TRUE) && (ncnn::get_gpu_count() > 0);
-    net->opt.use_vulkan_compute = useVk;
-
-    if (net->load_param(mgr, paramPath.c_str()) != 0) {
-        LOGE("Failed to load RIFE param: %s", paramPath.c_str());
-        delete net;
-        return JNI_FALSE;
-    }
-    if (net->load_model(mgr, binPath.c_str()) != 0) {
-        LOGE("Failed to load RIFE bin: %s", binPath.c_str());
-        delete net;
-        return JNI_FALSE;
+    ncnn::Net* net = nullptr;
+    if (!loadNet(mgr, paramPath, binPath, useVk, &net)) {
+        if (useVk) {
+            LOGI("Retrying RIFE init on CPU fallback");
+            useVk = false;
+            if (!loadNet(mgr, paramPath, binPath, false, &net)) {
+                return JNI_FALSE;
+            }
+        } else {
+            return JNI_FALSE;
+        }
     }
 
     g_rife = net;
@@ -127,25 +143,29 @@ Java_com_executor_videostudio_RifeEngine_nativeInterpolateRgba(
     unsigned char* dst = static_cast<unsigned char*>(env->GetDirectBufferAddress(outBuf));
     if (!src0 || !src1 || !dst) return JNI_FALSE;
 
-    // RIFE v4.6 requires spatial dims divisible by 32
+    // RIFE v4.6 requires spatial dims divisible by 32 (1/8 interp + stride-2 conv)
     const int padW = ((w + 31) / 32) * 32;
     const int padH = ((h + 31) / 32) * 32;
 
-    ncnn::Mat in0, in1, inTime(1, 1, 1);
+    ncnn::Mat in0, in1, in2;
     rgbaToNcnnRgbNorm(src0, w, h, padW, padH, in0);
     rgbaToNcnnRgbNorm(src1, w, h, padW, padH, in1);
-    ((float*)inTime.data)[0] = std::max(0.0f, std::min(1.0f, (float)timestep));
+
+    // Verified from flownet.param: Concat cat_0 joins in0(3ch) + in1(3ch) + in2(1ch) = 7ch
+    in2.create(padW, padH, 1);
+    const float tClamped = std::max(0.0f, std::min(1.0f, (float)timestep));
+    in2.fill(tClamped);
 
     ncnn::Extractor ex = g_rife->create_extractor();
     ex.set_light_mode(true);
-    ex.input("input0", in0);
-    ex.input("input1", in1);
-    ex.input("timestep", inTime);
+    ex.input("in0", in0);
+    ex.input("in1", in1);
+    ex.input("in2", in2);
 
     ncnn::Mat out;
-    int rc = ex.extract("output", out);
+    int rc = ex.extract("out0", out);
     if (rc != 0 || out.empty() || out.c < 3) {
-        LOGE("RIFE extract failed (rc=%d)", rc);
+        LOGE("RIFE extract failed (rc=%d, w=%d, h=%d, c=%d)", rc, out.w, out.h, out.c);
         return JNI_FALSE;
     }
 
