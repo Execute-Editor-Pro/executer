@@ -2793,6 +2793,25 @@ ${styleCnt > 1 ? `{
                 const tryArBlobFallback = async () => {
                   if (arBlobFallbackDone || (mainVideo.readyState >= 1 && !mainVideo.error && mainVideo.duration > 0)) { clearFallbackFlag(); return; }
                   arBlobFallbackDone = true;
+                  // 1) Preferred native content:// -> cacheDir/file:// bridge (zero WebView fetch error)
+                  try {
+                    const gp = (typeof getGpuExportPlugin === "function") ? getGpuExportPlugin() : null;
+                    const rawUri = String(arRes.uri || d.arollNativeUri || "");
+                    if (gp && typeof gp.resolvePlayableVideo === "function" && rawUri.startsWith("content://")) {
+                      const pv = await gp.resolvePlayableVideo({ uri: rawUri });
+                      if (pv && pv.uri && window.Capacitor && typeof window.Capacitor.convertFileSrc === "function") {
+                        const fileWebUrl = window.Capacitor.convertFileSrc(pv.uri);
+                        state.arollPath = pv.uri;
+                        state.videoUrl = fileWebUrl;
+                        mainVideo.src = fileWebUrl;
+                        mainVideo.load();
+                        setTimeout(clearFallbackFlag, 2000);
+                        return;
+                      }
+                    }
+                  } catch (nativeErr) {
+                    console.warn("resolvePlayableVideo fallback:", nativeErr);
+                  }
                   try {
                     const resp = await fetch(arRes.webUrl);
                     if (!resp.ok) {
