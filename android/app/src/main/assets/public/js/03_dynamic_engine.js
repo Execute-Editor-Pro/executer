@@ -171,6 +171,16 @@
               });
               eff.bg = ov.bgColor;
             }
+            if (ov.titleColor) eff.titleColor = ov.titleColor;
+            if (ov.subtitleColor) eff.subtitleColor = ov.subtitleColor;
+            if (ov.labelColor) eff.labelColor = ov.labelColor;
+            if (ov.animColor) {
+              eff.animColor = ov.animColor;
+              eff.accent = ov.animColor;
+              ["accentColor", "primary", "primaryColor", "highlight", "barColor", "strokeColor"].forEach((k) => {
+                if (k in eff) eff[k] = ov.animColor;
+              });
+            }
           }
           if (Array.isArray(item.assets) && item.assets.length) {
             const assetObj = {};
@@ -242,19 +252,55 @@
             const safeMaxW = Math.max(24, vw * 0.88);
             const origFillText = ctx.fillText.bind(ctx);
             const origFillRect = ctx.fillRect.bind(ctx);
+            const origStroke = ctx.stroke.bind(ctx);
             const _ovTextClr = (ov && ov.textColor) ? String(ov.textColor) : "";
+            const _ovTitleClr = (ov && ov.titleColor) ? String(ov.titleColor) : "";
+            const _ovSubClr = (ov && ov.subtitleColor) ? String(ov.subtitleColor) : "";
+            const _ovLabelClr = (ov && ov.labelColor) ? String(ov.labelColor) : "";
+            const _ovAnimClr = (ov && ov.animColor) ? String(ov.animColor) : "";
             const _ovBgClr = (ov && ov.bgColor) ? String(ov.bgColor) : "";
+            const _titleHint = String(effParams.title || effParams.headline || effParams.heading || "").trim().toLowerCase();
+            const _subHint = String(effParams.subtitle || effParams.sub || effParams.subhead || effParams.doseNote || effParams.kicker || "").trim().toLowerCase();
+            const _lblHint = String(effParams.label || effParams.brand || "").trim().toLowerCase();
+            const _parseFontPx = (fStr) => {
+              const mm = String(fStr || "").match(/([0-9]+(?:\.[0-9]+)?)px/i);
+              return mm ? parseFloat(mm[1]) : 14;
+            };
+            const _pickRoleColor = (txt, y) => {
+              if (!_ovTitleClr && !_ovSubClr && !_ovLabelClr) return _ovTextClr;
+              const s = String(txt || "").trim().toLowerCase();
+              if (_titleHint && s && (s === _titleHint || _titleHint.includes(s) && s.length >= 3)) return _ovTitleClr || _ovTextClr;
+              if (_subHint && s && (s === _subHint || _subHint.includes(s) && s.length >= 3)) return _ovSubClr || _ovTextClr;
+              if (_lblHint && s && (s === _lblHint || _lblHint.includes(s) && s.length >= 3)) return _ovLabelClr || _ovTextClr;
+              const px = _parseFontPx(ctx.font);
+              const relPx = px / Math.max(120, Math.min(vw, vh));
+              const isBold = /\b(600|700|800|900|bold)\b/i.test(String(ctx.font || ""));
+              if ((relPx >= 0.072 || (isBold && y <= vh * 0.34)) && _ovTitleClr) return _ovTitleClr;
+              if (relPx <= 0.048 && _ovLabelClr) return _ovLabelClr;
+              if (_ovSubClr) return _ovSubClr;
+              return _ovLabelClr || _ovTitleClr || _ovTextClr;
+            };
             ctx.fillText = function (txt, x, y, maxW) {
               const mw = (typeof maxW === "number" && maxW > 0) ? Math.min(maxW, safeMaxW) : safeMaxW;
-              if (_ovTextClr) {
+              const _roleClr = _pickRoleColor(txt, y);
+              if (_roleClr) {
                 const _prevFs = ctx.fillStyle;
-                ctx.fillStyle = _ovTextClr;
+                ctx.fillStyle = _roleClr;
                 const _res = origFillText(txt, x, y, mw);
                 ctx.fillStyle = _prevFs;
                 return _res;
               }
               return origFillText(txt, x, y, mw);
             };
+            if (_ovAnimClr) {
+              ctx.stroke = function () {
+                const _prevSs = ctx.strokeStyle;
+                ctx.strokeStyle = _ovAnimClr;
+                const _res = origStroke.apply(ctx, arguments);
+                ctx.strokeStyle = _prevSs;
+                return _res;
+              };
+            }
             if (_ovBgClr) {
               ctx.fillRect = function (rx, ry, rw, rh) {
                 if (rw >= vw * 0.85 && rh >= vh * 0.85) {
@@ -284,6 +330,7 @@
             } finally {
               ctx.fillText = origFillText;
               ctx.fillRect = origFillRect;
+              ctx.stroke = origStroke;
               ctx.restore();
             }
           }
@@ -440,11 +487,17 @@
           _refreshDynPreview(nextS);
           if (typeof showToast === "function") showToast(reset ? "Timing reset to original ✓" : `GFX shifted to ${nextS.toFixed(2)}s–${nextE.toFixed(2)}s ✓`);
         };
-        wire("dynShiftM05", "click", () => _shiftSelectedGfx(-0.5, false));
-        wire("dynShiftM01", "click", () => _shiftSelectedGfx(-0.1, false));
-        wire("dynShiftP01", "click", () => _shiftSelectedGfx(0.1, false));
-        wire("dynShiftP05", "click", () => _shiftSelectedGfx(0.5, false));
-        wire("dynShiftRst", "click", () => _shiftSelectedGfx(0, true));
+        document.addEventListener("click", (ev) => {
+          const btn = ev.target && ev.target.closest ? ev.target.closest("#dynShiftM05,#dynShiftM01,#dynShiftP01,#dynShiftP05,#dynShiftRst") : null;
+          if (!btn) return;
+          ev.preventDefault();
+          const id = btn.id;
+          if (id === "dynShiftM05") _shiftSelectedGfx(-0.5, false);
+          else if (id === "dynShiftM01") _shiftSelectedGfx(-0.1, false);
+          else if (id === "dynShiftP01") _shiftSelectedGfx(0.1, false);
+          else if (id === "dynShiftP05") _shiftSelectedGfx(0.5, false);
+          else if (id === "dynShiftRst") _shiftSelectedGfx(0, true);
+        });
         wire("dynSwapArgsBtn", "click", () => {
           const it = getSelectedItem();
           if (!it) return;
@@ -473,6 +526,7 @@
           renderAt,
           saveState: saveDynState,
           loadState: loadDynState,
+          syncInspectorFields: syncInspectorFields,
           registerAsset: (key, imgEl) => { if (key && imgEl) dyn.assetMap[key] = imgEl; },
         };
       })();

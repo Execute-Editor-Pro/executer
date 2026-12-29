@@ -45,11 +45,14 @@
           try { if (typeof scheduleAutosave === "function") scheduleAutosave(); } catch {}
           if (typeof showToast === "function") showToast(`Sync ${d > 0 ? "+" : ""}${d.toFixed(1)}s applied (${moved} cues, net ${state.syncOffsetSec > 0 ? "+" : ""}${state.syncOffsetSec.toFixed(1)}s)`);
         };
-        document.querySelectorAll("[data-sync-nudge]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const val = parseFloat(btn.getAttribute("data-sync-nudge"));
-            if (Number.isFinite(val)) window.nudgeAllVisualCues(val);
-          });
+        document.addEventListener("click", (ev) => {
+          const btn = ev.target && ev.target.closest ? ev.target.closest("[data-sync-nudge]") : null;
+          if (!btn) return;
+          const val = parseFloat(btn.getAttribute("data-sync-nudge"));
+          if (Number.isFinite(val)) {
+            ev.preventDefault();
+            window.nudgeAllVisualCues(val);
+          }
         });
       })();
     
