@@ -12221,6 +12221,10 @@ ${styleCnt > 1 ? `{
             }
 
             let progListener = null;
+            let liveOvListener = null;
+            let liveOvActive = false;
+            let liveOvPort = 0;
+            let savedTopBarForOv = null;
             try {
               exportStatus.textContent = "Preparing Phone GPU Export...";
               exportProgress.style.width = "6%";
@@ -12533,7 +12537,7 @@ ${styleCnt > 1 ? `{
                 }
                 return keptClips[keptClips.length - 1].end - 0.005;
               };
-              const savedTopBar = state.topProgBar;
+              savedTopBarForOv = state.topProgBar;
               state.topProgBar = false;
               const _ovDedupCvs = document.createElement("canvas");
               _ovDedupCvs.width = 48; _ovDedupCvs.height = 27;
@@ -12554,7 +12558,61 @@ ${styleCnt > 1 ? `{
                 }
                 return ((h1 >>> 0).toString(16)) + "_" + ((h2 >>> 0).toString(16));
               };
+              const _buildOvPipClip = (fullPipImg) => fullPipImg ? {
+                pipBoxScale: Number(fullPipImg.pipBoxScale || 1),
+                pipInnerZoom: Number(fullPipImg.pipInnerZoom != null ? fullPipImg.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1.0)),
+                pipInnerX: typeof fullPipImg.pipInnerX === "number" ? fullPipImg.pipInnerX : 0.5,
+                pipInnerY: typeof fullPipImg.pipInnerY === "number" ? fullPipImg.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.22),
+                pipX: typeof fullPipImg.pipX === "number" ? fullPipImg.pipX : (h > w ? (1 - 0.08 - (0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1)))) * 0.5) : -1),
+                pipY: typeof fullPipImg.pipY === "number" ? fullPipImg.pipY : (h > w ? (0.095 + Math.min(0.32 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))), (fullPipImg.layout === "pip-circle" || fullPipImg.pipShape === "circle") ? (w * 0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))) / h) : ((w * 0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))) * 1.18) / h)) * 0.5) : -1),
+                xPct: typeof fullPipImg.xPct === "number" ? fullPipImg.xPct : 0.5,
+                yPct: typeof fullPipImg.yPct === "number" ? fullPipImg.yPct : 0.5,
+                manualPos: Boolean(fullPipImg.manualPos || fullPipImg.manualPipPos),
+                manualPip: Boolean(fullPipImg.manualPip || fullPipImg.manualPipPos),
+                manualPipAt: Number(fullPipImg.manualPipAt || 0),
+                pipBorderColor: fullPipImg.pipBorderColor || "",
+                pipBorderWidth: fullPipImg.pipBorderWidth != null ? Number(fullPipImg.pipBorderWidth) : -1,
+                isCircle: fullPipImg.layout === "pip-circle" || fullPipImg.pipShape === "circle",
+              } : null;
+              const _renderOvCanvasAt = (tSec) => {
+                const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const hh = getBrollTransHalf(x); return tSec >= x.start - hh && tSec <= x.end + hh && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
+                const activePops = state.popupCues.filter((x) => tSec >= x.start && tSec <= x.end);
+                const activeCaps = (state.captionCues || []).filter((c) => tSec >= c.start && tSec <= c.end);
+                const activeGfx = _dgxItems.filter((gx) => gx && tSec >= (Number(gx.start) || 0) && tSec <= (Number(gx.end) || 0));
+                if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) return false;
+                ovCtx.clearRect(0, 0, w, h);
+                activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, tSec));
+                if (window.CinematicFX && typeof window.CinematicFX.renderAt === "function") {
+                  window.CinematicFX.renderAt(ovCtx, 0, 0, w, h, tSec);
+                }
+                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, tSec, "bg");
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, tSec, "anim");
+                }
+                drawPopups(ovCtx, 0, 0, w, h, tSec);
+                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, tSec, "text");
+                }
+                drawBrandAndFinish(ovCtx, 0, 0, w, h, tSec);
+                return true;
+              };
+
+              // Pillar 2: Probe Zero-PNG loopback overlay stream
+              if (typeof gpuPlug.openOverlayStream === "function") {
+                try {
+                  const sr = await gpuPlug.openOverlayStream({ width: w, height: h });
+                  if (sr && sr.port > 0) {
+                    const pingRes = await fetch(`http://127.0.0.1:${sr.port}/ping`, { method: "GET" });
+                    if (pingRes && pingRes.ok) {
+                      liveOvPort = sr.port;
+                      liveOvActive = true;
+                    }
+                  }
+                } catch {}
+              }
+
               let _dedupSkipped = 0;
+              let _liveSentHash = "";
               for (let si = 0; si < pts.length - 1; si++) {
                 if (state.abortFlag) break;
                 const s = (overlaysList.length && Math.abs(pts[si] - overlaysList[overlaysList.length - 1].end) < 0.002)
@@ -12563,27 +12621,12 @@ ${styleCnt > 1 ? `{
                 const e = pts[si + 1];
                 if (e - s <= 0.001) continue;
                 const midSrcT = mapOutToSrcSimple(s + Math.min(0.004, (e - s) * 0.25));
-                const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
+                const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const hh = getBrollTransHalf(x); return midSrcT >= x.start - hh && midSrcT <= x.end + hh && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
                 const activeGfx = _dgxItems.filter((gx) => gx && midSrcT >= (Number(gx.start) || 0) && midSrcT <= (Number(gx.end) || 0));
                 if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
 
-                exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
-                ovCtx.clearRect(0, 0, w, h);
-                activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midSrcT));
-                if (window.CinematicFX && typeof window.CinematicFX.renderAt === "function") {
-                  window.CinematicFX.renderAt(ovCtx, 0, 0, w, h, midSrcT);
-                }
-                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
-                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "bg");
-                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "anim");
-                }
-                drawPopups(ovCtx, 0, 0, w, h, midSrcT);
-                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
-                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "text");
-                }
-                drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
                 const splitImg = activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
                 const fullPipImg = activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
                 const arLayout = splitImg ? splitImg.layout : (fullPipImg ? "pip-aroll" : "auto");
@@ -12605,6 +12648,15 @@ ${styleCnt > 1 ? `{
                     else ovPipAlpha = uPipOv.inWin ? (hasAdjPrev ? 1 : uPipOv.ease) : Math.max(0, (uPipOv.outAlpha - 0.35) / 0.65);
                   }
                 }
+
+                if (liveOvActive) {
+                  // Zero-PNG fast path: metadata only, frames stream live during GPU encode
+                  overlaysList.push({ start: s, end: e, path: "", midSrcT, arLayout, arDx: ovArDx, arDy: ovArDy, arZoom: ovArZoom, arTrans: ovArTrans, pipAlpha: ovPipAlpha, pipClip: _buildOvPipClip(fullPipImg) });
+                  continue;
+                }
+
+                exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
+                _renderOvCanvasAt(midSrcT);
                 const _curOvHash = _computeOvSig(ovCvs);
                 const _curLayoutSig = `${arLayout}|${ovArDx.toFixed(3)}|${ovArDy.toFixed(3)}|${ovArZoom.toFixed(3)}|${ovArTrans ? 1 : 0}|${ovPipAlpha.toFixed(2)}`;
                 const _prevOv = overlaysList.length ? overlaysList[overlaysList.length - 1] : null;
@@ -12619,28 +12671,15 @@ ${styleCnt > 1 ? `{
                   const ovName = `gpu_ov_${si}.png`;
                   await gpuFs.writeFile({ path: ovName, data: ovB64, directory: "CACHE" });
                   const ou = await gpuFs.getUri({ path: ovName, directory: "CACHE" });
-                  const ovPipClip = fullPipImg ? {
-                    pipBoxScale: Number(fullPipImg.pipBoxScale || 1),
-                    pipInnerZoom: Number(fullPipImg.pipInnerZoom != null ? fullPipImg.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1.0)),
-                    pipInnerX: typeof fullPipImg.pipInnerX === "number" ? fullPipImg.pipInnerX : 0.5,
-                    pipInnerY: typeof fullPipImg.pipInnerY === "number" ? fullPipImg.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.22),
-                    pipX: typeof fullPipImg.pipX === "number" ? fullPipImg.pipX : (h > w ? (1 - 0.08 - (0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1)))) * 0.5) : -1),
-                    pipY: typeof fullPipImg.pipY === "number" ? fullPipImg.pipY : (h > w ? (0.095 + Math.min(0.32 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))), (fullPipImg.layout === "pip-circle" || fullPipImg.pipShape === "circle") ? (w * 0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))) / h) : ((w * 0.27 * Math.max(0.55, Math.min(1.75, Number(fullPipImg.pipBoxScale || 1))) * 1.18) / h)) * 0.5) : -1),
-                    xPct: typeof fullPipImg.xPct === "number" ? fullPipImg.xPct : 0.5,
-                    yPct: typeof fullPipImg.yPct === "number" ? fullPipImg.yPct : 0.5,
-                    manualPos: Boolean(fullPipImg.manualPos || fullPipImg.manualPipPos),
-                    manualPip: Boolean(fullPipImg.manualPip || fullPipImg.manualPipPos),
-                    manualPipAt: Number(fullPipImg.manualPipAt || 0),
-                    pipBorderColor: fullPipImg.pipBorderColor || "",
-                    pipBorderWidth: fullPipImg.pipBorderWidth != null ? Number(fullPipImg.pipBorderWidth) : -1,
-                    isCircle: fullPipImg.layout === "pip-circle" || fullPipImg.pipShape === "circle",
-                  } : null;
-                  overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout, arDx: ovArDx, arDy: ovArDy, arZoom: ovArZoom, arTrans: ovArTrans, pipAlpha: ovPipAlpha, pipClip: ovPipClip });
+                  overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), midSrcT, arLayout, arDx: ovArDx, arDy: ovArDy, arZoom: ovArZoom, arTrans: ovArTrans, pipAlpha: ovPipAlpha, pipClip: _buildOvPipClip(fullPipImg) });
                   _prevOvHash = _curOvHash;
                   _prevOvLayoutSig = _curLayoutSig;
                 }
               }
-              state.topProgBar = savedTopBar;
+              if (!liveOvActive) {
+                state.topProgBar = savedTopBarForOv;
+                savedTopBarForOv = null;
+              }
 
               const brollVidsList = [];
               for (const bc of state.brollCues) {
@@ -12759,16 +12798,53 @@ ${styleCnt > 1 ? `{
                   if (ev && typeof ev.pct === "number") {
                     exportProgress.style.width = `${Math.max(10, Math.min(99, ev.pct))}%`;
                     const engLbl = ev.engine ? `[${ev.engine}] ` : "";
+                    const ovLbl = liveOvActive ? "[LIVE-OV] " : "";
                     const staleLbl = (ev.stale && ev.stale > 0) ? ` stale=${ev.stale}` : "";
                     const diagLbl = (ev.srcFps ? ` src=${ev.srcFps}fps` : "") + ((ev.dup || ev.skip) ? ` d=${ev.dup || 0}/s=${ev.skip || 0}` : "");
                     const stLbl = ev.stage ? `[${ev.stage}] ` : "";
-                    exportStatus.textContent = `Phone GPU Rendering ${engLbl}${stLbl}${ev.pct}% (${ev.frame || 0}/${ev.total || 0})${diagLbl}${staleLbl}...`;
+                    exportStatus.textContent = `Phone GPU Rendering ${engLbl}${ovLbl}${stLbl}${ev.pct}% (${ev.frame || 0}/${ev.total || 0})${diagLbl}${staleLbl}...`;
                   }
                 })).then((h) => { progListener = h; }).catch(() => {});
               } catch {}
 
+              if (liveOvActive && liveOvPort > 0) {
+                try {
+                  liveOvListener = await gpuPlug.addListener("overlayNeedFrame", async (ev) => {
+                    const reqId = (ev && ev.reqId != null) ? ev.reqId : -1;
+                    const tSec = (ev && typeof ev.midSrcT === "number") ? ev.midSrcT : 0;
+                    try {
+                      if (state.abortFlag) {
+                        await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=empty`, { method: "POST" });
+                        return;
+                      }
+                      const hasContent = _renderOvCanvasAt(tSec);
+                      if (!hasContent) {
+                        await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=empty`, { method: "POST" });
+                        return;
+                      }
+                      const sig = _computeOvSig(ovCvs);
+                      if (sig && sig === _liveSentHash) {
+                        await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=same`, { method: "POST" });
+                        return;
+                      }
+                      const imgData = ovCtx.getImageData(0, 0, w, h);
+                      const resp = await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=raw`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/octet-stream" },
+                        body: imgData.data,
+                      });
+                      if (resp && resp.ok) _liveSentHash = sig;
+                    } catch {
+                      try { await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=empty`, { method: "POST" }); } catch {}
+                    }
+                  });
+                } catch {
+                  liveOvActive = false;
+                }
+              }
               if (state.abortFlag || window._exportRunId !== myRunId) throw new Error("Export cancelled");
               const gpuRes = await gpuPlug.exportVideo({
+                liveOvActive: liveOvActive,
                 topProgBar: Boolean(state.topProgBar),
                 arollPath: arPath,
                 audioWavPath: audioWavPath,
@@ -12815,6 +12891,8 @@ ${styleCnt > 1 ? `{
               }
             } finally {
               if (progListener && progListener.remove) { try { await progListener.remove(); } catch {} }
+              if (liveOvListener && liveOvListener.remove) { try { await liveOvListener.remove(); } catch {} }
+              if (savedTopBarForOv !== null) { state.topProgBar = savedTopBarForOv; savedTopBarForOv = null; }
             }
 
             if (state.exportError) {
