@@ -172,7 +172,7 @@ public class GpuExportPlugin extends Plugin {
         "}";
 
     private static final String FS_2D =
-        "precision mediump float;\n" +
+        "precision highp float;\n" +
         "varying vec2 vTex;\n" +
         "uniform sampler2D uTex;\n" +
         "void main() {\n" +
@@ -1148,6 +1148,13 @@ public class GpuExportPlugin extends Plugin {
                 vFmt.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
                 vFmt.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
                 vFmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+                if (android.os.Build.VERSION.SDK_INT >= 24) {
+                    try {
+                        vFmt.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);
+                        vFmt.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+                        vFmt.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_FULL);
+                    } catch (Exception ignored) {}
+                }
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
                     try { vFmt.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0); } catch (Exception ignored) {}
                 }
@@ -1611,10 +1618,11 @@ public class GpuExportPlugin extends Plugin {
                                         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, liveOvBuf);
                                     }
                                     loadedOvPath = "__live__";
-                                } else if ("same".equals(gotSt) && liveOvHasTex) {
-                                    loadedOvPath = "__live__";
-                                } else {
+                                } else if ("empty".equals(gotSt)) {
                                     loadedOvPath = "";
+                                } else if (liveOvHasTex) {
+                                    // Hold last valid overlay texture on timeout/transient error so A-Roll never flashes through
+                                    loadedOvPath = "__live__";
                                 }
                             }
                             lastLiveOvIdx = nextOvIdx;
@@ -2998,6 +3006,13 @@ public class GpuExportPlugin extends Plugin {
             OverlaySeg o = list.get(i);
             if (t >= o.start && t < o.end) return i;
             if (o.end < t) break;
+        }
+        for (int i = 0; i < n - 1; i++) {
+            OverlaySeg a = list.get(i);
+            OverlaySeg b = list.get(i + 1);
+            if (t >= a.end && t < b.start && (b.start - a.end) <= 0.05) {
+                return i;
+            }
         }
         return -1;
     }
