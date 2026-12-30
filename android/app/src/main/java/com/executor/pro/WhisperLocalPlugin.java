@@ -105,7 +105,7 @@ public class WhisperLocalPlugin extends Plugin {
             return;
         }
         final String language = call.getString("language", "hi");
-        final int threads = Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() - 1));
+        final int threads = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() - 1));
 
         activeStartMs = System.currentTimeMillis();
         transcribeStartMs = 0L;
