@@ -460,7 +460,8 @@
 - **STORY-MATCHED B-ROLL EXAMPLE (FOLLOW THIS DEPTH):**
   - BAD (banned): \`"pregnant woman resting on sofa"\`
   - GOOD (required): \`"Close-up of a young Indian pregnant woman in her second trimester wearing a soft sage cotton kurta, gently resting one hand on her belly on a warm linen sofa in a sunlit Delhi bedroom, 50mm f/1.8 shallow depth of field, soft golden morning window light, warm cream & teal styleLock palette, clean negative space on top third, photorealistic editorial photography, no baked-in text, no watermarks, no black borders, no rounded frame corners"\`
-- **CUSTOM AI GRAPHICS FIRST (\`customCanvasJs\`) — ANTI-TEMPLATE RULE:** Do NOT keep recycling the same built-in presets with different colors! For key concepts, comparisons, timelines, anatomy/processes, and editorial explainers, prefer **fresh, topic-specific & reference-creator-matched \`customCanvasJs\`** animations (drawing clean vectors, progress arcs, split comparisons, counters, animated diagrams, pointer callouts, and kinetic layouts reading ALL text from \`params.*\` in relative \`(0..w, 0..h)\` coords). **TOKEN-LIGHT \`MGKit\` COMPOSABLE \`layers[]\` MODE (PREFERRED FOR COMPLEX / HEAVY MOTION GRAPHICS):** To build rich, broadcast-grade motion graphics WITHOUT hitting output token limits, emit a pure JSON \`layers[]\` array inside \`dynamicGfx[]\` (using normalized \`0..1\` \`x, y, w, h, r, delay, dur, ease\`) composed from built-in \`MGKit\` primitives: \`bg\`, \`card\`/\`glass\`, \`kicker\`, \`headline\`/\`title\`, \`subtitle\`/\`sub\`, \`badge\`, \`counter\`, \`ring\`/\`gauge\`, \`bars\`, \`timeline\`, \`pulse\`, \`callout\`, \`lowerthird\` (or call \`MGKit.*\` directly inside a short \`customCanvasJs\`). Always keep 100% of editable copy inside \`params.*\` or layer \`text\` fields.
+- **HARD ANTI-CLONE CHOREOGRAPHY (\`layers[]\`-FIRST, ZERO REPETITION):** You are a senior **Creative Director & Motion Designer** — never recycle boring templates! Use **pure structured JSON \`layers[]\`** by default (every element stays individually editable). The classic centered \`bg + card + kicker + headline + ring\` layout is allowed **MAX 1 TIME per video**. Rotate deliberately across **4 distinct scene archetypes** with ZERO back-to-back repeats: **(A) Split A vs B Compare:** \`meshbg\` + 2 equal-size \`glass\` cards side-by-side + \`connector\` + \`lightsweep\`; **(B) Transparent Over-Speaker Callout:** \`isFullScreen: false, transparentBg: true\` + glowing \`callout\` + big \`counter\` + \`lottie\` floating beside the speaker; **(C) Visual Proof Flow:** \`meshbg\` + \`media\` PNG cutout (\`brollIndex\`, \`cutout: true\`) + bezier \`connector\` + word-synced \`timeline\` or \`bars\`; **(D) Kinetic Pattern-Interrupt Hook:** \`kinetic\` bold statement + \`bokeh\` + \`grain\` + \`lightsweep\`. Always match sibling card \`w\`/\`h\` in the same scene and keep all elements inside the \`4%–96%\` safe frame. Only emit \`customCanvasJs\` if the user explicitly asks for raw JS FX.
+- **ADVANCED 3-LAYER SOUND DESIGN (\`sfx[]\` + \`musicEffects[]\`):** Design cinematic audio like a pro film editor — never slap random single whooshes! **(1) Beat Stacking:** pair major reveals with a **lead-in** (\`riser-short\`/\`swoosh-up\`, \`-0.3s\` before cut) + **impact** (\`subdrop\`/\`bass-drop\`/\`trailer-boom\` on the hit) + **micro-texture** (\`click-ui\`/\`snap\`/\`sparkle\`/\`paper-flip\` as text/cards land). **(2) Stereo & Pitch Depth:** vary \`pan\` (\`-0.6\` left → \`0.0\` center → \`+0.6\` right matching visual movement) and \`pitch\` (\`0.84–1.20\`) so repeated SFX never sound robotic. **(3) Dynamic Music Arc (\`musicEffects[]\`):** use \`silence_drop\` (\`0.25–0.5s\` right before a shocking hook or twist), \`duck_deep\` (during critical numbers/proofs), and \`lowpass_muffle\` (during flashbacks, warnings, or mood shifts).
 - **OPTIONAL BUILT-IN FALLBACKS (\`"technique": "<id>"\`):** Use only when a quick standard visual truly fits best: \`2d_bar_chart\` (flat 2D editorial charts — NO fake-3D boxes!), \`camera_table_pan\` (keyframe tabletop camera pan with staggered wipe/dissolve reveals + asset cutouts), \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_card_flip\`, \`3d_sphere_globe\` (ONLY for geography/global/world topics), \`3d_floating_card\`. Set \`"isFullScreen": true\` for full-frame scenes. Declare any needed image cutouts/illustrations in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` and link via \`items[].assetKey\`.
 - **WORD-SYNCED ANIMATION REVEAL (NO DUMP-AT-START — MANDATORY):** Do NOT reveal all elements, bars, cards, or cutouts at \`0.0s\`! Inside every \`dynamicGfx[]\` item (\`camera_table_pan\`, \`2d_bar_chart\`, multi-step diagrams), set an explicit \`"enterAt"\` timestamp (seconds **relative to \`gfx.start\`**, e.g. \`0.0\`, \`2.3\`, \`5.1\`) plus optional \`"word": "<trigger word>"\` on **every** \`items[]\` / \`values[]\` object (or pass \`"enterTimes": [0.0, 2.3, 5.1]\`). Each bar/card/cutout MUST stay hidden until that exact spoken word arrives, and in \`camera_table_pan\` the camera will hold on the current station and smoothly pan to the next station right as its \`enterAt\` spoken word hits. Put all graphic content fields (\`title\`, \`subtitle\`, \`labels\`, \`values\`, \`items\`, \`unit\`, \`yPct\`, \`transparentBg\`) cleanly inside \`"params": { ... }\` on each \`dynamicGfx[]\` object.
 - **FACE-SAFE OVERLAYS & ANTI-MICRO-SLICE PACING:** Never place \`hero_brush_word\`, banners, or underlines at \`yPct: 0.50\` over a talking head's mouth/face — use \`yPct: 0.78–0.84\` (lower-third). Keep A-Roll clips **>= 1.2s** (no rapid micro-slices!) and max **2 simultaneous B-Roll slots** at the same timestamp (never stack 3–4 B-Rolls at once).
@@ -878,11 +879,14 @@ ${styleCnt > 1 ? `{
   "musicVolume": 0.10,
   "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
   "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
-  "musicEffects": [{ "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "type": "duck_deep" }],
+  "musicEffects": [{ "start": ${(pt.start + 5.1).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "type": "silence_drop" }, { "start": ${(pt.start + 5.5).toFixed(1)}, "end": ${(pt.start + 9.5).toFixed(1)}, "type": "duck_deep" }],
   "broll": ${allowBroll ? `[{ "cueId": "br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "cutType": "j-cut", "jCutSec": 0.3, "description": "[${isLandscape ? "1:1" : ratioShort}] Exact visual matching spoken line in ${isLandscape ? "1:1" : ratioShort}", "transition": "${isLandscape ? "slide" : "cross-zoom"}", "sfx": "paper_flip", "synthId": "paper_flip" }]` : `[]`},
-  "dynamicGfx": [{ "id": "gfx_1", "start": ${(pt.start + 5.5).toFixed(1)}, "end": ${(pt.start + 10.5).toFixed(1)}, "isFullScreen": true, "transparentBg": false, "params": { "title": "KEY INSIGHT", "subtitle": "Why this matters", "titleColor": "#ffffff", "subtitleColor": "#cbd5e1", "labelColor": "#fde047", "animColor": "#38bdf8", "bgColor": "#0b1020" }, "layers": [{ "type": "bg", "x": 0.5, "y": 0.5, "w": 1, "h": 1, "delay": 0.0, "dur": 0.4 }, { "type": "card", "x": 0.5, "y": 0.5, "w": 0.86, "h": 0.46, "delay": 0.1, "dur": 0.5 }, { "type": "kicker", "text": "STEP 01", "x": 0.5, "y": 0.34, "w": 0.7, "delay": 0.2, "dur": 0.4 }, { "type": "headline", "text": "KEY INSIGHT", "x": 0.5, "y": 0.46, "w": 0.76, "delay": 0.35, "dur": 0.5 }, { "type": "ring", "x": 0.5, "y": 0.63, "r": 0.09, "delay": 0.8, "dur": 0.8, "value": 0.78, "label": "78%" }] }],
+  "dynamicGfx": [
+    { "id": "gfx_1", "start": ${(pt.start + 5.5).toFixed(1)}, "end": ${(pt.start + 10.5).toFixed(1)}, "isFullScreen": true, "transparentBg": false, "params": { "title": "MYTH vs FACT", "titleColor": "#f8fafc", "subtitleColor": "#cbd5e1", "labelColor": "#38bdf8", "animColor": "#2dd4bf", "bgColor": "#07131a" }, "layers": [{ "type": "meshbg", "x": 0.5, "y": 0.5, "w": 1, "h": 1, "delay": 0.0, "dur": 0.4, "colorA": "#07131a", "colorB": "#0f2d36" }, { "type": "kinetic", "text": "MYTH vs FACT", "x": 0.5, "y": 0.22, "w": 0.84, "delay": 0.1, "dur": 0.45 }, { "type": "glass", "x": 0.28, "y": 0.56, "w": 0.38, "h": 0.36, "delay": 0.35, "dur": 0.45 }, { "type": "glass", "x": 0.72, "y": 0.56, "w": 0.38, "h": 0.36, "delay": 0.75, "dur": 0.45 }, { "type": "connector", "x": 0.47, "y": 0.56, "x2": 0.53, "y2": 0.56, "delay": 0.65, "dur": 0.35 }, { "type": "lightsweep", "x": 0.5, "y": 0.5, "w": 1, "h": 1, "delay": 0.9, "dur": 0.7 }] },
+    { "id": "gfx_2", "start": ${(pt.start + 12.0).toFixed(1)}, "end": ${(pt.start + 16.0).toFixed(1)}, "isFullScreen": false, "transparentBg": true, "params": { "labelColor": "#fde047", "animColor": "#38bdf8" }, "layers": [{ "type": "counter", "text": "400 MCG/DAY", "x": 0.76, "y": 0.30, "w": 0.38, "delay": 0.1, "dur": 0.7 }, { "type": "callout", "x": 0.64, "y": 0.38, "x2": 0.78, "y2": 0.46, "text": "DAILY NEED", "delay": 0.45, "dur": 0.4 }] }
+  ],
   "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.4).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop", "synthId": "pop" }],
-  "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "sub_hit", "synthId": "sub_hit", "pan": 0.0, "pitch": 1.0 }]
+  "sfx": [{ "time": ${(pt.start + 5.1).toFixed(1)}, "type": "riser-short", "synthId": "riser-short", "pan": -0.3, "pitch": 0.95 }, { "time": ${(pt.start + 5.5).toFixed(1)}, "type": "subdrop", "synthId": "subdrop", "pan": 0.0, "pitch": 0.92 }, { "time": ${(pt.start + 6.2).toFixed(1)}, "type": "click-ui", "synthId": "click-ui", "pan": 0.45, "pitch": 1.12 }]
 }`}`;
         }
 
@@ -1973,10 +1977,14 @@ ${styleCnt > 1 ? `{
               } else if (!isAppendPart || !state.arollClips.length) {
                 autoSegmentArollAtCues();
               }
-              if (state.arollClips.length && state.brollCues.length) {
+              const _dynGfxForAroll = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
+                ? window.DynamicEngine.state.gfxList
+                : [];
+              const _arollCoverSpans = [...(state.brollCues || []), ..._dynGfxForAroll];
+              if (state.arollClips.length && _arollCoverSpans.length) {
                 const filledGaps = [];
                 const sortedAr = [...state.arollClips].sort((a, b) => a.start - b.start);
-                state.brollCues.forEach((bc) => {
+                _arollCoverSpans.forEach((bc) => {
                   const bs = Number(bc.start || 0), be = Number(bc.end || 0);
                   if (be - bs <= 0.08) return;
                   let cursor = bs;
@@ -1996,7 +2004,7 @@ ${styleCnt > 1 ? `{
                   state.arollClips = [...state.arollClips, ...filledGaps].sort((a, b) => a.start - b.start);
                 }
                 const splitPts = [];
-                state.brollCues.forEach((bc) => {
+                _arollCoverSpans.forEach((bc) => {
                   splitPts.push(Number(bc.start || 0), Number(bc.end || 0));
                 });
                 const nextAr = [];
@@ -11781,7 +11789,11 @@ ${styleCnt > 1 ? `{
           if (mainVideo.paused || mainVideo.ended) { playRAF = 0; return; }
           const t = mainVideo.currentTime;
           if (!isTimeInAroll(t)) {
-            if (!mainVideo.seeking) {
+            const _gfxListTick = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
+              ? window.DynamicEngine.state.gfxList
+              : [];
+            const _inActiveGfxTick = _gfxListTick.some((g) => g && t >= Number(g.start || 0) - 0.03 && t <= Number(g.end || 0) + 0.03);
+            if (!_inActiveGfxTick && !mainVideo.seeking) {
               const nxt = getNextArollStart(t);
               if (nxt != null) { mainVideo.currentTime = nxt; resetPreviewAudioTriggers(nxt); }
               else { mainVideo.pause(); stopPreviewMusic(); playBtn.dataset.state = "paused"; playRAF = 0; return; }
