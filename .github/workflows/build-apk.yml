@@ -50,15 +50,16 @@ jobs:
             git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git android/app/src/main/cpp/whisper.cpp
           fi
 
-      - name: Download Whisper ggml-base-q5_1.bin model
+      - name: Download Whisper ggml-small-q5_1.bin model
         run: |
           WHISPER_DIR="android/app/src/main/assets/whisper"
           mkdir -p "$WHISPER_DIR"
-          if [ ! -s "$WHISPER_DIR/ggml-base-q5_1.bin" ]; then
-            curl -L --fail --retry 3 -o "$WHISPER_DIR/ggml-base-q5_1.bin" \
-              "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
+          rm -f "$WHISPER_DIR/ggml-base-q5_1.bin"
+          if [ ! -s "$WHISPER_DIR/ggml-small-q5_1.bin" ]; then
+            curl -L --fail --retry 3 -o "$WHISPER_DIR/ggml-small-q5_1.bin" \
+              "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
           fi
-          ls -lh "$WHISPER_DIR/ggml-base-q5_1.bin"
+          ls -lh "$WHISPER_DIR"
 
       - name: Download ncnn-android-vulkan SDK for RIFE AI Optical Flow
         run: |
