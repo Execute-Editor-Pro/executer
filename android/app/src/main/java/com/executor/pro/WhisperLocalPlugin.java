@@ -31,6 +31,34 @@ import org.json.JSONObject;
 public class WhisperLocalPlugin extends Plugin {
     private static final String TAG = "WhisperLocal";
     private static volatile boolean libLoaded = false;
+    private volatile long activeStartMs = 0L;
+    private volatile long transcribeStartMs = 0L;
+
+    // Called from whisper_jni.cpp progress_callback with exact 0..100% progress
+    @SuppressWarnings("unused")
+    private void onNativeProgress(int nativePct) {
+        int clamped = Math.max(0, Math.min(100, nativePct));
+        long now = System.currentTimeMillis();
+        long elapsedSec = activeStartMs > 0L ? Math.max(0L, (now - activeStartMs) / 1000L) : 0L;
+        long tElapsedMs = transcribeStartMs > 0L ? Math.max(0L, now - transcribeStartMs) : 0L;
+        int etaSec = -1;
+        if (clamped >= 3 && clamped < 100 && tElapsedMs > 500L) {
+            double remMs = (double) tElapsedMs * (100.0 - clamped) / (double) clamped;
+            etaSec = (int) Math.max(0, Math.round(remMs / 1000.0));
+        }
+        int overall = 15 + (int) Math.round(clamped * 0.84);
+        emitProgress("transcribing", overall, elapsedSec, etaSec, "Transcribing " + clamped + "%");
+    }
+
+    private void emitProgress(String stage, int percent, long elapsedSec, int etaSec, String detail) {
+        JSObject data = new JSObject();
+        data.put("stage", stage);
+        data.put("percent", Math.max(0, Math.min(100, percent)));
+        data.put("elapsedSec", elapsedSec);
+        data.put("etaSec", etaSec);
+        data.put("detail", detail);
+        notifyListeners("whisperProgress", data);
+    }
 
     static {
         try {
@@ -79,6 +107,10 @@ public class WhisperLocalPlugin extends Plugin {
         final String language = call.getString("language", "hi");
         final int threads = Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() - 1));
 
+        activeStartMs = System.currentTimeMillis();
+        transcribeStartMs = 0L;
+        emitProgress("extracting", 1, 0L, -1, "Preparing audio...");
+
         new Thread(() -> {
             File tempWav = null;
             try {
@@ -103,7 +135,10 @@ public class WhisperLocalPlugin extends Plugin {
                         }
                     }
                     tempWav = new File(getContext().getCacheDir(), "whisper_input_16k.wav");
-                    extractTo16kMonoWav(getContext(), cleanInput, tempWav);
+                    extractTo16kMonoWav(getContext(), cleanInput, tempWav, (pct) -> {
+                        long el = activeStartMs > 0L ? Math.max(0L, (System.currentTimeMillis() - activeStartMs) / 1000L) : 0L;
+                        emitProgress("extracting", (int) Math.round(pct * 0.14), el, -1, "Extracting audio " + pct + "%");
+                    });
                     if (!tempWav.exists() || tempWav.length() < 100L) {
                         call.reject("Could not extract audio track to 16kHz WAV.");
                         return;
@@ -111,6 +146,9 @@ public class WhisperLocalPlugin extends Plugin {
                     targetWavPath = tempWav.getAbsolutePath();
                 }
 
+                transcribeStartMs = System.currentTimeMillis();
+                long elBefore = activeStartMs > 0L ? Math.max(0L, (transcribeStartMs - activeStartMs) / 1000L) : 0L;
+                emitProgress("transcribing", 15, elBefore, -1, "Loading Whisper model...");
                 String rawJson = nativeTranscribeWav(modelPath, targetWavPath, language, threads);
                 if (rawJson == null || rawJson.trim().isEmpty()) {
                     call.reject("Whisper returned empty output.");
@@ -133,6 +171,8 @@ public class WhisperLocalPlugin extends Plugin {
                     }
                 }
                 ret.put("words", wordsArr);
+                long elDone = activeStartMs > 0L ? Math.max(0L, (System.currentTimeMillis() - activeStartMs) / 1000L) : 0L;
+                emitProgress("done", 100, elDone, 0, "Done (" + wordsArr.length() + " words)");
                 call.resolve(ret);
             } catch (Exception e) {
                 Log.e(TAG, "transcribe failed: " + e.getMessage(), e);
@@ -149,7 +189,9 @@ public class WhisperLocalPlugin extends Plugin {
      * Decodes any Android-supported audio/video (content:// or file path) into a 16kHz mono 16-bit PCM WAV.
      * Zero FFmpeg, 100% offline.
      */
-    private static void extractTo16kMonoWav(Context ctx, String inputPathOrUri, File outWav) throws Exception {
+    private interface ExtractProgressCb { void onPct(int pct); }
+
+    private static void extractTo16kMonoWav(Context ctx, String inputPathOrUri, File outWav, ExtractProgressCb progCb) throws Exception {
         MediaExtractor extractor = new MediaExtractor();
         MediaCodec codec = null;
         BufferedOutputStream bos = null;
@@ -182,6 +224,8 @@ public class WhisperLocalPlugin extends Plugin {
             codec.configure(format, null, null, 0);
             codec.start();
 
+            long totalDurUs = format.containsKey(MediaFormat.KEY_DURATION) ? format.getLong(MediaFormat.KEY_DURATION) : 0L;
+            int lastExtPct = -1;
             int srcSr = format.containsKey(MediaFormat.KEY_SAMPLE_RATE) ? format.getInteger(MediaFormat.KEY_SAMPLE_RATE) : 44100;
             int srcCh = format.containsKey(MediaFormat.KEY_CHANNEL_COUNT) ? format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : 1;
             int pcmEnc = AudioFormat.ENCODING_PCM_16BIT;
@@ -210,7 +254,15 @@ public class WhisperLocalPlugin extends Plugin {
                                 codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
                                 sawInputEOS = true;
                             } else {
-                                codec.queueInputBuffer(inIdx, 0, sz, extractor.getSampleTime(), 0);
+                                long curSampleUs = extractor.getSampleTime();
+                                codec.queueInputBuffer(inIdx, 0, sz, curSampleUs, 0);
+                                if (progCb != null && totalDurUs > 0L && curSampleUs >= 0L) {
+                                    int p = (int) Math.max(0, Math.min(100, (curSampleUs * 100L) / totalDurUs));
+                                    if (p != lastExtPct && (p % 5 == 0 || p == 100)) {
+                                        lastExtPct = p;
+                                        progCb.onPct(p);
+                                    }
+                                }
                                 extractor.advance();
                             }
                         }
