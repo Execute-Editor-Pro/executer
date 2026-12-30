@@ -1586,6 +1586,7 @@
           return `${pos + 1}. ${tp}`;
         }
         let _layerPanelHost = null;
+        let _activeEditorTab = "layers"; // "layers" | "edit" | "style"
         function _renderLayerEditorUI() {
           const win = document.getElementById("winDynamicParams");
           if (!win) return;
@@ -1594,8 +1595,8 @@
               marginTop: "0px",
               padding: "10px",
               borderRadius: "10px",
-              background: "rgba(15,23,42,0.78)",
-              border: "1px solid rgba(45,212,191,0.4)",
+              background: "rgba(15,23,42,0.86)",
+              border: "1px solid rgba(45,212,191,0.38)",
               color: "#f1f5f9",
               fontSize: "12px",
             });
@@ -1610,177 +1611,300 @@
           const it = getSelectedItem();
           if (!it) return;
 
-          const hdr = _mkEl("div", { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" });
-          hdr.appendChild(_mkEl("span", { fontWeight: "700", color: "#2dd4bf", fontSize: "12px" }, "Single Element Editor"));
-          const addRow = _mkEl("div", { display: "flex", gap: "4px", flexWrap: "wrap" });
-          const addTypes = [
-            { lbl: "+Text", obj: { type: "kinetic", text: "NEW TEXT", x: 0.5, y: 0.5, w: 0.6, delay: 0.1, dur: 0.6 } },
-            { lbl: "+Badge", obj: { type: "badge", text: "NEW BADGE", x: 0.5, y: 0.22, delay: 0.1, dur: 0.5 } },
-            { lbl: "+PNG", obj: { type: "media", brollIndex: 1, cutout: true, x: 0.5, y: 0.52, w: 0.34, h: 0.42, delay: 0.1, dur: 0.6 } },
-            { lbl: "+Lottie", obj: { type: "lottie", lottieId: "lottie_1", x: 0.5, y: 0.5, w: 0.32, h: 0.32, speed: 1, loop: true, color: "", delay: 0, dur: 0.5 } },
-          ];
-          for (const at of addTypes) {
-            const b = _mkEl("button", { padding: "3px 6px", fontSize: "10px", borderRadius: "6px", border: "1px solid rgba(45,212,191,0.5)", background: "rgba(45,212,191,0.14)", color: "#e2e8f0", cursor: "pointer" }, at.lbl);
-            b.addEventListener("click", (e) => {
-              e.preventDefault();
-              addManualLayer(it.id, at.obj);
+          // Clean 3-Tab Bar: Layers | Edit | Style
+          const tabBar = _mkEl("div", { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px", marginBottom: "10px" });
+          const mkTab = (id, label) => {
+            const active = _activeEditorTab === id;
+            const b = _mkEl("button", {
+              padding: "7px 4px", borderRadius: "8px", fontSize: "11.5px", fontWeight: "700", cursor: "pointer",
+              border: active ? "1px solid #2dd4bf" : "1px solid rgba(148,163,184,0.28)",
+              background: active ? "rgba(45,212,191,0.22)" : "rgba(30,41,59,0.7)",
+              color: active ? "#f0fdfa" : "#cbd5e1",
+            }, label);
+            b.addEventListener("click", (ev) => {
+              ev.preventDefault();
+              _activeEditorTab = id;
               _renderLayerEditorUI();
             });
-            addRow.appendChild(b);
-          }
-          hdr.appendChild(addRow);
-          _layerPanelHost.appendChild(hdr);
+            tabBar.appendChild(b);
+          };
+          mkTab("layers", "Layers");
+          mkTab("edit", "Edit");
+          mkTab("style", "Style");
+          _layerPanelHost.appendChild(tabBar);
 
           const baseLayers = _getItemBaseLayers(it);
           const entries = getLayersForItem(it.id);
-          if (!baseLayers.length && !entries.length) {
-            _layerPanelHost.appendChild(_mkEl("div", { fontSize: "11px", color: "#fbbf24", lineHeight: "1.4" }, "Ye scene raw JS (customCanvasJs) se bana hai. Single-element edit ke liye AI se layers[] mode mein banwayein, ya upar +Text / +Badge / +PNG se element jodein."));
-            return;
-          }
 
-          // 1-Tap Pro Color Palettes
-          const palWrap = _mkEl("div", { marginBottom: "8px", paddingBottom: "8px", borderBottom: "1px solid rgba(148,163,184,0.18)" });
-          palWrap.appendChild(_mkEl("div", { fontSize: "10.5px", fontWeight: "700", color: "#94a3b8", marginBottom: "5px" }, "Pro Palettes (1-Tap):"));
-          const palRow = _mkEl("div", { display: "flex", gap: "5px", overflowX: "auto", paddingBottom: "2px" });
-          PRO_PALETTES.forEach((p, pIdx) => {
-            const sw = _mkEl("button", {
-              display: "flex", alignItems: "center", gap: "4px", whiteSpace: "nowrap",
-              padding: "4px 7px", borderRadius: "999px", fontSize: "10px", fontWeight: "600",
-              background: p.bgColor, color: p.textColor,
-              border: `1.5px solid ${p.highlightColor}`, cursor: "pointer", flexShrink: "0",
-            });
-            const dot = _mkEl("span", { width: "8px", height: "8px", borderRadius: "50%", background: p.highlightColor, display: "inline-block" });
-            sw.appendChild(dot);
-            sw.appendChild(document.createTextNode(p.name));
-            sw.addEventListener("click", (ev) => { ev.preventDefault(); applyProPalette(it.id, pIdx); _renderLayerEditorUI(); });
-            palRow.appendChild(sw);
-          });
-          palWrap.appendChild(palRow);
-          _layerPanelHost.appendChild(palWrap);
-
-          // Vertical Layer Stack (Top row = Front/On Top, Bottom row = Back/Behind)
+          // Ensure a valid layer is selected
           if (!window.__execSelectedLayer || window.__execSelectedLayer.itemId !== it.id || !entries.some((e) => e.idx === window.__execSelectedLayer.idx)) {
             const firstVisible = entries.slice().reverse().find((e) => !e.hidden) || entries[entries.length - 1];
             if (firstVisible) window.__execSelectedLayer = { itemId: it.id, idx: firstVisible.idx };
           }
           const selIdx = window.__execSelectedLayer ? window.__execSelectedLayer.idx : -1;
-          const stackBox = _mkEl("div", { display: "flex", flexDirection: "column", gap: "4px", marginBottom: "8px", maxHeight: "180px", overflowY: "auto", paddingRight: "2px" });
-          stackBox.appendChild(_mkEl("div", { fontSize: "10px", color: "#64748b", marginBottom: "2px" }, "Layers (Upar = Front, Neeche = Back):"));
-          for (let i = entries.length - 1; i >= 0; i--) {
-            const entry = entries[i];
-            const active = entry.idx === selIdx;
-            const row = _mkEl("div", {
-              display: "flex", alignItems: "center", gap: "4px",
-              padding: "4px 6px", borderRadius: "7px",
-              border: active ? "1px solid #2dd4bf" : "1px solid rgba(148,163,184,0.22)",
-              background: active ? "rgba(45,212,191,0.18)" : "rgba(15,23,42,0.7)",
-              opacity: entry.hidden ? "0.55" : "1",
-            });
-            const nameBtn = _mkEl("button", {
-              flex: "1", textAlign: "left", background: "transparent", border: "none",
-              color: entry.hidden ? "#94a3b8" : "#f8fafc", fontSize: "11px", fontWeight: active ? "700" : "500",
-              cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: "2px 0",
-            }, _layerShortLabel(entry, i));
-            nameBtn.addEventListener("click", (ev) => { ev.preventDefault(); selectLayer(it.id, entry.idx); });
-            const miniStyle = { padding: "2px 6px", fontSize: "10px", borderRadius: "5px", border: "1px solid rgba(148,163,184,0.3)", background: "rgba(30,41,59,0.95)", color: "#e2e8f0", cursor: "pointer" };
-            const upB = _mkEl("button", miniStyle, "▲");
-            upB.title = "Bring Forward";
-            upB.addEventListener("click", (ev) => { ev.preventDefault(); moveLayerOrder(it.id, entry.idx, 1); _renderLayerEditorUI(); });
-            const dnB = _mkEl("button", miniStyle, "▼");
-            dnB.title = "Send Backward";
-            dnB.addEventListener("click", (ev) => { ev.preventDefault(); moveLayerOrder(it.id, entry.idx, -1); _renderLayerEditorUI(); });
-            const eyeB = _mkEl("button", miniStyle, entry.hidden ? "Show" : "Hide");
-            eyeB.addEventListener("click", (ev) => { ev.preventDefault(); updateLayerOverride(it.id, entry.idx, { hidden: !entry.hidden }); _renderLayerEditorUI(); });
-            row.appendChild(nameBtn); row.appendChild(upB); row.appendChild(dnB); row.appendChild(eyeB);
-            stackBox.appendChild(row);
-          }
-          _layerPanelHost.appendChild(stackBox);
+          const cur = entries.find((e) => e.idx === selIdx) || null;
 
-          const cur = entries.find((e) => e.idx === selIdx);
-          if (!cur) return;
+          // ---------------- TAB 1: LAYERS ----------------
+          if (_activeEditorTab === "layers") {
+            const addRow = _mkEl("div", { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: "5px", marginBottom: "10px" });
+            const addTypes = [
+              { lbl: "+Text", obj: { type: "kinetic", text: "NEW TEXT", x: 0.5, y: 0.5, w: 0.6, delay: 0.1, dur: 0.6 } },
+              { lbl: "+Badge", obj: { type: "badge", text: "NEW BADGE", x: 0.5, y: 0.22, delay: 0.1, dur: 0.5 } },
+              { lbl: "+PNG", obj: { type: "media", brollIndex: 1, cutout: true, x: 0.5, y: 0.52, w: 0.34, h: 0.42, delay: 0.1, dur: 0.6 } },
+              { lbl: "+Lottie", obj: { type: "lottie", lottieId: "lottie_1", x: 0.5, y: 0.5, w: 0.32, h: 0.32, speed: 1, loop: true, color: "", delay: 0, dur: 0.5 } },
+            ];
+            for (const at of addTypes) {
+              const b = _mkEl("button", { padding: "6px 2px", fontSize: "11px", fontWeight: "600", borderRadius: "7px", border: "1px solid rgba(45,212,191,0.48)", background: "rgba(45,212,191,0.14)", color: "#e2e8f0", cursor: "pointer" }, at.lbl);
+              b.addEventListener("click", (e) => {
+                e.preventDefault();
+                addManualLayer(it.id, at.obj);
+                _renderLayerEditorUI();
+              });
+              addRow.appendChild(b);
+            }
+            _layerPanelHost.appendChild(addRow);
+
+            if (!baseLayers.length && !entries.length) {
+              _layerPanelHost.appendChild(_mkEl("div", { fontSize: "11px", color: "#fbbf24", lineHeight: "1.45" }, "Ye scene raw JS (customCanvasJs) se bana hai. Single-element edit ke liye AI se layers[] mode mein banwayein, ya upar +Text / +Badge / +PNG / +Lottie jodein."));
+              return;
+            }
+
+            const stackBox = _mkEl("div", { display: "flex", flexDirection: "column", gap: "6px", maxHeight: "260px", overflowY: "auto", paddingRight: "2px" });
+            stackBox.appendChild(_mkEl("div", { fontSize: "10.5px", color: "#94a3b8" }, "Upar = Front  |  Neeche = Back (tap name → Edit)"));
+            for (let i = entries.length - 1; i >= 0; i--) {
+              const entry = entries[i];
+              const active = entry.idx === selIdx;
+              const row = _mkEl("div", {
+                display: "flex", alignItems: "center", gap: "5px",
+                padding: "6px 8px", borderRadius: "8px",
+                border: active ? "1px solid #2dd4bf" : "1px solid rgba(148,163,184,0.24)",
+                background: active ? "rgba(45,212,191,0.18)" : "rgba(30,41,59,0.7)",
+                opacity: entry.hidden ? "0.55" : "1",
+              });
+              const nameBtn = _mkEl("button", {
+                flex: "1", textAlign: "left", background: "transparent", border: "none",
+                color: entry.hidden ? "#94a3b8" : "#f8fafc", fontSize: "11.5px", fontWeight: active ? "700" : "500",
+                cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: "3px 0",
+              }, _layerShortLabel(entry, i));
+              nameBtn.addEventListener("click", (ev) => { ev.preventDefault(); selectLayer(it.id, entry.idx); });
+              const miniStyle = { minWidth: "30px", height: "30px", padding: "0 6px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.32)", background: "rgba(15,23,42,0.92)", color: "#e2e8f0", cursor: "pointer" };
+              const upB = _mkEl("button", miniStyle, "▲");
+              upB.addEventListener("click", (ev) => { ev.preventDefault(); moveLayerOrder(it.id, entry.idx, 1); _renderLayerEditorUI(); });
+              const dnB = _mkEl("button", miniStyle, "▼");
+              dnB.addEventListener("click", (ev) => { ev.preventDefault(); moveLayerOrder(it.id, entry.idx, -1); _renderLayerEditorUI(); });
+              const eyeB = _mkEl("button", miniStyle, entry.hidden ? "Show" : "Hide");
+              eyeB.addEventListener("click", (ev) => { ev.preventDefault(); updateLayerOverride(it.id, entry.idx, { hidden: !entry.hidden }); _renderLayerEditorUI(); });
+              row.appendChild(nameBtn); row.appendChild(upB); row.appendChild(dnB); row.appendChild(eyeB);
+              stackBox.appendChild(row);
+            }
+            _layerPanelHost.appendChild(stackBox);
+
+            if (cur) {
+              const acts = _mkEl("div", { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: "5px", marginTop: "10px" });
+              const mkAct = (txt, fn) => {
+                const b = _mkEl("button", { padding: "6px 4px", fontSize: "11px", fontWeight: "600", borderRadius: "7px", border: "1px solid rgba(148,163,184,0.32)", background: "rgba(30,41,59,0.92)", color: "#e2e8f0", cursor: "pointer" }, txt);
+                b.addEventListener("click", (ev) => { ev.preventDefault(); fn(); _renderLayerEditorUI(); });
+                acts.appendChild(b);
+              };
+              mkAct("To Front", () => moveLayerOrder(it.id, cur.idx, "front"));
+              mkAct("To Back", () => moveLayerOrder(it.id, cur.idx, "back"));
+              mkAct("Reset", () => resetLayerOverride(it.id, cur.idx));
+              mkAct("Del", () => deleteLayer(it.id, cur.idx));
+              _layerPanelHost.appendChild(acts);
+            }
+            return;
+          }
+
+          // ---------------- TAB 3: STYLE (1-TAP PRO PALETTES) ----------------
+          if (_activeEditorTab === "style") {
+            _layerPanelHost.appendChild(_mkEl("div", { fontSize: "11px", fontWeight: "700", color: "#94a3b8", marginBottom: "8px" }, "8 Curated Pro Palettes (1-Tap Poora Scene):"));
+            const grid = _mkEl("div", { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "7px" });
+            PRO_PALETTES.forEach((p, pIdx) => {
+              const sw = _mkEl("button", {
+                display: "flex", alignItems: "center", gap: "7px",
+                padding: "9px 10px", borderRadius: "9px", fontSize: "11.5px", fontWeight: "700",
+                background: p.bgColor, color: p.textColor,
+                border: `1.5px solid ${p.highlightColor}`, cursor: "pointer",
+              });
+              const dot = _mkEl("span", { width: "10px", height: "10px", borderRadius: "50%", background: p.highlightColor, flexShrink: "0", display: "inline-block" });
+              sw.appendChild(dot);
+              sw.appendChild(document.createTextNode(p.name));
+              sw.addEventListener("click", (ev) => { ev.preventDefault(); applyProPalette(it.id, pIdx); _renderLayerEditorUI(); });
+              grid.appendChild(sw);
+            });
+            _layerPanelHost.appendChild(grid);
+            return;
+          }
+
+          // ---------------- TAB 2: EDIT (PRECISION − / + / ↺ SLIDERS) ----------------
+          if (!cur) {
+            _layerPanelHost.appendChild(_mkEl("div", { fontSize: "11px", color: "#fbbf24" }, "Pehle Layers tab mein koi element select karein."));
+            return;
+          }
           const L = cur.data;
+          const origL = cur.raw || {};
           const tp = String(L.type || "").toLowerCase();
 
-          // Quick action bar
-          const acts = _mkEl("div", { display: "flex", gap: "5px", marginBottom: "8px", flexWrap: "wrap" });
-          const mkAct = (txt, fn) => {
-            const b = _mkEl("button", { padding: "3px 7px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, txt);
-            b.addEventListener("click", (ev) => { ev.preventDefault(); fn(); _renderLayerEditorUI(); });
-            acts.appendChild(b);
-          };
-          mkAct("To Front", () => moveLayerOrder(it.id, cur.idx, "front"));
-          mkAct("To Back", () => moveLayerOrder(it.id, cur.idx, "back"));
-          mkAct("Reset", () => resetLayerOverride(it.id, cur.idx));
-          mkAct("Del", () => deleteLayer(it.id, cur.idx));
-          _layerPanelHost.appendChild(acts);
+          _layerPanelHost.appendChild(_mkEl("div", { fontSize: "11px", fontWeight: "700", color: "#2dd4bf", marginBottom: "8px" }, `Editing: ${_layerShortLabel(cur, entries.indexOf(cur))}`));
 
           const mkField = (labelTxt, inputEl) => {
-            const row = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginBottom: "5px" });
+            const row = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" });
             row.appendChild(_mkEl("span", { width: "68px", fontSize: "11px", color: "#cbd5e1", flexShrink: "0" }, labelTxt));
             inputEl.style.flex = "1";
             row.appendChild(inputEl);
             _layerPanelHost.appendChild(row);
           };
-          const mkSlider = (lbl, min, max, step, val, fmt, key) => {
-            const wrap = _mkEl("div", { display: "flex", alignItems: "center", gap: "6px", flex: "1" });
-            const inp = _mkEl("input", { width: "100%" });
+          // Accidental-touch-safe slider row: Label + Readout + ↺ reset (top) / − [Slider] + (bottom)
+          const mkSlider = (lbl, min, max, step, val, origVal, fmt, key) => {
+            const card = _mkEl("div", { display: "flex", flexDirection: "column", gap: "5px", marginBottom: "10px", padding: "7px 8px", borderRadius: "8px", background: "rgba(30,41,59,0.55)", border: "1px solid rgba(148,163,184,0.16)", touchAction: "pan-y" });
+            const top = _mkEl("div", { display: "flex", alignItems: "center", justifyContent: "space-between" });
+            const title = _mkEl("span", { fontSize: "11px", color: "#e2e8f0", fontWeight: "600" }, `${lbl}: `);
+            const readout = _mkEl("strong", { color: "#2dd4bf", fontSize: "11px" }, fmt(val));
+            title.appendChild(readout);
+            const rst = _mkEl("button", { padding: "2px 8px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.32)", background: "rgba(15,23,42,0.9)", color: "#e2e8f0", cursor: "pointer" }, "↺");
+            rst.title = "Reset to AI original";
+            top.appendChild(title); top.appendChild(rst);
+
+            const ctrl = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px" });
+            const btnStyle = { minWidth: "34px", height: "32px", padding: "0", fontSize: "16px", fontWeight: "700", borderRadius: "7px", border: "1px solid rgba(148,163,184,0.35)", background: "rgba(15,23,42,0.95)", color: "#f8fafc", cursor: "pointer", flexShrink: "0" };
+            const minus = _mkEl("button", btnStyle, "−");
+            const inp = _mkEl("input", { flex: "1", height: "28px", margin: "0 2px", touchAction: "pan-y" });
             inp.type = "range"; inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(val);
-            const readout = _mkEl("span", { width: "42px", textAlign: "right", fontSize: "10px", color: "#94a3b8" }, fmt(val));
+            const plus = _mkEl("button", btnStyle, "+");
+
+            const applyNum = (rawV) => {
+              const clamped = Math.max(min, Math.min(max, Math.round(Number(rawV) / step) * step));
+              const fixed = Number(clamped.toFixed(3));
+              inp.value = String(fixed);
+              readout.textContent = fmt(fixed);
+              const patch = {}; patch[key] = fixed;
+              updateLayerOverride(it.id, cur.idx, patch);
+            };
+            minus.addEventListener("click", (ev) => { ev.preventDefault(); applyNum(Number(inp.value) - step); });
+            plus.addEventListener("click", (ev) => { ev.preventDefault(); applyNum(Number(inp.value) + step); });
             inp.addEventListener("input", () => {
               const v = Number(inp.value);
               readout.textContent = fmt(v);
               const patch = {}; patch[key] = v;
               updateLayerOverride(it.id, cur.idx, patch);
             });
-            wrap.appendChild(inp); wrap.appendChild(readout);
-            mkField(lbl, wrap);
+            rst.addEventListener("click", (ev) => {
+              ev.preventDefault();
+              const ov = dyn.overrides[it.id];
+              if (ov && ov.layers && ov.layers[cur.idx]) {
+                delete ov.layers[cur.idx][key];
+              }
+              inp.value = String(origVal);
+              readout.textContent = fmt(origVal);
+              saveDynState();
+              _refreshDynPreview(it.start + 0.5);
+            });
+            ctrl.appendChild(minus); ctrl.appendChild(inp); ctrl.appendChild(plus);
+            card.appendChild(top); card.appendChild(ctrl);
+            _layerPanelHost.appendChild(card);
           };
 
           if (tp !== "media" && tp !== "image" && tp !== "png" && tp !== "lottie" && tp !== "bg" && tp !== "meshbg" && tp !== "bokeh" && tp !== "grain" && tp !== "lightsweep" && tp !== "connector") {
-            const ti = _mkEl("input", { padding: "4px 6px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px" });
+            const ti = _mkEl("input", { padding: "6px 8px", borderRadius: "7px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px" });
             ti.type = "text"; ti.value = L.text != null ? String(L.text) : "";
             ti.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { text: ti.value }));
             mkField("Text", ti);
           }
           if (tp === "media" || tp === "image" || tp === "png") {
-            const bi = _mkEl("input", { padding: "4px 6px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px", width: "70px" });
+            const bi = _mkEl("input", { padding: "6px 8px", borderRadius: "7px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px", width: "78px" });
             bi.type = "number"; bi.min = "1"; bi.step = "1"; bi.value = L.brollIndex != null ? String(L.brollIndex) : "1";
             bi.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { brollIndex: Math.max(1, parseInt(bi.value, 10) || 1) }));
             mkField("PNG #", bi);
           }
           if (tp === "lottie") {
-            const li = _mkEl("input", { padding: "4px 6px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px" });
+            const li = _mkEl("input", { padding: "6px 8px", borderRadius: "7px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px" });
             li.type = "text"; li.value = String(L.lottieId || L.assetId || "lottie_1");
             li.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { lottieId: li.value.trim() || "lottie_1" }));
             mkField("Lottie ID", li);
-            mkSlider("Speed", 0.2, 3.0, 0.1, L.speed != null ? Number(L.speed) : 1, (v) => v.toFixed(1) + "x", "speed");
+            mkSlider("Speed", 0.2, 3.0, 0.1, L.speed != null ? Number(L.speed) : 1, origL.speed != null ? Number(origL.speed) : 1, (v) => v.toFixed(1) + "x", "speed");
           }
-          mkSlider("X Pos", 0, 1, 0.01, L.x != null ? Number(L.x) : 0.5, (v) => Math.round(v * 100) + "%", "x");
-          mkSlider("Y Pos", 0, 1, 0.01, L.y != null ? Number(L.y) : 0.5, (v) => Math.round(v * 100) + "%", "y");
-          mkSlider("Scale", 0.25, 2.5, 0.02, L.scale != null ? Number(L.scale) : 1, (v) => v.toFixed(2) + "x", "scale");
-          mkSlider("Rotate", -180, 180, 1, L.rot != null ? Number(L.rot) : 0, (v) => Math.round(v) + "°", "rot");
-          mkSlider("Opacity", 0, 1, 0.02, L.opacity != null ? Number(L.opacity) : 1, (v) => Math.round(v * 100) + "%", "opacity");
-          mkSlider("Delay", 0, 8, 0.05, Number(L.delay != null ? L.delay : (L.tIn != null ? L.tIn : 0)), (v) => v.toFixed(2) + "s", "delay");
-          mkSlider("Anim Dur", 0.1, 4, 0.05, Number(L.dur != null ? L.dur : (L.tDur != null ? L.tDur : 0.55)), (v) => v.toFixed(2) + "s", "dur");
+          mkSlider("X Pos", 0, 1, 0.01, L.x != null ? Number(L.x) : 0.5, origL.x != null ? Number(origL.x) : 0.5, (v) => Math.round(v * 100) + "%", "x");
+          mkSlider("Y Pos", 0, 1, 0.01, L.y != null ? Number(L.y) : 0.5, origL.y != null ? Number(origL.y) : 0.5, (v) => Math.round(v * 100) + "%", "y");
+          mkSlider("Scale", 0.25, 2.5, 0.05, L.scale != null ? Number(L.scale) : 1, origL.scale != null ? Number(origL.scale) : 1, (v) => v.toFixed(2) + "x", "scale");
+          mkSlider("Rotate", -180, 180, 1, L.rot != null ? Number(L.rot) : 0, origL.rot != null ? Number(origL.rot) : 0, (v) => Math.round(v) + "°", "rot");
+          mkSlider("Opacity", 0, 1, 0.05, L.opacity != null ? Number(L.opacity) : 1, origL.opacity != null ? Number(origL.opacity) : 1, (v) => Math.round(v * 100) + "%", "opacity");
+          mkSlider("Delay", 0, 8, 0.05, Number(L.delay != null ? L.delay : (L.tIn != null ? L.tIn : 0)), Number(origL.delay != null ? origL.delay : (origL.tIn != null ? origL.tIn : 0)), (v) => v.toFixed(2) + "s", "delay");
+          mkSlider("Anim Dur", 0.1, 4, 0.05, Number(L.dur != null ? L.dur : (L.tDur != null ? L.tDur : 0.55)), Number(origL.dur != null ? origL.dur : (origL.tDur != null ? origL.tDur : 0.55)), (v) => v.toFixed(2) + "s", "dur");
 
-          const clrRow = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" });
-          const cInp = _mkEl("input", { width: "36px", height: "24px", border: "none", background: "transparent" });
+          const clrRow = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginTop: "6px" });
+          const cInp = _mkEl("input", { width: "40px", height: "28px", border: "none", background: "transparent" });
           cInp.type = "color"; cInp.value = /^#[0-9a-fA-F]{6}$/.test(String(L.color || "")) ? L.color : "#2dd4bf";
           cInp.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { color: cInp.value }));
-          clrRow.appendChild(_mkEl("span", { fontSize: "11px", color: "#cbd5e1" }, "Color:"));
+          clrRow.appendChild(_mkEl("span", { fontSize: "11px", color: "#cbd5e1", fontWeight: "600" }, "Color:"));
           clrRow.appendChild(cInp);
           if (tp === "media" || tp === "image" || tp === "png") {
-            const cutBtn = _mkEl("button", { marginLeft: "auto", padding: "3px 8px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(45,212,191,0.4)", background: L.cutout !== false ? "rgba(45,212,191,0.22)" : "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, L.cutout !== false ? "Cutout: ON" : "Cutout: OFF");
+            const cutBtn = _mkEl("button", { marginLeft: "auto", padding: "5px 10px", fontSize: "11px", borderRadius: "7px", border: "1px solid rgba(45,212,191,0.4)", background: L.cutout !== false ? "rgba(45,212,191,0.22)" : "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, L.cutout !== false ? "Cutout: ON" : "Cutout: OFF");
             cutBtn.addEventListener("click", (ev) => { ev.preventDefault(); updateLayerOverride(it.id, cur.idx, { cutout: L.cutout === false }); _renderLayerEditorUI(); });
             clrRow.appendChild(cutBtn);
           }
           if (tp === "lottie") {
-            const lpBtn = _mkEl("button", { marginLeft: "auto", padding: "3px 8px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(45,212,191,0.4)", background: L.loop !== false ? "rgba(45,212,191,0.22)" : "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, L.loop !== false ? "Loop: ON" : "Loop: OFF");
+            const lpBtn = _mkEl("button", { marginLeft: "auto", padding: "5px 10px", fontSize: "11px", borderRadius: "7px", border: "1px solid rgba(45,212,191,0.4)", background: L.loop !== false ? "rgba(45,212,191,0.22)" : "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, L.loop !== false ? "Loop: ON" : "Loop: OFF");
             lpBtn.addEventListener("click", (ev) => { ev.preventDefault(); updateLayerOverride(it.id, cur.idx, { loop: L.loop === false }); _renderLayerEditorUI(); });
             clrRow.appendChild(lpBtn);
           }
           _layerPanelHost.appendChild(clrRow);
         }
+
+        // Wire Peek Preview toggle + Recreate Apply Replaced JSON button
+        let _peekOn = false;
+        wire("dynPeekPreviewBtn", "click", () => {
+          _peekOn = !_peekOn;
+          const card = document.getElementById("winDynamicCard");
+          const btn = document.getElementById("dynPeekPreviewBtn");
+          if (card) {
+            card.style.height = _peekOn ? "44dvh" : "97dvh";
+            card.style.maxHeight = _peekOn ? "44dvh" : "97dvh";
+            card.style.opacity = _peekOn ? "0.94" : "1";
+          }
+          if (btn) btn.textContent = _peekOn ? "⤢ Full" : "👁 Peek";
+        });
+        function _applyReplacedGfxJson(rawText) {
+          const it = getSelectedItem();
+          if (!it) return false;
+          let clean = String(rawText || "").trim();
+          clean = clean.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+          let obj = JSON.parse(clean);
+          if (obj && Array.isArray(obj.dynamicGfx) && obj.dynamicGfx.length) obj = obj.dynamicGfx[0];
+          else if (Array.isArray(obj) && obj.length) obj = obj[0];
+          if (!obj || typeof obj !== "object") throw new Error("Invalid dynamicGfx JSON object");
+          const idx = dyn.gfxList.findIndex((g) => g.id === it.id);
+          if (idx === -1) return false;
+          const merged = Object.assign({}, it, obj, {
+            id: it.id,
+            start: obj.start != null ? Number(obj.start) : it.start,
+            end: obj.end != null ? Number(obj.end) : it.end,
+          });
+          dyn.gfxList[idx] = merged;
+          dyn.compiled.delete(it.id);
+          delete dyn.overrides[it.id];
+          window.__execSelectedLayer = null;
+          saveDynState();
+          populateInspector();
+          _renderLayerEditorUI();
+          _refreshDynPreview(merged.start + 0.5);
+          return true;
+        }
+        wire("dynApplyReplaceJsonBtn", "click", () => {
+          const ta = document.getElementById("dynReplaceJsonInput");
+          if (!ta || !ta.value.trim()) {
+            if (typeof window.showToast === "function") window.showToast("Pehle JSON paste karein!");
+            return;
+          }
+          try {
+            const ok = _applyReplacedGfxJson(ta.value);
+            if (ok) {
+              ta.value = "";
+              if (typeof window.showToast === "function") window.showToast("Graphic replaced & applied ✓");
+            }
+          } catch (err) {
+            if (typeof window.showToast === "function") window.showToast("JSON Error: " + (err && err.message ? err.message : "invalid"));
+          }
+        });
 
         // Hook Inspector open/close/select so selection outline only shows while editing
         wire("openDynamicParamsBtn", "click", () => { window.__execLayerEditorOpen = true; _renderLayerEditorUI(); _refreshDynPreview(0); });
@@ -1848,6 +1972,7 @@
           hitTestCanvas,
           palettes: PRO_PALETTES,
           applyPalette: applyProPalette,
+          applyReplacedJson: _applyReplacedGfxJson,
           registerAsset: (key, imgEl) => { if (key && imgEl) dyn.assetMap[key] = imgEl; },
         };
       })();
