@@ -45,3 +45,10 @@ target_link_libraries(whisper_jni
     ${log-lib}
     ${android-lib}
 )
+
+# Ensure whisper/ggml C & C++ targets ALWAYS compile with -O3 -DNDEBUG (never -O0)
+foreach(_t whisper ggml ggml-base ggml-cpu)
+    if (TARGET ${_t})
+        target_compile_options(${_t} PRIVATE -O3 -DNDEBUG)
+    endif()
+endforeach()
