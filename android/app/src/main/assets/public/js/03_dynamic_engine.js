@@ -87,6 +87,69 @@
             return `rgba(${c[0]},${c[1]},${c[2]},${clamp01(a).toFixed(3)})`;
           }
 
+          // ===============================================================
+          // Algorithmic HSL Color Family Engine (Unlimited, Zero Random!)
+          // ===============================================================
+          const HARMONY_RULES = ["Monochromatic", "Analogous", "Complementary", "Split-Comp", "Triadic"];
+          const FONT_FAMILIES = [
+            { id: "editorial", name: "Editorial", display: "Montserrat", body: "Montserrat" },
+            { id: "cinema", name: "Cinema", display: "Bebas Neue", body: "Montserrat" },
+            { id: "luxury", name: "Luxury", display: "Playfair Display", body: "Montserrat" },
+            { id: "tech", name: "Tech Clean", display: "Inter", body: "Inter" },
+            { id: "modern", name: "Modern Pop", display: "Poppins", body: "Inter" },
+            { id: "classic", name: "Classic Serif", display: "Georgia", body: "Helvetica Neue" },
+          ];
+          function _hslToHex(h, s, l) {
+            h = ((Number(h) % 360) + 360) % 360;
+            s = Math.max(0, Math.min(100, Number(s))) / 100;
+            l = Math.max(0, Math.min(100, Number(l))) / 100;
+            const a = s * Math.min(l, 1 - l);
+            const f = (n) => {
+              const k = (n + h / 30) % 12;
+              const col = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+              return Math.round(255 * col).toString(16).padStart(2, "0");
+            };
+            return `#${f(0)}${f(8)}${f(4)}`;
+          }
+          function generateColorFamily(baseHue, ruleName, mode) {
+            const h = ((Number(baseHue) % 360) + 360) % 360;
+            const rule = String(ruleName || "Monochromatic");
+            const isLight = mode === "light";
+            let accentH = h;
+            let labelH = h;
+            if (rule === "Analogous") { accentH = h + 28; labelH = h - 28; }
+            else if (rule === "Complementary") { accentH = h + 180; labelH = h; }
+            else if (rule === "Split-Comp") { accentH = h + 150; labelH = h + 210; }
+            else if (rule === "Triadic") { accentH = h + 120; labelH = h + 240; }
+
+            if (isLight) {
+              return {
+                hue: h, rule, mode: "light",
+                bgColor: _hslToHex(h, 28, 96),
+                cardBg: _hslToHex(h, 22, 100),
+                animColor: _hslToHex(accentH, 72, 38),
+                highlightColor: _hslToHex(accentH, 72, 38),
+                secondaryAccent: _hslToHex(labelH, 76, 42),
+                titleColor: _hslToHex(h, 30, 12),
+                subtitleColor: _hslToHex(h, 18, 30),
+                labelColor: _hslToHex(labelH, 78, 32),
+                textColor: _hslToHex(h, 30, 12),
+              };
+            }
+            return {
+              hue: h, rule, mode: "dark",
+              bgColor: _hslToHex(h, 48, 7),
+              cardBg: _hslToHex(h, 42, 12),
+              animColor: _hslToHex(accentH, 78, 58),
+              highlightColor: _hslToHex(accentH, 78, 58),
+              secondaryAccent: _hslToHex(labelH, 84, 66),
+              titleColor: _hslToHex(h, 18, 97),
+              subtitleColor: _hslToHex(h, 16, 80),
+              labelColor: _hslToHex(labelH, 82, 66),
+              textColor: _hslToHex(h, 18, 97),
+            };
+          }
+
           function colors(p) {
             p = p || {};
             const anim = String(p.animColor || p.accent || p.accentColor || p.primary || "#2dd4bf");
@@ -411,7 +474,7 @@
               ctx.lineWidth = Math.max(1, bh * 0.06);
               ctx.strokeStyle = rgba(opts.color || c.anim, 0.72);
               ctx.stroke();
-              drawTextLine(ctx, txt, 0, 0, bw * 0.9, fs, 700, opts.textColor || c.label, "center");
+              drawTextLine(ctx, txt, 0, 0, bw * 0.9, fs, 700, opts.color || opts.textColor || c.label, "center");
               ctx.restore();
             },
             callout(ctx, x1, y1, x2, y2, txt, w, p, opts, pal) {
@@ -428,7 +491,7 @@
               ctx.beginPath(); ctx.arc(x1, y1, Math.max(3, w * 0.009), 0, Math.PI * 2); ctx.fill();
               if (ep > 0.65) {
                 ctx.globalAlpha *= (ep - 0.65) / 0.35;
-                drawTextLine(ctx, txt, x2, y2 - w * 0.025, w * 0.4, Math.max(9, w * 0.026), 700, c.title, x2 >= x1 ? "left" : "right");
+                drawTextLine(ctx, txt, x2, y2 - w * 0.025, w * 0.4, Math.max(9, w * 0.026), 700, opts.color || c.title, x2 >= x1 ? "left" : "right");
               }
               ctx.restore();
             },
@@ -548,6 +611,8 @@
               const lOp = L.opacity != null ? Math.max(0, Math.min(1, Number(L.opacity))) : 1;
               const isBackdrop = (type === "bg" || type === "meshbg" || type === "bokeh" || type === "grain" || type === "lightsweep");
 
+              const _prevLockClr = Boolean(window.__execLockLayerColor);
+              if (L.lockColor || (entry.ov && entry.ov.color)) window.__execLockLayerColor = true;
               ctx.save();
               if (lOp < 0.999) ctx.globalAlpha *= lOp;
               if (!isBackdrop && (Math.abs(lScale - 1) > 0.001 || Math.abs(lRot) > 0.001)) {
@@ -591,6 +656,7 @@
                 }
               }
               ctx.restore();
+              window.__execLockLayerColor = _prevLockClr;
 
               const box = _estimateLayerBox(L, w, h);
               if (recordHits) {
@@ -931,7 +997,7 @@
             }
           };
 
-          return { ease, beat, rgba, colors, rr, bg, glass, viz, text, cine, assets: _assetsApi, renderLayers, mergeEditableLayers: _mergeEditableLayers };
+          return { ease, beat, rgba, colors, rr, bg, glass, viz, text, cine, assets: _assetsApi, renderLayers, mergeEditableLayers: _mergeEditableLayers, generateColorFamily, HARMONY_RULES, FONT_FAMILIES };
         })();
         window.MGKit = MGKit;
         window.CinematicKit = MGKit.cine;
@@ -1166,11 +1232,17 @@
               return _ovLabelClr || _ovTitleClr || _ovTextClr;
             };
             ctx.fillText = function (txt, x, y, maxW) {
-              if (typeof ctx.font === "string" && !/Montserrat|Inter|Roboto|Playfair|Bebas|Anton|Poppins/i.test(ctx.font)) {
+              const _ff = window.__execActiveFontFamily;
+              if (_ff && typeof ctx.font === "string") {
+                const _px = _parseFontPx(ctx.font);
+                const _isDisp = _px >= Math.max(26, Math.min(vw, vh) * 0.055);
+                const _fam = _isDisp ? _ff.display : _ff.body;
+                ctx.font = ctx.font.replace(/(["']?)(Montserrat|Inter|Roboto|Playfair Display|Bebas Neue|Anton|Poppins|Georgia|Helvetica Neue|system-ui|-apple-system|sans-serif)\1.*$/i, `"${_fam}", "Montserrat", "Inter", Arial, sans-serif`);
+              } else if (typeof ctx.font === "string" && !/Montserrat|Inter|Roboto|Playfair|Bebas|Anton|Poppins/i.test(ctx.font)) {
                 ctx.font = ctx.font.replace(/(?:system-ui|-apple-system|sans-serif)(\s*,\s*(?:system-ui|-apple-system|sans-serif))*/i, '"Montserrat", "Inter", "Roboto", "Helvetica Neue", Arial, sans-serif');
               }
               const mw = (typeof maxW === "number" && maxW > 0) ? Math.min(maxW, safeMaxW) : safeMaxW;
-              const _roleClr = _pickRoleColor(txt, y);
+              const _roleClr = window.__execLockLayerColor ? "" : _pickRoleColor(txt, y);
               if (_roleClr) {
                 const _prevFs = ctx.fillStyle;
                 ctx.fillStyle = _roleClr;
@@ -1180,7 +1252,7 @@
               }
               return origFillText(txt, x, y, mw);
             };
-            if (_ovAnimClr) {
+            if (_ovAnimClr && !window.__execLockLayerColor) {
               ctx.stroke = function () {
                 const _prevSs = ctx.strokeStyle;
                 ctx.strokeStyle = _ovAnimClr;
@@ -1207,6 +1279,7 @@
                 effParams._gfxEnd = Number(item.end) || (effParams._gfxStart + dur);
               }
               const _layers = Array.isArray(item.layers) ? item.layers : (effParams && Array.isArray(effParams.layers) ? effParams.layers : null);
+              window.__execActiveFontFamily = (ov && ov.fontFamilyObj) || (effParams && effParams.fontFamilyObj) || null;
               const _meta = {
                 itemId: item.id,
                 itemOv: ov,
@@ -1510,25 +1583,64 @@
           { name: "Crimson Doc", bgColor: "#14090c", cardBg: "#241117", highlightColor: "#fb7185", secondaryAccent: "#fbbf24", textColor: "#fff1f2" },
           { name: "Forest Sage", bgColor: "#0a1612", cardBg: "#122620", highlightColor: "#4ade80", secondaryAccent: "#fde047", textColor: "#f0fdf4" },
         ];
-        function applyProPalette(itemId, palIdx) {
+        function applyColorFamily(itemId, hue, ruleName, mode) {
           const it = _getItemById(itemId);
-          const p = PRO_PALETTES[Number(palIdx)];
-          if (!it || !p) return false;
+          if (!it) return null;
+          const f = MGKit.generateColorFamily(hue, ruleName, mode);
           const ov = _ensureItemOv(itemId);
-          ov.bgColor = p.bgColor;
-          ov.accent = p.highlightColor;
-          ov.textColor = p.textColor;
+          ov.bgColor = f.bgColor;
+          ov.animColor = f.animColor;
+          ov.accent = f.highlightColor;
+          ov.titleColor = f.titleColor;
+          ov.subtitleColor = f.subtitleColor;
+          ov.labelColor = f.labelColor;
+          ov.textColor = f.textColor;
+          ov.colorFamily = { hue: f.hue, rule: f.rule, mode: f.mode };
           if (!it.params || typeof it.params !== "object") it.params = {};
-          it.params.bgColor = p.bgColor;
-          it.params.cardBg = p.cardBg;
-          it.params.highlightColor = p.highlightColor;
-          it.params.secondaryAccent = p.secondaryAccent;
-          it.params.textColor = p.textColor;
+          Object.assign(it.params, {
+            bgColor: f.bgColor,
+            cardBg: f.cardBg,
+            animColor: f.animColor,
+            accent: f.highlightColor,
+            highlightColor: f.highlightColor,
+            secondaryAccent: f.secondaryAccent,
+            titleColor: f.titleColor,
+            subtitleColor: f.subtitleColor,
+            labelColor: f.labelColor,
+            textColor: f.textColor,
+          });
+          if (ov.layers && typeof ov.layers === "object") {
+            for (const k of Object.keys(ov.layers)) {
+              if (ov.layers[k] && !ov.layers[k].lockColor) delete ov.layers[k].color;
+            }
+          }
           saveDynState();
           syncInspectorFields();
           _refreshDynPreview(it.start + 0.5);
-          if (typeof window.showToast === "function") window.showToast(`Palette: ${p.name} ✓`);
-          return true;
+          return f;
+        }
+        function applyFontFamily(itemId, famId) {
+          const it = _getItemById(itemId);
+          const fam = MGKit.FONT_FAMILIES.find((x) => x.id === famId) || MGKit.FONT_FAMILIES[0];
+          if (!it || !fam) return false;
+          const ov = _ensureItemOv(itemId);
+          ov.fontFamilyObj = fam;
+          if (!it.params || typeof it.params !== "object") it.params = {};
+          it.params.fontFamilyObj = fam;
+          it.params.displayFont = fam.display;
+          it.params.font = fam.body;
+          saveDynState();
+          _refreshDynPreview(it.start + 0.5);
+          return fam;
+        }
+        function applyProPalette(itemId, palIdx) {
+          const presets = [
+            [185, "Analogous", "dark"], [210, "Monochromatic", "dark"], [42, "Monochromatic", "light"],
+            [45, "Complementary", "dark"], [165, "Analogous", "dark"], [235, "Split-Comp", "dark"],
+            [350, "Split-Comp", "dark"], [135, "Analogous", "dark"],
+          ];
+          const pr = presets[Number(palIdx) % presets.length] || presets[0];
+          return applyColorFamily(itemId, pr[0], pr[1], pr[2]);
         }
         function moveLayerOrder(itemId, idx, dir) {
           const it = _getItemById(itemId);
@@ -1715,24 +1827,74 @@
             return;
           }
 
-          // ---------------- TAB 3: STYLE (1-TAP PRO PALETTES) ----------------
+          // ---------------- TAB 3: STYLE (UNLIMITED COLOR FAMILY + FONT FAMILY) ----------------
           if (_activeEditorTab === "style") {
-            _layerPanelHost.appendChild(_mkEl("div", { fontSize: "11px", fontWeight: "700", color: "#94a3b8", marginBottom: "8px" }, "8 Curated Pro Palettes (1-Tap Poora Scene):"));
-            const grid = _mkEl("div", { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "7px" });
-            PRO_PALETTES.forEach((p, pIdx) => {
-              const sw = _mkEl("button", {
-                display: "flex", alignItems: "center", gap: "7px",
-                padding: "9px 10px", borderRadius: "9px", fontSize: "11.5px", fontWeight: "700",
-                background: p.bgColor, color: p.textColor,
-                border: `1.5px solid ${p.highlightColor}`, cursor: "pointer",
-              });
-              const dot = _mkEl("span", { width: "10px", height: "10px", borderRadius: "50%", background: p.highlightColor, flexShrink: "0", display: "inline-block" });
-              sw.appendChild(dot);
-              sw.appendChild(document.createTextNode(p.name));
-              sw.addEventListener("click", (ev) => { ev.preventDefault(); applyProPalette(it.id, pIdx); _renderLayerEditorUI(); });
-              grid.appendChild(sw);
+            const ovCur = (dyn.overrides[it.id] && dyn.overrides[it.id].colorFamily) || { hue: 185, rule: "Analogous", mode: "dark" };
+            let fHue = Number(ovCur.hue) || 185;
+            let fRule = ovCur.rule || "Analogous";
+            let fMode = ovCur.mode || "dark";
+
+            const cfBox = _mkEl("div", { padding: "10px", borderRadius: "9px", background: "rgba(30,41,59,0.6)", border: "1px solid rgba(45,212,191,0.3)", marginBottom: "10px" });
+            cfBox.appendChild(_mkEl("div", { fontSize: "11px", fontWeight: "700", color: "#2dd4bf", marginBottom: "6px" }, "Unlimited Color Family (Rule-Based)"));
+
+            const prev = MGKit.generateColorFamily(fHue, fRule, fMode);
+            const strip = _mkEl("div", { display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: "4px", marginBottom: "8px" });
+            [prev.bgColor, prev.cardBg, prev.animColor, prev.secondaryAccent, prev.titleColor].forEach((hex) => {
+              strip.appendChild(_mkEl("div", { height: "22px", borderRadius: "5px", background: hex, border: "1px solid rgba(255,255,255,0.22)" }));
             });
-            _layerPanelHost.appendChild(grid);
+            cfBox.appendChild(strip);
+
+            const hRow = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" });
+            const hLbl = _mkEl("span", { fontSize: "11px", width: "58px", color: "#e2e8f0" }, `Hue ${Math.round(fHue)}°`);
+            const hInp = _mkEl("input", { flex: "1", height: "26px", touchAction: "pan-y" });
+            hInp.type = "range"; hInp.min = "0"; hInp.max = "359"; hInp.step = "1"; hInp.value = String(fHue);
+            hInp.addEventListener("input", () => {
+              fHue = Number(hInp.value);
+              hLbl.textContent = `Hue ${Math.round(fHue)}°`;
+              applyColorFamily(it.id, fHue, fRule, fMode);
+            });
+            hInp.addEventListener("change", () => _renderLayerEditorUI());
+            hRow.appendChild(hLbl); hRow.appendChild(hInp);
+            cfBox.appendChild(hRow);
+
+            const rRow = _mkEl("div", { display: "flex", gap: "4px", flexWrap: "wrap", marginBottom: "8px" });
+            MGKit.HARMONY_RULES.forEach((rn) => {
+              const act = fRule === rn;
+              const rb = _mkEl("button", {
+                padding: "4px 7px", fontSize: "10px", fontWeight: "600", borderRadius: "6px", cursor: "pointer",
+                border: act ? "1px solid #2dd4bf" : "1px solid rgba(148,163,184,0.3)",
+                background: act ? "rgba(45,212,191,0.24)" : "rgba(15,23,42,0.8)", color: "#f8fafc",
+              }, rn);
+              rb.addEventListener("click", (ev) => { ev.preventDefault(); applyColorFamily(it.id, fHue, rn, fMode); _renderLayerEditorUI(); });
+              rRow.appendChild(rb);
+            });
+            cfBox.appendChild(rRow);
+
+            const actRow = _mkEl("div", { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" });
+            const modeBtn = _mkEl("button", { padding: "6px", fontSize: "11px", fontWeight: "700", borderRadius: "7px", border: "1px solid rgba(148,163,184,0.35)", background: "rgba(15,23,42,0.92)", color: "#f8fafc", cursor: "pointer" }, fMode === "dark" ? "Mode: Dark" : "Mode: Light");
+            modeBtn.addEventListener("click", (ev) => { ev.preventDefault(); applyColorFamily(it.id, fHue, fRule, fMode === "dark" ? "light" : "dark"); _renderLayerEditorUI(); });
+            const nextBtn = _mkEl("button", { padding: "6px", fontSize: "11px", fontWeight: "700", borderRadius: "7px", border: "1px solid #2dd4bf", background: "rgba(45,212,191,0.22)", color: "#f0fdfa", cursor: "pointer" }, "↻ Next Family");
+            nextBtn.addEventListener("click", (ev) => { ev.preventDefault(); applyColorFamily(it.id, (fHue + 36) % 360, fRule, fMode); _renderLayerEditorUI(); });
+            actRow.appendChild(modeBtn); actRow.appendChild(nextBtn);
+            cfBox.appendChild(actRow);
+            _layerPanelHost.appendChild(cfBox);
+
+            const curFam = ((dyn.overrides[it.id] && dyn.overrides[it.id].fontFamilyObj) || MGKit.FONT_FAMILIES[0]);
+            const ffBox = _mkEl("div", { padding: "10px", borderRadius: "9px", background: "rgba(30,41,59,0.6)", border: "1px solid rgba(148,163,184,0.24)" });
+            ffBox.appendChild(_mkEl("div", { fontSize: "11px", fontWeight: "700", color: "#38bdf8", marginBottom: "6px" }, "Text Family Pairing:"));
+            const ffGrid = _mkEl("div", { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" });
+            MGKit.FONT_FAMILIES.forEach((fm) => {
+              const act = curFam.id === fm.id;
+              const fb = _mkEl("button", {
+                padding: "7px 6px", fontSize: "11px", fontWeight: "700", borderRadius: "7px", cursor: "pointer",
+                border: act ? "1px solid #38bdf8" : "1px solid rgba(148,163,184,0.28)",
+                background: act ? "rgba(56,189,248,0.2)" : "rgba(15,23,42,0.85)", color: "#f8fafc",
+              }, `${fm.name}`);
+              fb.addEventListener("click", (ev) => { ev.preventDefault(); applyFontFamily(it.id, fm.id); _renderLayerEditorUI(); });
+              ffGrid.appendChild(fb);
+            });
+            ffBox.appendChild(ffGrid);
+            _layerPanelHost.appendChild(ffBox);
             return;
           }
 
@@ -1809,6 +1971,12 @@
             ti.type = "text"; ti.value = L.text != null ? String(L.text) : "";
             ti.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { text: ti.value }));
             mkField("Text", ti);
+            if (tp === "lowerthird" || tp === "card" || tp === "glass") {
+              const si = _mkEl("input", { padding: "6px 8px", borderRadius: "7px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px" });
+              si.type = "text"; si.value = L.subtitle != null ? String(L.subtitle) : (L.sub != null ? String(L.sub) : "");
+              si.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { subtitle: si.value, sub: si.value }));
+              mkField("Subtitle", si);
+            }
           }
           if (tp === "media" || tp === "image" || tp === "png") {
             const bi = _mkEl("input", { padding: "6px 8px", borderRadius: "7px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px", width: "78px" });
@@ -1825,6 +1993,8 @@
           }
           mkSlider("X Pos", 0, 1, 0.01, L.x != null ? Number(L.x) : 0.5, origL.x != null ? Number(origL.x) : 0.5, (v) => Math.round(v * 100) + "%", "x");
           mkSlider("Y Pos", 0, 1, 0.01, L.y != null ? Number(L.y) : 0.5, origL.y != null ? Number(origL.y) : 0.5, (v) => Math.round(v * 100) + "%", "y");
+          mkSlider("Width", 0.05, 1.0, 0.01, L.w != null ? Number(L.w) : 0.4, origL.w != null ? Number(origL.w) : 0.4, (v) => Math.round(v * 100) + "%", "w");
+          mkSlider("Height", 0.05, 1.0, 0.01, L.h != null ? Number(L.h) : 0.28, origL.h != null ? Number(origL.h) : 0.28, (v) => Math.round(v * 100) + "%", "h");
           mkSlider("Scale", 0.25, 2.5, 0.05, L.scale != null ? Number(L.scale) : 1, origL.scale != null ? Number(origL.scale) : 1, (v) => v.toFixed(2) + "x", "scale");
           mkSlider("Rotate", -180, 180, 1, L.rot != null ? Number(L.rot) : 0, origL.rot != null ? Number(origL.rot) : 0, (v) => Math.round(v) + "°", "rot");
           mkSlider("Opacity", 0, 1, 0.05, L.opacity != null ? Number(L.opacity) : 1, origL.opacity != null ? Number(origL.opacity) : 1, (v) => Math.round(v * 100) + "%", "opacity");
@@ -1834,7 +2004,7 @@
           const clrRow = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginTop: "6px" });
           const cInp = _mkEl("input", { width: "40px", height: "28px", border: "none", background: "transparent" });
           cInp.type = "color"; cInp.value = /^#[0-9a-fA-F]{6}$/.test(String(L.color || "")) ? L.color : "#2dd4bf";
-          cInp.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { color: cInp.value }));
+          cInp.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { color: cInp.value, textColor: cInp.value, lockColor: true }));
           clrRow.appendChild(_mkEl("span", { fontSize: "11px", color: "#cbd5e1", fontWeight: "600" }, "Color:"));
           clrRow.appendChild(cInp);
           if (tp === "media" || tp === "image" || tp === "png") {
@@ -1972,6 +2142,11 @@
           hitTestCanvas,
           palettes: PRO_PALETTES,
           applyPalette: applyProPalette,
+          generateColorFamily: MGKit.generateColorFamily,
+          applyColorFamily,
+          applyFontFamily,
+          harmonyRules: MGKit.HARMONY_RULES,
+          fontFamilies: MGKit.FONT_FAMILIES,
           applyReplacedJson: _applyReplacedGfxJson,
           registerAsset: (key, imgEl) => { if (key && imgEl) dyn.assetMap[key] = imgEl; },
         };
