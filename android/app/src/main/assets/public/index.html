@@ -1032,23 +1032,24 @@
     <script src="./js/02_main_app_core.js"></script>
 
 
-    <!-- BATCH 1: AI GFX INSPECTOR (CLEAN FRAMING LOCK) -->
+    <!-- BATCH 1: AI GFX INSPECTOR (FULL-HEIGHT SINGLE-SCROLL + SINGLE ELEMENT EDITOR) -->
     <div class="win-backdrop" id="winDynamicParams">
-      <div class="win-card" style="width:min(96vw,480px);max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;padding:12px;gap:10px;">
-        <div class="win-head" style="flex-shrink:0;margin-bottom:0;">
-          <div class="win-title">AI GFX Framing &amp; Params <span class="win-tag">v2</span></div>
-          <button class="btn" id="closeDynamicParamsBtn" type="button">✕</button>
+      <div class="win-card" style="width:min(98vw,640px);height:94dvh;max-height:94dvh;display:flex;flex-direction:column;overflow:hidden;padding:10px 12px;gap:8px;">
+        <div class="win-head" style="flex-shrink:0;margin-bottom:0;padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,.18);">
+          <div class="win-title">AI GFX Editor &amp; Params <span class="win-tag">v2</span></div>
+          <button class="btn" id="closeDynamicParamsBtn" type="button" style="padding:4px 10px;">✕</button>
         </div>
 
-        <div style="flex-shrink:0;display:flex;flex-direction:column;gap:6px;">
-          <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;font-weight:600;">
-            <span>Active Layer</span>
-            <select id="dynGfxSelect" style="width:100%;padding:7px 8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);font-size:12px;"></select>
-          </label>
-          <div id="dynErrorBox" style="display:none;padding:6px 8px;border-radius:7px;background:rgba(239,68,68,.18);border:1px solid rgba(248,113,113,.55);color:#fecaca;font-size:10.5px;font-family:var(--mono);word-break:break-word;"></div>
-        </div>
+        <div id="dynScrollBody" style="flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:12px;padding:4px 4px 14px 2px;font-size:12px;">
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;font-weight:600;">
+              <span>Active GFX Scene</span>
+              <select id="dynGfxSelect" style="width:100%;padding:8px 10px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);font-size:12.5px;"></select>
+            </label>
+            <div id="dynErrorBox" style="display:none;padding:6px 8px;border-radius:7px;background:rgba(239,68,68,.18);border:1px solid rgba(248,113,113,.55);color:#fecaca;font-size:10.5px;font-family:var(--mono);word-break:break-word;"></div>
+          </div>
 
-        <div style="flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:12px;padding:2px 4px 8px 2px;font-size:12px;">
+          <div id="dynLayerEditorSlot"></div>
           <!-- Group 1: Text & Colors -->
           <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:10px;">
             <div style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#38bdf8;text-transform:uppercase;">Text &amp; Colors</div>
@@ -1211,11 +1212,26 @@
             <textarea id="dynCodeEdit" rows="6" style="width:100%;margin-top:6px;padding:6px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);font-family:var(--mono);font-size:10.5px;line-height:1.4;resize:vertical;"></textarea>
             <button class="btn" id="dynApplyCodeBtn" type="button" style="margin-top:6px;width:100%;padding:6px;font-size:11px;background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.45);">Apply Code &amp; Re-Render</button>
           </details>
+
+          <div style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.22);">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span style="font-size:11px;color:#94a3b8;margin-right:4px;font-weight:600;">Sync Shift:</span>
+              <button class="btn" id="dynShiftM05" type="button" style="padding:4px 8px;font-size:11px;">-0.5s</button>
+              <button class="btn" id="dynShiftM01" type="button" style="padding:4px 8px;font-size:11px;">-0.1s</button>
+              <button class="btn" id="dynShiftP01" type="button" style="padding:4px 8px;font-size:11px;">+0.1s</button>
+              <button class="btn" id="dynShiftP05" type="button" style="padding:4px 8px;font-size:11px;">+0.5s</button>
+              <button class="btn" id="dynShiftRst" type="button" style="padding:4px 8px;font-size:11px;">↺</button>
+              <span id="dynShiftReadout" style="font-size:11px;color:#38bdf8;margin-left:auto;font-weight:700;">0.00s</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" id="dynSwapArgsBtn" type="button" style="flex:1;" title="Toggle customCanvasJs arg order (w/h/t)">⇄ Fix Args</button>
+              <button class="btn" id="dynParamResetBtn" type="button" style="flex:1;">Reset Framing</button>
+            </div>
+          </div>
         </div>
 
-        <div class="win-actions-bar" style="flex-shrink:0;margin-top:2px;">
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:8px;padding:6px;border-radius:8px;background:rgba(15,23,42,0.7);border:1px solid rgba(56,189,248,0.22);width:100%;"><span style="font-size:10.5px;color:#94a3b8;margin-right:4px;">Sync Shift:</span><button class="btn" id="dynShiftM05" type="button" style="padding:3px 7px;font-size:10.5px;">-0.5s</button><button class="btn" id="dynShiftM01" type="button" style="padding:3px 7px;font-size:10.5px;">-0.1s</button><button class="btn" id="dynShiftP01" type="button" style="padding:3px 7px;font-size:10.5px;">+0.1s</button><button class="btn" id="dynShiftP05" type="button" style="padding:3px 7px;font-size:10.5px;">+0.5s</button><button class="btn" id="dynShiftRst" type="button" style="padding:3px 7px;font-size:10.5px;">↺</button><span id="dynShiftReadout" style="font-size:10.5px;color:#38bdf8;margin-left:auto;">0.00s</span></div><button class="btn" id="dynSwapArgsBtn" type="button" title="Toggle customCanvasJs arg order (w/h/t)">⇄ Fix Args</button><button class="btn" id="dynParamResetBtn" type="button">Reset Framing</button>
-          <button class="btn btn-accent" id="dynParamDoneBtn" type="button">Done</button>
+        <div class="win-actions-bar" style="flex-shrink:0;margin-top:0;padding-top:6px;border-top:1px solid rgba(148,163,184,.18);display:flex;justify-content:flex-end;">
+          <button class="btn btn-accent" id="dynParamDoneBtn" type="button" style="width:100%;padding:9px 14px;font-weight:700;">Done</button>
         </div>
       </div>
     </div>
