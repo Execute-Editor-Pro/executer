@@ -3609,37 +3609,57 @@ ${styleCnt > 1 ? `{
         state.arollThumbUrl = null;
         async function generateArollThumbs() {
           if (window._generatingArThumb || state.arollThumbUrl) return;
-          window._generatingArThumb = true;
           if (!state.videoUrl || !state.duration) return;
+          window._generatingArThumb = true;
           let v = null;
           try {
-            v = document.createElement("video");
-            v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = state.videoUrl;
-            v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
-            document.body.appendChild(v);
-            v.load();
-            await new Promise((res, rej) => {
-              const ok = () => { if (v.readyState >= 2 && v.videoWidth > 0) res(); };
-              v.addEventListener("loadeddata", ok, { once: true });
-              v.addEventListener("canplay", ok, { once: true });
-              v.addEventListener("error", rej, { once: true });
-              setTimeout(res, 3500);
-            });
-            if (v.readyState < 2 || !v.videoWidth) return;
             const frames = 4;
             const fw = 54, fh = 36;
             const c = document.createElement("canvas");
             c.width = fw * frames; c.height = fh;
             const cx = c.getContext("2d");
-            for (let i = 0; i < frames; i++) {
-              const t = (i + 0.3) * (state.duration / frames);
-              await seekVideoElement(v, t);
-              await new Promise((r) => requestAnimationFrame(r));
-              try { cx.drawImage(v, i * fw, 0, fw, fh); } catch {}
+            let drawn = 0;
+            const vUrl = String(state.videoUrl || "");
+            v = document.createElement("video");
+            v.muted = true; v.playsInline = true; v.preload = "auto";
+            if (/^https?:\/\//i.test(vUrl)) v.crossOrigin = "anonymous";
+            v.src = vUrl;
+            v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
+            document.body.appendChild(v);
+            v.load();
+            await new Promise((res) => {
+              const ok = () => { if (v.readyState >= 2 && v.videoWidth > 0) res(); };
+              v.addEventListener("loadeddata", ok, { once: true });
+              v.addEventListener("canplay", ok, { once: true });
+              v.addEventListener("error", () => res(), { once: true });
+              setTimeout(res, 4500);
+            });
+            if (v.readyState >= 2 && v.videoWidth > 0) {
+              for (let i = 0; i < frames; i++) {
+                const t = (i + 0.3) * (state.duration / frames);
+                try {
+                  await seekVideoElement(v, t);
+                  await new Promise((r) => requestAnimationFrame(r));
+                  cx.drawImage(v, i * fw, 0, fw, fh);
+                  drawn++;
+                } catch {}
+              }
             }
-            state.arollThumbUrl = c.toDataURL("image/jpeg", 0.72);
-            renderTimeline();
+            // Fallback: use active mainVideo frame if hidden seek failed
+            if (drawn === 0 && typeof mainVideo !== "undefined" && mainVideo && mainVideo.readyState >= 2 && mainVideo.videoWidth > 0) {
+              try {
+                for (let i = 0; i < frames; i++) cx.drawImage(mainVideo, i * fw, 0, fw, fh);
+                drawn = frames;
+              } catch {}
+            }
+            if (drawn > 0) {
+              try {
+                state.arollThumbUrl = c.toDataURL("image/jpeg", 0.72);
+                renderTimeline();
+              } catch {}
+            }
           } catch {} finally {
+            window._generatingArThumb = false;
             if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); } catch {} }
           }
         }
