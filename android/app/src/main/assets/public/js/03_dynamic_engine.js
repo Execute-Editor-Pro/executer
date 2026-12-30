@@ -1537,17 +1537,19 @@
           if (!win) return;
           if (!_layerPanelHost) {
             _layerPanelHost = _mkEl("div", {
-              marginTop: "10px",
+              marginTop: "0px",
               padding: "10px",
               borderRadius: "10px",
-              background: "rgba(15,23,42,0.72)",
-              border: "1px solid rgba(45,212,191,0.32)",
+              background: "rgba(15,23,42,0.78)",
+              border: "1px solid rgba(45,212,191,0.4)",
               color: "#f1f5f9",
               fontSize: "12px",
             });
             _layerPanelHost.id = "dynLayerEditorHost";
-            const doneBtn = document.getElementById("dynParamDoneBtn");
-            if (doneBtn && doneBtn.parentNode) doneBtn.parentNode.insertBefore(_layerPanelHost, doneBtn);
+            const slot = document.getElementById("dynLayerEditorSlot");
+            const scrollBody = document.getElementById("dynScrollBody");
+            if (slot) slot.appendChild(_layerPanelHost);
+            else if (scrollBody) scrollBody.insertBefore(_layerPanelHost, scrollBody.firstChild);
             else win.appendChild(_layerPanelHost);
           }
           _layerPanelHost.textContent = "";
