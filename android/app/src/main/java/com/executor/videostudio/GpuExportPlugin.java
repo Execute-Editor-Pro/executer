@@ -842,22 +842,12 @@ public class GpuExportPlugin extends Plugin {
     public void pickMedia(PluginCall call) {
         String mimeType = call.getString("type", "video/*");
         if (mimeType == null || mimeType.trim().isEmpty()) mimeType = "video/*";
-        Intent intent;
-        if (mimeType.startsWith("video/")) {
-            intent = new Intent(Intent.ACTION_PICK, MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
-            intent.setType(mimeType);
-        } else if (mimeType.startsWith("image/")) {
-            intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-            intent.setType(mimeType);
-        } else if (mimeType.startsWith("audio/")) {
-            intent = new Intent(Intent.ACTION_PICK, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI);
-            intent.setType(mimeType);
-        } else {
-            intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType(mimeType);
-        }
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        // Always use ACTION_OPEN_DOCUMENT so Android grants PERSISTABLE read permission
+        // across app restarts/reloads/reboots (ACTION_PICK only grants temporary session URIs).
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(mimeType);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
             startActivityForResult(call, intent, "onMediaPicked");
         } catch (Exception e) {
@@ -3508,6 +3498,169 @@ public class GpuExportPlugin extends Plugin {
      * Zero-reencode stream-copy splitter for Gemini Free Tier upload parts (default <= 295s / 4:55).
      * Never modifies the original video; writes lightweight gemini_part_N.mp4 files to cache.
      */
+    // ── Zero-Copy In-Process HTTP 206 Range Proxy for content:// / file:// Videos ──
+    private static volatile java.net.ServerSocket sVidProxyServer = null;
+    private static volatile int sVidProxyPort = 0;
+    private static volatile String sVidProxyUri = "";
+    private static volatile String sVidProxyMime = "video/mp4";
+    private static final Object sVidProxyLock = new Object();
+
+    @PluginMethod
+    public void startVideoProxy(PluginCall call) {
+        final String uriStr = call.getString("uri", "");
+        if (uriStr == null || uriStr.trim().isEmpty()) {
+            call.reject("Missing uri");
+            return;
+        }
+        try {
+            final Context ctx = getContext().getApplicationContext();
+            String mime = "video/mp4";
+            try {
+                if (uriStr.startsWith("content://")) {
+                    String m = ctx.getContentResolver().getType(Uri.parse(uriStr));
+                    if (m != null && !m.isEmpty()) mime = m;
+                }
+            } catch (Exception ignored) {}
+            sVidProxyUri = uriStr.trim();
+            sVidProxyMime = mime;
+
+            synchronized (sVidProxyLock) {
+                if (sVidProxyServer == null || sVidProxyServer.isClosed() || sVidProxyPort <= 0) {
+                    sVidProxyServer = new java.net.ServerSocket(0, 16, java.net.InetAddress.getByName("127.0.0.1"));
+                    sVidProxyPort = sVidProxyServer.getLocalPort();
+                    final java.net.ServerSocket server = sVidProxyServer;
+                    Thread acceptThread = new Thread(() -> {
+                        while (!server.isClosed()) {
+                            try {
+                                final java.net.Socket sock = server.accept();
+                                sock.setTcpNoDelay(true);
+                                Thread worker = new Thread(() -> handleVideoProxyClient(ctx, sock), "vid-proxy-req");
+                                worker.setDaemon(true);
+                                worker.start();
+                            } catch (Exception ignored) {
+                                if (server.isClosed()) break;
+                            }
+                        }
+                    }, "vid-proxy-accept");
+                    acceptThread.setDaemon(true);
+                    acceptThread.start();
+                }
+            }
+
+            JSObject res = new JSObject();
+            res.put("url", "http://127.0.0.1:" + sVidProxyPort + "/video.mp4?t=" + System.currentTimeMillis());
+            res.put("port", sVidProxyPort);
+            call.resolve(res);
+        } catch (Exception e) {
+            call.reject("startVideoProxy failed: " + e.getMessage());
+        }
+    }
+
+    private static void handleVideoProxyClient(Context ctx, java.net.Socket sock) {
+        java.io.InputStream srcStream = null;
+        android.content.res.AssetFileDescriptor afd = null;
+        try {
+            java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(sock.getInputStream(), "US-ASCII"));
+            String reqLine = reader.readLine();
+            if (reqLine == null || reqLine.isEmpty()) return;
+            boolean isHead = reqLine.startsWith("HEAD ");
+            String rangeHeader = null;
+            String line;
+            while ((line = reader.readLine()) != null && !line.isEmpty()) {
+                if (line.length() > 6 && line.regionMatches(true, 0, "Range:", 0, 6)) {
+                    rangeHeader = line.substring(6).trim();
+                }
+            }
+
+            String target = sVidProxyUri;
+            String mime = sVidProxyMime;
+            long totalLen = -1L;
+            if (target.startsWith("content://")) {
+                afd = ctx.getContentResolver().openAssetFileDescriptor(Uri.parse(target), "r");
+                if (afd == null) throw new Exception("Cannot open content URI");
+                totalLen = afd.getLength();
+                srcStream = afd.createInputStream();
+            } else {
+                String p = target.startsWith("file://") ? Uri.parse(target).getPath() : target;
+                File f = new File(p);
+                if (!f.exists()) throw new Exception("File not found");
+                totalLen = f.length();
+                srcStream = new java.io.FileInputStream(f);
+            }
+
+            if (totalLen <= 0L) {
+                try { totalLen = srcStream.available(); } catch (Exception ignored) {}
+            }
+
+            long start = 0L;
+            long end = totalLen > 0L ? (totalLen - 1L) : -1L;
+            boolean partial = false;
+            if (rangeHeader != null && rangeHeader.startsWith("bytes=") && totalLen > 0L) {
+                String spec = rangeHeader.substring(6).split(",")[0].trim();
+                int dash = spec.indexOf('-');
+                if (dash >= 0) {
+                    String sPart = spec.substring(0, dash).trim();
+                    String ePart = spec.substring(dash + 1).trim();
+                    if (!sPart.isEmpty()) start = Long.parseLong(sPart);
+                    if (!ePart.isEmpty()) end = Long.parseLong(ePart);
+                    if (end >= totalLen) end = totalLen - 1L;
+                    if (start < 0L) start = 0L;
+                    if (start <= end) partial = true;
+                }
+            }
+
+            java.io.OutputStream out = sock.getOutputStream();
+            StringBuilder hdr = new StringBuilder();
+            if (partial) {
+                long contentLen = (end - start) + 1L;
+                hdr.append("HTTP/1.1 206 Partial Content\r\n");
+                hdr.append("Content-Range: bytes ").append(start).append("-").append(end).append("/").append(totalLen).append("\r\n");
+                hdr.append("Content-Length: ").append(contentLen).append("\r\n");
+            } else {
+                hdr.append("HTTP/1.1 200 OK\r\n");
+                if (totalLen > 0L) hdr.append("Content-Length: ").append(totalLen).append("\r\n");
+            }
+            hdr.append("Content-Type: ").append(mime).append("\r\n");
+            hdr.append("Accept-Ranges: bytes\r\n");
+            hdr.append("Access-Control-Allow-Origin: *\r\n");
+            hdr.append("Cache-Control: no-store\r\n");
+            hdr.append("Connection: close\r\n\r\n");
+            out.write(hdr.toString().getBytes("US-ASCII"));
+            out.flush();
+
+            if (!isHead) {
+                if (start > 0L) {
+                    long toSkip = start;
+                    while (toSkip > 0L) {
+                        long skipped = srcStream.skip(toSkip);
+                        if (skipped <= 0L) {
+                            if (srcStream.read() < 0) break;
+                            toSkip -= 1L;
+                        } else {
+                            toSkip -= skipped;
+                        }
+                    }
+                }
+                long remaining = (partial && end >= start) ? ((end - start) + 1L) : Long.MAX_VALUE;
+                byte[] buf = new byte[65536];
+                while (remaining > 0L) {
+                    int want = (int) Math.min(buf.length, remaining);
+                    int n = srcStream.read(buf, 0, want);
+                    if (n <= 0) break;
+                    out.write(buf, 0, n);
+                    if (remaining != Long.MAX_VALUE) remaining -= n;
+                }
+                out.flush();
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (srcStream != null) { try { srcStream.close(); } catch (Exception ignored) {} }
+            if (afd != null) { try { afd.close(); } catch (Exception ignored) {} }
+            try { sock.close(); } catch (Exception ignored) {}
+        }
+    }
+
     @PluginMethod
     public void resolvePlayableVideo(PluginCall call) {
         final String uriStr = call.getString("uri", "");
