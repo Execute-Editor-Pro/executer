@@ -24,9 +24,17 @@
             st.id = "dynWinPolishV2";
             st.textContent = `
               #winDynamicParams.open {
-                max-height: 78vh !important;
+                bottom: 0 !important;
+                top: auto !important;
+                left: 0 !important;
+                right: 0 !important;
+                margin: 0 !important;
+                max-height: 82vh !important;
+                height: auto !important;
                 display: flex !important;
                 flex-direction: column !important;
+                padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+                z-index: 9990 !important;
               }
               #winDynamicParams .win-head {
                 padding: 10px 14px 8px !important;
@@ -38,7 +46,13 @@
                 overflow-y: auto !important;
                 -webkit-overflow-scrolling: touch !important;
                 padding: 8px 12px 14px !important;
+                display: flex !important;
+                flex-direction: column !important;
                 gap: 8px !important;
+              }
+              #winDynamicParams .win-body > * {
+                flex: 0 0 auto !important;
+                overflow: visible !important;
               }
               #winDynamicParams .win-foot {
                 flex: 0 0 auto !important;
