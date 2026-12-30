@@ -446,6 +446,7 @@
 
 ### EXECUTOR PRO v2 CREATIVE & TECHNICAL CONTRACT (MANDATORY)
 - **STRICT 3-STEP WORKFLOW (DO NOT SKIP OR MERGE):** **(1) Audio Clock First:** lock exact \`0.1s\` word timestamps (or use Whisper verbatim) before picking any edit. **(2) Visual & \`MGKit\` Storyboard:** map every spoken beat to a distinct visual (B-Roll metaphor OR \`MGKit\` \`layers[]\` animation OR rare hero popup) with zero consecutive duplicate layouts. **(3) Chunked Valid JSON:** output strict schema-compliant JSON in \`200–250\` line chunks (\`chunkIndex\`/\`totalChunks\`), ending non-final chunks with \`nextPartCue\`.
+- **EDITABLE \`layers[]\`-FIRST CINEMATIC ENGINE (MANDATORY FOR MANUAL FIXING):** Output **pure structured JSON \`layers[]\`** by default (so the user can tap, drag, resize, recolor, re-time, hide, or replace every single element individually in the Single Element Editor!). Do **NOT** bake scenes into \`customCanvasJs\` unless the user explicitly asks for raw JS FX (because raw JS code cannot be edited per-element). Available primitives in \`layers[]\`: **\`meshbg\`** (breathing mesh backdrop), **\`kinetic\`** (masked baseline reveal text), **\`media\`** (\`{ "type": "media", "brollIndex": N, "cutout": true }\` — animates real AI PNG cutouts/photos with exact ratio, rim glow, sheen & mask wipe!), **\`connector\`** (glowing bezier path + traveling pulse node), **\`kicker\`**, **\`headline\`**, **\`subtitle\`**, **\`badge\`**, **\`glass\`**, **\`ring\`**, **\`bars\`**, **\`counter\`**, **\`timeline\`**, **\`lowerthird\`**, **\`callout\`**, **\`lightsweep\`**, **\`bokeh\`**, **\`grain\`**. Give every layer clean \`x\`, \`y\`, \`w\`, \`h\`, \`delay\`, \`dur\`, \`text\`/\`brollIndex\`, and \`color\`. **Anti-Cliché Rule:** NO whiteboard/pen-sketch/tape/polaroid vibes, NO tiny text inside narrow cards, NO empty pill-only scenes — keep 1–2 bold hero focal points with generous negative space!
 - **200% CREATIVE DIRECTOR RUBRIC:** (a) **Visual Metaphor > Literal Shot:** illustrate abstract ideas with sharp visual metaphors & contrast, never boring stock filler. (b) **Hero \`MGKit\` Cadence:** aim for ~1 broadcast-grade \`dynamicGfx[]\` (\`MGKit\` \`layers[]\` or short \`customCanvasJs\`) scene every **15–25s**, alternating \`transparentBg: true\` (over speaker) and \`isFullScreen: true\` (full canvas). (c) **Zero Back-to-Back Repeats:** never use the same layout, transition, or animation primitive twice in a row. (d) **Retention Arc:** \`0–3s\` Hook shock → Tension/Problem → Visual Proof (\`ring\`/\`bars\`/\`counter\`/\`timeline\`) → Micro-Payoff every \`20–30s\`.
 - **200–250 LINE CHUNKED JSON OUTPUT (MOBILE COPY RULE — MANDATORY):** Do NOT output one giant JSON block longer than **~200–250 lines** (impossible to copy cleanly on a phone!). If the edit needs more lines, split it into compact, valid JSON parts of **200–250 lines each** (\`"partIndex"\` stays the **video upload segment**, while JSON splits use \`"chunkIndex": 1\`, \`"chunkIndex": 2\`, ... unlimited chunks as needed). End each non-final chunk with a brief \`"nextPartCue"\` (exact timestamp + spoken line + active mood where this part ended) and wait/output the next part so the user can save Part 1, Part 2, Part 3 one by one in the app.
 - **CONTINUOUS A-ROLL MODE:** Do NOT emit \`isGap: true\` or \`holdFrame: true\`. Keep spoken dialogue \`arollClips[].speed = 1.0\`.
@@ -555,10 +556,34 @@
           },
           setWords(words) {
             state.whisperWords = Array.isArray(words) ? words : [];
+            try {
+              const _wk = "executor_whisper_words_v1";
+              if (state.whisperWords.length > 0) {
+                localStorage.setItem(_wk, JSON.stringify({
+                  arollName: state.arollName || "",
+                  projectId: state.projectId || "",
+                  include: Boolean(state.includeWhisperInPrompt),
+                  words: state.whisperWords
+                }));
+              } else {
+                localStorage.removeItem(_wk);
+              }
+            } catch {}
+            try { if (typeof scheduleAutosave === "function") scheduleAutosave(); } catch {}
             return state.whisperWords.length;
           },
           setInclude(flag) {
             state.includeWhisperInPrompt = Boolean(flag);
+            try {
+              const _wk = "executor_whisper_words_v1";
+              const _raw = localStorage.getItem(_wk);
+              if (_raw) {
+                const _obj = JSON.parse(_raw);
+                _obj.include = Boolean(state.includeWhisperInPrompt);
+                localStorage.setItem(_wk, JSON.stringify(_obj));
+              }
+            } catch {}
+            try { if (typeof scheduleAutosave === "function") scheduleAutosave(); } catch {}
             return state.includeWhisperInPrompt;
           },
           setMode(mode) {
@@ -931,6 +956,34 @@ ${styleCnt > 1 ? `{
         }
 
         // Reliable Video Loader (handles Android content:// URIs & re-selections cleanly)
+        // Expose pre-decoded B-Roll / PNG cutouts to DynamicEngine (CinematicKit + customCanvasJs 8th arg `assets`)
+        window.__execGetBrollAsset = function (brollIndex) {
+          try {
+            const idxNum = Number(brollIndex);
+            const list = Array.isArray(state.brollFiles) ? state.brollFiles : [];
+            if (!list.length || !Number.isFinite(idxNum)) return null;
+            const cue = (Array.isArray(state.brollCues) ? state.brollCues : []).find((c) => Number(c && c.brollIndex) === idxNum);
+            let f = null;
+            if (cue && typeof resolveMediaForCue === "function") f = resolveMediaForCue(cue);
+            if (!f && idxNum >= 1 && idxNum <= list.length) f = list[idxNum - 1];
+            if (!f) return null;
+            return f.bitmap || f.img || null;
+          } catch {
+            return null;
+          }
+        };
+        window.__execGetBrollAssetCount = function () {
+          return Array.isArray(state.brollFiles) ? state.brollFiles.length : 0;
+        };
+
+        function _setMainVideoSrc(url) {
+          if (!mainVideo) return;
+          const u = String(url || "");
+          if (/^https?:\/\//i.test(u)) mainVideo.crossOrigin = "anonymous";
+          else mainVideo.removeAttribute("crossorigin");
+          mainVideo.src = u;
+        }
+
         function onMainVideoReady() {
           const vw0 = mainVideo.videoWidth || 0;
           const vh0 = mainVideo.videoHeight || 0;
@@ -1071,7 +1124,7 @@ ${styleCnt > 1 ? `{
             state._arollSavingPromise = null;
 
             emptyState.classList.add("hidden");
-            mainVideo.src = state.videoUrl;
+            _setMainVideoSrc(state.videoUrl);
             mainVideo.load();
             renderMediaChipList();
             renderCueList();
@@ -1170,7 +1223,7 @@ ${styleCnt > 1 ? `{
           window._generatingArThumb = false;
 
           emptyState.classList.add("hidden");
-          mainVideo.src = state.videoUrl;
+          _setMainVideoSrc(state.videoUrl);
           mainVideo.load();
           videoInput.value = "";
           renderMediaChipList();
@@ -2454,7 +2507,7 @@ ${styleCnt > 1 ? `{
                     }
                   };
                   mainVideo.addEventListener("loadedmetadata", restoreAfterSwap, { once: true });
-                  mainVideo.src = diskUrl;
+                  _setMainVideoSrc(diskUrl);
                   mainVideo.load();
                 }
               }
@@ -2490,6 +2543,7 @@ ${styleCnt > 1 ? `{
           state.exactTranscript = "";
           state.whisperWords = [];
           state.includeWhisperInPrompt = false;
+          try { localStorage.removeItem("executor_whisper_words_v1"); } catch {}
           state.tsSourceMode = "gemini";
           state.selectedEditorRef = "";
           state.aiColorGradeEnabled = false;
@@ -2734,6 +2788,27 @@ ${styleCnt > 1 ? `{
           state.exactTranscript = d.exactTranscript || "";
           state.whisperWords = Array.isArray(d.whisperWords) ? d.whisperWords : [];
           state.includeWhisperInPrompt = Boolean(d.includeWhisperInPrompt);
+          if (state.whisperWords.length === 0) {
+            try {
+              const _wraw = localStorage.getItem("executor_whisper_words_v1");
+              if (_wraw) {
+                const _wobj = JSON.parse(_wraw);
+                const _sameProj = (!_wobj.projectId || _wobj.projectId === (d.projectId || state.projectId));
+                const _sameName = (!_wobj.arollName || !_wobj.arollName.trim() || _wobj.arollName === (d.arollName || state.arollName));
+                if (Array.isArray(_wobj.words) && _wobj.words.length > 0 && (_sameProj || _sameName)) {
+                  state.whisperWords = _wobj.words;
+                  if (d.includeWhisperInPrompt == null) state.includeWhisperInPrompt = Boolean(_wobj.include);
+                }
+              }
+            } catch {}
+          }
+          setTimeout(() => {
+            try {
+              const _chk = document.getElementById("includeWhisperInPromptChk");
+              if (_chk) _chk.checked = Boolean(state.includeWhisperInPrompt);
+              if (window.WhisperAlignUI && typeof window.WhisperAlignUI.updateUi === "function") window.WhisperAlignUI.updateUi();
+            } catch {}
+          }, 120);
           state.tsSourceMode = (d.tsSourceMode === "whisper" || d.tsSourceMode === "auto" || d.tsSourceMode === "gemini") ? d.tsSourceMode : "gemini";
           state.projectName = d.projectName || "Untitled Edit";
           if ($("projNameInp")) $("projNameInp").value = state.projectName;
@@ -2824,7 +2899,7 @@ ${styleCnt > 1 ? `{
                         const fileWebUrl = window.Capacitor.convertFileSrc(pv.uri);
                         state.arollPath = pv.uri;
                         state.videoUrl = fileWebUrl;
-                        mainVideo.src = fileWebUrl;
+                        _setMainVideoSrc(fileWebUrl);
                         mainVideo.load();
                         setTimeout(clearFallbackFlag, 2000);
                         return;
@@ -2849,7 +2924,7 @@ ${styleCnt > 1 ? `{
                     const bUrl = URL.createObjectURL(blob);
                     state.videoUrl = bUrl;
                     state.arollFile = blob;
-                    mainVideo.src = bUrl;
+                    _setMainVideoSrc(bUrl);
                     mainVideo.load();
                     setTimeout(clearFallbackFlag, 2000);
                   } catch (e) {
@@ -2860,7 +2935,7 @@ ${styleCnt > 1 ? `{
                 };
                 mainVideo.addEventListener("error", () => { tryArBlobFallback(); }, { once: true });
                 setTimeout(() => { if (mainVideo.readyState < 1 || !mainVideo.duration) tryArBlobFallback(); else clearFallbackFlag(); }, 2500);
-                mainVideo.src = arRes.webUrl;
+                _setMainVideoSrc(arRes.webUrl);
                 mainVideo.load();
                 if (mainVideo.readyState >= 1 && mainVideo.duration > 0) onMainVideoReady();
                 setTimeout(async () => {

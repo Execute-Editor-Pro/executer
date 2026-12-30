@@ -245,9 +245,10 @@
             ctx.restore();
           }
 
+          const SAFE_SANS = '"Montserrat", "Inter", "Roboto", "Helvetica Neue", Arial, sans-serif';
           function drawTextLine(ctx, txt, x, y, maxW, fontPx, weight, color, align) {
             ctx.save();
-            ctx.font = `${weight || 700} ${Math.max(8, Math.round(fontPx))}px system-ui, -apple-system, sans-serif`;
+            ctx.font = `${weight || 700} ${Math.max(11, Math.round(fontPx))}px ${SAFE_SANS}`;
             ctx.fillStyle = color;
             ctx.textAlign = align || "center";
             ctx.textBaseline = "middle";
@@ -259,12 +260,18 @@
             counter(ctx, x, y, w, p, opts, pal) {
               opts = opts || {};
               const c = pal || colors(opts);
+              const rawText = opts.text != null ? String(opts.text).trim() : "";
               const from = Number(opts.from || 0);
-              const to = Number(opts.to != null ? opts.to : 100);
+              let to = 100;
+              if (opts.to != null && Number.isFinite(Number(opts.to))) to = Number(opts.to);
+              else if (opts.value != null && Number.isFinite(Number(opts.value))) to = Number(opts.value);
+              else if (rawText && Number.isFinite(parseFloat(rawText))) to = parseFloat(rawText);
+              const autoSuffix = (!opts.suffix && rawText) ? rawText.replace(/^[+-]?\d+(?:\.\d+)?/, "") : "";
+              const autoPrefix = (!opts.prefix && rawText) ? (rawText.match(/^[^\d+-]+/) || [""])[0] : "";
               const dec = Number(opts.decimals || 0);
               const val = (from + (to - from) * ease.outQuart(p)).toFixed(dec);
-              const txt = `${opts.prefix || ""}${val}${opts.suffix || ""}`;
-              const fs = opts.size || Math.max(16, w * 0.22);
+              const txt = `${opts.prefix || autoPrefix}${val}${opts.suffix || autoSuffix}`;
+              const fs = opts.size || Math.max(24, w * 0.34);
               drawTextLine(ctx, txt, x, y, w * 0.92, fs, 800, opts.color || c.label, opts.align || "center");
             },
             ring(ctx, cx, cy, r, p, opts, pal) {
@@ -357,31 +364,34 @@
           const text = {
             kicker(ctx, txt, x, y, w, p, opts, pal) {
               const c = pal || colors(opts);
+              const ref = (opts && opts._ref) || w;
               ctx.save();
               ctx.globalAlpha *= ease.outCubic(p);
-              drawTextLine(ctx, String(txt || "").toUpperCase(), x, y + (1 - ease.outCubic(p)) * 8, w * 0.9, (opts && opts.size) || Math.max(8, w * 0.022), 700, (opts && opts.color) || c.label, (opts && opts.align) || "center");
+              drawTextLine(ctx, String(txt || "").toUpperCase(), x, y + (1 - ease.outCubic(p)) * 8, w * 0.94, (opts && opts.size) || Math.max(12, ref * 0.036), 800, (opts && opts.color) || c.label, (opts && opts.align) || "center");
               ctx.restore();
             },
             headline(ctx, txt, x, y, w, p, opts, pal) {
               const c = pal || colors(opts);
+              const ref = (opts && opts._ref) || w;
               const ep = ease.outQuart(p);
               ctx.save();
               ctx.globalAlpha *= ep;
-              drawTextLine(ctx, txt, x, y + (1 - ep) * 14, w * 0.9, (opts && opts.size) || Math.max(14, w * 0.052), 800, (opts && opts.color) || c.title, (opts && opts.align) || "center");
+              drawTextLine(ctx, txt, x, y + (1 - ep) * 14, w * 0.94, (opts && opts.size) || Math.max(20, ref * 0.088), 900, (opts && opts.color) || c.title, (opts && opts.align) || "center");
               ctx.restore();
             },
             subtitle(ctx, txt, x, y, w, p, opts, pal) {
               const c = pal || colors(opts);
+              const ref = (opts && opts._ref) || w;
               const ep = ease.outCubic(p);
               ctx.save();
               ctx.globalAlpha *= ep;
-              drawTextLine(ctx, txt, x, y + (1 - ep) * 10, w * 0.88, (opts && opts.size) || Math.max(9, w * 0.028), 500, (opts && opts.color) || c.sub, (opts && opts.align) || "center");
+              drawTextLine(ctx, txt, x, y + (1 - ep) * 10, w * 0.92, (opts && opts.size) || Math.max(14, ref * 0.044), 600, (opts && opts.color) || c.sub, (opts && opts.align) || "center");
               ctx.restore();
             },
             badge(ctx, txt, x, y, w, p, opts, pal) {
               opts = opts || {};
               const c = pal || colors(opts);
-              const fs = opts.size || Math.max(8, w * 0.024);
+              const refB = opts._ref || w; const fs = opts.size || Math.max(13, refB * 0.038);
               const bw = Math.max(fs * 3.5, String(txt || "").length * fs * 0.65 + fs * 1.6);
               const bh = fs * 1.95;
               const ep = ease.outBack(p);
@@ -419,51 +429,487 @@
             lowerThird(ctx, x, y, lw, lh, t, p, opts, pal) {
               opts = opts || {};
               const c = pal || colors(opts);
-              glass(ctx, x, y, lw, lh, t, { progress: p, active: true, radius: lh * 0.5, accent: c.anim, sheen: true }, c);
+              const titleTxt = String(opts.title || opts.text || opts._pTitle || "").trim();
+              const subTxt = String(opts.subtitle || opts.sub || opts._pSub || "").trim();
+              const hasCta = Boolean(opts.cta);
+              const maxTw = lw * (hasCta ? 0.64 : 0.88);
+              glass(ctx, x, y, lw, lh, t, { progress: p, active: true, radius: Math.min(lh * 0.5, 42), accent: c.anim, sheen: true }, c);
               ctx.save();
               ctx.globalAlpha *= ease.outCubic(p);
-              drawTextLine(ctx, opts.title || "", x + lw * 0.06, y + lh * (opts.subtitle ? 0.38 : 0.5), lw * 0.62, lh * 0.30, 800, c.title, "left");
-              if (opts.subtitle) drawTextLine(ctx, opts.subtitle, x + lw * 0.06, y + lh * 0.70, lw * 0.62, lh * 0.21, 500, c.sub, "left");
-              if (opts.cta) text.badge(ctx, opts.cta, x + lw * 0.84, y + lh * 0.5, lw, p, { size: lh * 0.23, color: c.anim }, c);
+              if (titleTxt) drawTextLine(ctx, titleTxt, x + lw * 0.06, y + lh * (subTxt ? 0.36 : 0.5), maxTw, lh * (subTxt ? 0.34 : 0.38), 900, c.title, "left");
+              if (subTxt) drawTextLine(ctx, subTxt, x + lw * 0.06, y + lh * 0.71, maxTw, lh * 0.24, 600, c.sub, "left");
+              if (hasCta) text.badge(ctx, opts.cta, x + lw * 0.84, y + lh * 0.5, lw, p, { size: lh * 0.23, color: c.anim }, c);
               ctx.restore();
             },
           };
 
-          function renderLayers(ctx, t, dur, w, h, layers, params) {
-            if (!Array.isArray(layers) || !layers.length) return;
+          function _mergeEditableLayers(layers, itemOv) {
+            const base = Array.isArray(layers) ? layers : [];
+            const lOvMap = (itemOv && itemOv.layers && typeof itemOv.layers === "object") ? itemOv.layers : {};
+            const added = (itemOv && Array.isArray(itemOv.addedLayers)) ? itemOv.addedLayers : [];
+            const entries = [];
+            for (let i = 0; i < base.length; i++) {
+              const raw = base[i];
+              if (!raw || typeof raw !== "object") continue;
+              const lov = (lOvMap[i] && typeof lOvMap[i] === "object") ? lOvMap[i] : {};
+              entries.push({ idx: i, isAdded: false, raw, ov: lov, data: Object.assign({}, raw, lov), hidden: Boolean(lov.hidden) });
+            }
+            for (let j = 0; j < added.length; j++) {
+              const raw = added[j];
+              if (!raw || typeof raw !== "object") continue;
+              const idx = 1000 + j;
+              const lov = (lOvMap[idx] && typeof lOvMap[idx] === "object") ? lOvMap[idx] : {};
+              entries.push({ idx, isAdded: true, raw, ov: lov, data: Object.assign({}, raw, lov), hidden: Boolean(lov.hidden) });
+            }
+            const order = (itemOv && Array.isArray(itemOv.layerOrder)) ? itemOv.layerOrder : null;
+            if (order && order.length) {
+              const pos = new Map();
+              order.forEach((idVal, pIdx) => pos.set(Number(idVal), pIdx));
+              entries.sort((a, b) => {
+                const pa = pos.has(a.idx) ? pos.get(a.idx) : (10000 + a.idx);
+                const pb = pos.has(b.idx) ? pos.get(b.idx) : (10000 + b.idx);
+                return pa - pb;
+              });
+            }
+            return entries;
+          }
+
+          function _estimateLayerBox(L, w, h) {
+            const type = String(L.type || "").toLowerCase();
+            if (type === "bg" || type === "meshbg" || type === "bokeh" || type === "grain" || type === "lightsweep") {
+              return { x1: 0, y1: 0, x2: 1, y2: 1, cx: 0.5, cy: 0.5, isBackdrop: true };
+            }
+            const nx = L.x != null ? Number(L.x) : 0.5;
+            const ny = L.y != null ? Number(L.y) : 0.5;
+            const sc = L.scale != null ? Number(L.scale) : 1;
+            let nw = (L.w != null ? Number(L.w) : (type === "badge" ? 0.22 : (type === "kicker" || type === "headline" || type === "title" || type === "subtitle" || type === "sub" || type === "kinetic" ? 0.52 : (type === "ring" || type === "gauge" || type === "pulse" ? 0.24 : 0.34)))) * sc;
+            let nh = (L.h != null ? Number(L.h) : (type === "badge" ? 0.08 : (type === "kicker" ? 0.07 : (type === "headline" || type === "title" || type === "kinetic" ? 0.14 : (type === "subtitle" || type === "sub" ? 0.09 : (type === "ring" || type === "gauge" || type === "pulse" ? 0.30 : 0.28)))))) * sc;
+            if (type === "connector" || type === "callout") {
+              const nx2 = L.x2 != null ? Number(L.x2) : 0.72;
+              const ny2 = L.y2 != null ? Number(L.y2) : 0.48;
+              return {
+                x1: Math.max(0, Math.min(nx, nx2) - 0.03),
+                y1: Math.max(0, Math.min(ny, ny2) - 0.03),
+                x2: Math.min(1, Math.max(nx, nx2) + 0.03),
+                y2: Math.min(1, Math.max(ny, ny2) + 0.03),
+                cx: (nx + nx2) * 0.5,
+                cy: (ny + ny2) * 0.5,
+                isBackdrop: false,
+              };
+            }
+            return {
+              x1: Math.max(0, nx - nw * 0.5),
+              y1: Math.max(0, ny - nh * 0.5),
+              x2: Math.min(1, nx + nw * 0.5),
+              y2: Math.min(1, ny + nh * 0.5),
+              cx: nx,
+              cy: ny,
+              isBackdrop: false,
+            };
+          }
+
+          function renderLayers(ctx, t, dur, w, h, layers, params, meta) {
+            const entries = _mergeEditableLayers(layers, meta && meta.itemOv);
+            if (!entries.length) return;
             const pal = colors(params);
-            for (const L of layers) {
+            const recordHits = Boolean(meta && meta.itemId && meta.recordHits !== false);
+            const hitArr = [];
+            for (const entry of entries) {
+              if (entry.hidden) continue;
+              const L = entry.data;
               if (!L || typeof L !== "object") continue;
               const type = String(L.type || "").toLowerCase();
-              const delay = Number(L.delay || 0);
-              const lDur = Number(L.dur || 0.55);
-              const p = beat(t, delay, lDur, L.ease || "outCubic");
-              if (p <= 0.001 && type !== "bg") continue;
+              const delay = Number(L.delay != null ? L.delay : (L.tIn != null ? L.tIn : 0));
+              const lDur = Number(L.dur != null ? L.dur : (L.tDur != null ? L.tDur : 0.55));
+              const p = beat(t, delay, Math.max(0.05, lDur), L.ease || "outCubic");
+              if (p <= 0.001 && type !== "bg" && type !== "meshbg" && type !== "grain") continue;
               const x = (L.x != null ? Number(L.x) : 0.5) * w;
               const y = (L.y != null ? Number(L.y) : 0.5) * h;
               const lw = (L.w != null ? Number(L.w) : 0.4) * w;
               const lh = (L.h != null ? Number(L.h) : 0.28) * h;
+              const lScale = L.scale != null ? Number(L.scale) : 1;
+              const lRot = L.rot != null ? (Number(L.rot) * Math.PI / 180) : 0;
+              const lOp = L.opacity != null ? Math.max(0, Math.min(1, Number(L.opacity))) : 1;
+              const isBackdrop = (type === "bg" || type === "meshbg" || type === "bokeh" || type === "grain" || type === "lightsweep");
+
+              ctx.save();
+              if (lOp < 0.999) ctx.globalAlpha *= lOp;
+              if (!isBackdrop && (Math.abs(lScale - 1) > 0.001 || Math.abs(lRot) > 0.001)) {
+                ctx.translate(x, y);
+                if (lRot) ctx.rotate(lRot);
+                if (Math.abs(lScale - 1) > 0.001) ctx.scale(lScale, lScale);
+                ctx.translate(-x, -y);
+              }
+
               if (type === "bg") bg(ctx, w, h, t, L, pal);
               else if (type === "card" || type === "glass") {
                 const isAct = L.active === true || (Number.isFinite(L.activeAt) && t >= L.activeAt && (L.activeEnd == null || t <= L.activeEnd));
                 glass(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, Object.assign({}, L, { progress: p, active: isAct }), pal);
-              } else if (type === "kicker") text.kicker(ctx, L.text, x, y, lw || w, p, L, pal);
-              else if (type === "headline" || type === "title") text.headline(ctx, L.text, x, y, lw || w, p, L, pal);
-              else if (type === "subtitle" || type === "sub") text.subtitle(ctx, L.text, x, y, lw || w, p, L, pal);
-              else if (type === "badge") text.badge(ctx, L.text, x, y, w, p, L, pal);
+              } else if (type === "kicker") text.kicker(ctx, L.text, x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              else if (type === "headline" || type === "title") text.headline(ctx, L.text, x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              else if (type === "subtitle" || type === "sub") text.subtitle(ctx, L.text, x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              else if (type === "badge") text.badge(ctx, L.text, x, y, w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
               else if (type === "counter") viz.counter(ctx, x, y, lw, p, L, pal);
               else if (type === "ring" || type === "gauge") viz.ring(ctx, x, y, (L.r != null ? Number(L.r) : 0.14) * Math.min(w, h), p, L, pal);
               else if (type === "bars") viz.bars(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, L, pal);
               else if (type === "timeline") viz.timeline(ctx, x - lw * 0.5, y, lw, p, L, pal);
               else if (type === "pulse") viz.pulse(ctx, x, y, (L.r != null ? Number(L.r) : 0.08) * Math.min(w, h), t, L, pal);
               else if (type === "callout") text.callout(ctx, x, y, (L.x2 != null ? Number(L.x2) : 0.65) * w, (L.y2 != null ? Number(L.y2) : 0.35) * h, L.text || "", w, p, L, pal);
-              else if (type === "lowerthird") text.lowerThird(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, p, L, pal);
+              else if (type === "lowerthird") text.lowerThird(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, p, Object.assign({}, L, { _pTitle: (params && params.title) || "", _pSub: (params && params.subtitle) || "" }), pal);
+              else if (type === "meshbg") cine.fx.meshBg(ctx, w, h, t, L, pal);
+              else if (type === "kinetic") cine.kineticText(ctx, L.text || "", x, y, lw || w * 0.88, p, Object.assign({ size: Math.min(w, h) * 0.088 }, L), pal);
+              else if (type === "media" || type === "image" || type === "png") {
+                const _img = L.brollIndex != null ? _assetsApi.get(L.brollIndex) : null;
+                cine.mediaSlot(ctx, _img, x, y, lw, lh, t, p, L, pal);
+              } else if (type === "connector") cine.connector(ctx, x, y, (L.x2 != null ? Number(L.x2) : 0.75) * w, (L.y2 != null ? Number(L.y2) : 0.5) * h, p, L, pal);
+              else if (type === "lightsweep") cine.fx.lightSweep(ctx, w, h, p, L.color || pal.anim, L.strength);
+              else if (type === "bokeh") cine.fx.bokeh(ctx, w, h, t, L.count, L.color);
+              else if (type === "grain") cine.fx.grainVignette(ctx, w, h, L.strength);
+              ctx.restore();
+
+              const box = _estimateLayerBox(L, w, h);
+              if (recordHits) {
+                hitArr.push({ itemId: meta.itemId, idx: entry.idx, type, label: L.text || (L.brollIndex != null ? ("PNG #" + L.brollIndex) : type), box });
+              }
+              if (meta && meta.showSel && meta.selectedLayerIdx === entry.idx && !box.isBackdrop) {
+                ctx.save();
+                ctx.strokeStyle = "#2dd4bf";
+                ctx.lineWidth = Math.max(2, Math.min(w, h) * 0.003);
+                if (typeof ctx.setLineDash === "function") ctx.setLineDash([8, 6]);
+                const bx = box.x1 * w, by = box.y1 * h, bw = (box.x2 - box.x1) * w, bh = (box.y2 - box.y1) * h;
+                ctx.strokeRect(bx, by, bw, bh);
+                if (typeof ctx.setLineDash === "function") ctx.setLineDash([]);
+                ctx.fillStyle = "#2dd4bf";
+                const hs = Math.max(7, Math.min(w, h) * 0.009);
+                ctx.fillRect(bx - hs * 0.5, by - hs * 0.5, hs, hs);
+                ctx.fillRect(bx + bw - hs * 0.5, by - hs * 0.5, hs, hs);
+                ctx.fillRect(bx - hs * 0.5, by + bh - hs * 0.5, hs, hs);
+                ctx.fillRect(bx + bw - hs * 0.5, by + bh - hs * 0.5, hs, hs);
+                ctx.restore();
+              }
+            }
+            if (recordHits) {
+              window.__execDynHitBoxes = hitArr;
             }
           }
 
-          return { ease, beat, rgba, colors, rr, bg, glass, viz, text, renderLayers };
+
+          // ===============================================================
+          // CinematicKit (Phase 1) — 2026 Composable 2D/2.5D Primitives
+          // Backward-compatible alongside existing MGKit (zero templates!)
+          // ===============================================================
+          const _grainCache = { canvas: null, size: 128 };
+          function _getGrainCanvas() {
+            if (_grainCache.canvas) return _grainCache.canvas;
+            try {
+              const gc = document.createElement("canvas");
+              gc.width = _grainCache.size;
+              gc.height = _grainCache.size;
+              const gx = gc.getContext("2d");
+              if (gx && typeof gx.createImageData === "function") {
+                const img = gx.createImageData(_grainCache.size, _grainCache.size);
+                const d = img.data;
+                let seed = 133791;
+                for (let i = 0; i < d.length; i += 4) {
+                  seed = (seed * 1664525 + 1013904223) >>> 0;
+                  const v = (seed >>> 24) & 255;
+                  d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 28;
+                }
+                gx.putImageData(img, 0, 0);
+              }
+              _grainCache.canvas = gc;
+              return gc;
+            } catch {
+              return null;
+            }
+          }
+
+          const _assetsApi = {
+            get(idx) {
+              try {
+                if (typeof window.__execGetBrollAsset === "function") {
+                  return window.__execGetBrollAsset(idx) || null;
+                }
+              } catch {}
+              return null;
+            },
+            count() {
+              try {
+                if (typeof window.__execGetBrollAssetCount === "function") {
+                  return Number(window.__execGetBrollAssetCount()) || 0;
+                }
+              } catch {}
+              return 0;
+            }
+          };
+
+          const cine = {
+            // 2.5D camera rig with subtle pan, zoom, rotate, and multi-plane parallax helper
+            camera25D(ctx, w, h, cfg, drawFn) {
+              cfg = cfg || {};
+              const camX = Number(cfg.x || 0);
+              const camY = Number(cfg.y || 0);
+              const zoom = Number(cfg.zoom != null ? cfg.zoom : 1);
+              const rot = Number(cfg.rot || 0);
+              const parallax = (factor, fn) => {
+                const f = Number(factor != null ? factor : 1);
+                ctx.save();
+                ctx.translate(w * 0.5, h * 0.5);
+                const zf = 1 + (zoom - 1) * f;
+                ctx.scale(zf, zf);
+                if (rot) ctx.rotate(rot * f);
+                ctx.translate(-w * 0.5 - camX * f, -h * 0.5 - camY * f);
+                try { if (typeof fn === "function") fn(); } finally { ctx.restore(); }
+              };
+              if (typeof drawFn === "function") {
+                parallax(1.0, () => drawFn(parallax));
+              }
+            },
+
+            // Masked baseline kinetic typography (Apple Keynote / MagnatesMedia style)
+            kineticText(ctx, txt, x, y, maxW, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const ep = ease.outQuart(clamp01(p));
+              const str = String(txt || "");
+              if (!str || ep <= 0.001) return;
+              const fs = Math.max(12, Math.round(opts.size || Math.min(maxW, 1280) * 0.08));
+              const weight = opts.weight || 900;
+              const align = opts.align || "center";
+              const color = opts.color || c.title;
+              const boxH = fs * 1.38;
+              const slideY = (1 - ep) * fs * 1.15;
+              const scaleX = 1 + (1 - ep) * 0.04; // subtle optical tracking pull
+              ctx.save();
+              ctx.beginPath();
+              const leftX = align === "left" ? x - 8 : (align === "right" ? x - maxW - 8 : x - maxW * 0.5 - 8);
+              ctx.rect(leftX, y - boxH * 0.55, maxW + 16, boxH * 1.1);
+              ctx.clip();
+              ctx.translate(x, y + slideY);
+              ctx.scale(scaleX, 1);
+              ctx.globalAlpha *= Math.min(1, ep * 1.25);
+              if (opts.glow !== false && ep > 0.65 && ep < 0.99) {
+                ctx.shadowColor = opts.glowColor || c.anim;
+                ctx.shadowBlur = Math.round((1 - Math.abs(ep - 0.82) / 0.18) * 18);
+              }
+              drawTextLine(ctx, str, 0, 0, maxW, fs, weight, color, align);
+              ctx.restore();
+            },
+
+            // Real PNG/3D cutout/photo slot with clip-wipe, rim glow, shadow, sheen, and graceful placeholder
+            mediaSlot(ctx, img, x, y, mw, mh, t, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const ep = ease.outQuart(clamp01(p));
+              if (ep <= 0.001) return;
+              const rad = opts.radius != null ? Number(opts.radius) : Math.min(mw, mh) * 0.08;
+              const isCutout = Boolean(opts.cutout);
+              const tilt = Number(opts.tilt || 0) * Math.sin(t * 0.8);
+              ctx.save();
+              ctx.translate(x, y + (1 - ep) * 28);
+              if (tilt) ctx.rotate(tilt);
+              ctx.globalAlpha *= Math.min(1, ep * 1.2);
+
+              // Behind-subject rim-glow aura
+              if (opts.rimGlow !== false) {
+                ctx.save();
+                const rg = ctx.createRadialGradient(0, 0, Math.min(mw, mh) * 0.1, 0, 0, Math.max(mw, mh) * 0.68);
+                rg.addColorStop(0, rgba(opts.accent || c.anim, 0.34 * ep));
+                rg.addColorStop(1, "rgba(0,0,0,0)");
+                ctx.fillStyle = rg;
+                ctx.fillRect(-mw * 0.8, -mh * 0.8, mw * 1.6, mh * 1.6);
+                ctx.restore();
+              }
+
+              // Soft grounded shadow
+              ctx.save();
+              ctx.shadowColor = "rgba(0,0,0,0.52)";
+              ctx.shadowBlur = 32;
+              ctx.shadowOffsetY = 18;
+              if (!isCutout) {
+                rr(ctx, -mw * 0.5, -mh * 0.5, mw, mh, rad);
+                ctx.fillStyle = rgba(c.bg, 0.45);
+                ctx.fill();
+              }
+              ctx.restore();
+
+              // Mask wipe reveal
+              ctx.save();
+              if (!isCutout) {
+                rr(ctx, -mw * 0.5, -mh * 0.5, mw, mh, rad);
+                ctx.clip();
+              } else {
+                ctx.beginPath();
+                ctx.rect(-mw * 0.5, -mh * 0.5 + mh * (1 - ep), mw, mh * ep);
+                ctx.clip();
+              }
+
+              if (img) {
+                const iw = img.naturalWidth || img.width || mw;
+                const ih = img.naturalHeight || img.height || mh;
+                const fit = opts.fit === "contain" || isCutout
+                  ? Math.min(mw / Math.max(1, iw), mh / Math.max(1, ih))
+                  : Math.max(mw / Math.max(1, iw), mh / Math.max(1, ih));
+                const dw = iw * fit;
+                const dh = ih * fit;
+                const sc = isCutout ? (0.94 + 0.06 * ep) : (1.06 - 0.06 * ep);
+                ctx.drawImage(img, -dw * 0.5 * sc, -dh * 0.5 * sc, dw * sc, dh * sc);
+              } else {
+                // Clean placeholder when user hasn't uploaded the requested PNG yet
+                rr(ctx, -mw * 0.5, -mh * 0.5, mw, mh, rad);
+                ctx.fillStyle = rgba(c.bg, 0.72);
+                ctx.fill();
+                ctx.strokeStyle = rgba(opts.accent || c.anim, 0.65);
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                const lbl = opts.brollIndex ? `ASSET #${opts.brollIndex}` : (opts.label || "MEDIA");
+                drawTextLine(ctx, lbl, 0, 0, mw * 0.84, Math.max(13, Math.min(mw, mh) * 0.11), 800, opts.accent || c.anim, "center");
+              }
+
+              // Specular sheen sweep
+              if (opts.sheen !== false && img) {
+                const sp = (t * 0.35) % 1.8;
+                if (sp < 1) {
+                  const sx = -mw * 0.8 + mw * 2.1 * sp;
+                  const sg = ctx.createLinearGradient(sx - mw * 0.15, -mh * 0.5, sx + mw * 0.15, mh * 0.5);
+                  sg.addColorStop(0, "rgba(255,255,255,0)");
+                  sg.addColorStop(0.5, "rgba(255,255,255,0.22)");
+                  sg.addColorStop(1, "rgba(255,255,255,0)");
+                  ctx.fillStyle = sg;
+                  ctx.fillRect(-mw * 0.5, -mh * 0.5, mw, mh);
+                }
+              }
+              ctx.restore();
+
+              if (!isCutout) {
+                rr(ctx, -mw * 0.5, -mh * 0.5, mw, mh, rad);
+                ctx.strokeStyle = rgba(opts.accent || c.anim, 0.55);
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+              }
+              ctx.restore();
+            },
+
+            // Sleek modern glowing bezier connector + animated travel pulse node
+            connector(ctx, x1, y1, x2, y2, p, opts, pal) {
+              opts = opts || {};
+              const c = pal || colors(opts);
+              const ep = ease.outCubic(clamp01(p));
+              if (ep <= 0.001) return;
+              const col = opts.color || c.anim;
+              const mx = (x1 + x2) * 0.5;
+              const cy1 = y1 + (opts.curve || 0);
+              const cy2 = y2 - (opts.curve || 0);
+              ctx.save();
+              ctx.strokeStyle = rgba(col, 0.22);
+              ctx.lineWidth = opts.width || 4;
+              ctx.lineCap = "round";
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.bezierCurveTo(mx, cy1, mx, cy2, x2, y2);
+              ctx.stroke();
+
+              // Active traveling pulse point
+              const inv = 1 - ep;
+              const px = inv*inv*inv*x1 + 3*inv*inv*ep*mx + 3*inv*ep*ep*mx + ep*ep*ep*x2;
+              const py = inv*inv*inv*y1 + 3*inv*inv*ep*cy1 + 3*inv*ep*ep*cy2 + ep*ep*ep*y2;
+              ctx.strokeStyle = col;
+              ctx.lineWidth = opts.width || 4;
+              ctx.shadowColor = col;
+              ctx.shadowBlur = 12;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(px, py);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(px, py, (opts.nodeR || 7), 0, Math.PI * 2);
+              ctx.fillStyle = "#ffffff";
+              ctx.fill();
+              ctx.restore();
+            },
+
+            fx: {
+              // Deep breathing ambient mesh gradient backdrop
+              meshBg(ctx, w, h, t, opts, pal) {
+                opts = opts || {};
+                const c = pal || colors(opts);
+                ctx.save();
+                ctx.fillStyle = opts.bgColor || c.bg || "#05070d";
+                ctx.fillRect(0, 0, w, h);
+                const orbs = [
+                  { x: 0.22 + Math.sin(t * 0.28) * 0.08, y: 0.24 + Math.cos(t * 0.22) * 0.06, r: 0.62, col: opts.colorA || c.anim, a: 0.26 },
+                  { x: 0.78 + Math.cos(t * 0.24) * 0.07, y: 0.72 + Math.sin(t * 0.30) * 0.08, r: 0.58, col: opts.colorB || c.label, a: 0.14 },
+                ];
+                const u = Math.max(w, h);
+                for (const o of orbs) {
+                  const g = ctx.createRadialGradient(w * o.x, h * o.y, 8, w * o.x, h * o.y, u * o.r);
+                  g.addColorStop(0, rgba(o.col, o.a));
+                  g.addColorStop(1, "rgba(0,0,0,0)");
+                  ctx.fillStyle = g;
+                  ctx.fillRect(0, 0, w, h);
+                }
+                ctx.restore();
+              },
+              // Anamorphic diagonal light sweep
+              lightSweep(ctx, w, h, p, color, strength) {
+                const cp = clamp01(p);
+                if (cp <= 0.001 || cp >= 0.999) return;
+                ctx.save();
+                const sx = -w * 0.4 + w * 1.8 * cp;
+                const g = ctx.createLinearGradient(sx - w * 0.18, 0, sx + w * 0.18, h * 0.35);
+                const a = Math.sin(cp * Math.PI) * (strength != null ? Number(strength) : 0.28);
+                g.addColorStop(0, "rgba(255,255,255,0)");
+                g.addColorStop(0.5, rgba(color || "#38bdf8", a));
+                g.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, w, h);
+                ctx.restore();
+              },
+              // Soft foreground parallax dust / bokeh
+              bokeh(ctx, w, h, t, count, color) {
+                const n = Math.min(24, Math.max(4, Number(count) || 12));
+                ctx.save();
+                for (let i = 0; i < n; i++) {
+                  const rx = ((i * 97.3 + t * (8 + (i % 5) * 4)) % (w + 60)) - 30;
+                  const ry = ((i * 53.7 + Math.sin(t * 0.5 + i) * 28) % h + h) % h;
+                  const r = 2 + (i % 4) * 2.2;
+                  ctx.fillStyle = rgba(color || "#ffffff", 0.07 + (i % 3) * 0.04);
+                  ctx.beginPath();
+                  ctx.arc(rx, ry, r, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+                ctx.restore();
+              },
+              // 1-time cached film grain + soft cinema vignette (zero FPS drop)
+              grainVignette(ctx, w, h, strength) {
+                const st = strength != null ? Number(strength) : 0.45;
+                ctx.save();
+                const gc = _getGrainCanvas();
+                if (gc) {
+                  try {
+                    const pat = ctx.createPattern(gc, "repeat");
+                    if (pat) {
+                      ctx.globalAlpha = st;
+                      ctx.fillStyle = pat;
+                      ctx.fillRect(0, 0, w, h);
+                    }
+                  } catch {}
+                }
+                ctx.globalAlpha = 1;
+                const vg = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+                vg.addColorStop(0, "rgba(0,0,0,0)");
+                vg.addColorStop(1, rgba("#000000", 0.48 * st));
+                ctx.fillStyle = vg;
+                ctx.fillRect(0, 0, w, h);
+                ctx.restore();
+              }
+            }
+          };
+
+          return { ease, beat, rgba, colors, rr, bg, glass, viz, text, cine, assets: _assetsApi, renderLayers, mergeEditableLayers: _mergeEditableLayers };
         })();
         window.MGKit = MGKit;
+        window.CinematicKit = MGKit.cine;
 
         function normalizeItem(g, idx) {
           const st = Math.max(0, Number(g.start) || 0);
@@ -538,7 +984,7 @@
           }
           try {
             const adapted = buildAutoAdaptedCode(code, swapMode);
-            const fn = new Function("ctx", "t", "dur", "w", "h", "params", "MGKit", adapted);
+            const fn = new Function("ctx", "t", "dur", "w", "h", "params", "MGKit", "assets", adapted);
             if (dyn.errors) delete dyn.errors[item.id];
             dyn.compiled.set(item.id, { code: cacheKey, fn });
             return fn;
@@ -615,7 +1061,7 @@
           if (!txt) return;
           const fs = Math.max(14, Math.min(48, Math.round(Math.min(w, h) * 0.05)));
           ctx.save();
-          ctx.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
+          ctx.font = `700 ${fs}px "Montserrat", "Inter", "Roboto", "Helvetica Neue", Arial, sans-serif`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = eff.accent || "#38bdf8";
@@ -695,6 +1141,9 @@
               return _ovLabelClr || _ovTitleClr || _ovTextClr;
             };
             ctx.fillText = function (txt, x, y, maxW) {
+              if (typeof ctx.font === "string" && !/Montserrat|Inter|Roboto|Playfair|Bebas|Anton|Poppins/i.test(ctx.font)) {
+                ctx.font = ctx.font.replace(/(?:system-ui|-apple-system|sans-serif)(\s*,\s*(?:system-ui|-apple-system|sans-serif))*/i, '"Montserrat", "Inter", "Roboto", "Helvetica Neue", Arial, sans-serif');
+              }
               const mw = (typeof maxW === "number" && maxW > 0) ? Math.min(maxW, safeMaxW) : safeMaxW;
               const _roleClr = _pickRoleColor(txt, y);
               if (_roleClr) {
@@ -733,12 +1182,28 @@
                 effParams._gfxEnd = Number(item.end) || (effParams._gfxStart + dur);
               }
               const _layers = Array.isArray(item.layers) ? item.layers : (effParams && Array.isArray(effParams.layers) ? effParams.layers : null);
-              if (_layers && _layers.length) {
-                MGKit.renderLayers(ctx, localT, dur, vw, vh, _layers, effParams);
+              const _meta = {
+                itemId: item.id,
+                itemOv: ov,
+                selectedLayerIdx: (window.__execSelectedLayer && window.__execSelectedLayer.itemId === item.id) ? window.__execSelectedLayer.idx : -1,
+                showSel: Boolean(!window.__isExporting && window.__execLayerEditorOpen),
+                recordHits: Boolean(!window.__isExporting),
+              };
+              const _hasAdded = Boolean(ov && Array.isArray(ov.addedLayers) && ov.addedLayers.length);
+              if ((_layers && _layers.length) || _hasAdded) {
+                if (_layers && _layers.length) {
+                  MGKit.renderLayers(ctx, localT, dur, vw, vh, _layers, effParams, _meta);
+                } else {
+                  const fn = compileCanvasFn(item);
+                  if (fn) fn(ctx, localT, dur, vw, vh, effParams, MGKit, MGKit.assets);
+                  else renderFallback(ctx, vw, vh, effParams);
+                  MGKit.renderLayers(ctx, localT, dur, vw, vh, [], effParams, _meta);
+                }
               } else {
+                window.__execDynHitBoxes = [];
                 const fn = compileCanvasFn(item);
                 if (fn) {
-                  fn(ctx, localT, dur, vw, vh, effParams, MGKit);
+                  fn(ctx, localT, dur, vw, vh, effParams, MGKit, MGKit.assets);
                 } else {
                   renderFallback(ctx, vw, vh, effParams);
                 }
@@ -939,13 +1404,337 @@
         loadDynState();
         updateFabVisibility();
 
+        // ===============================================================
+        // Per-Layer Single-Element Editor (Tap-to-Select + Drag + Panel)
+        // ===============================================================
+        function _getItemById(itemId) {
+          return dyn.gfxList.find((it) => it.id === itemId) || null;
+        }
+        function _getItemBaseLayers(it) {
+          if (!it) return [];
+          if (Array.isArray(it.layers)) return it.layers;
+          if (it.params && Array.isArray(it.params.layers)) return it.params.layers;
+          return [];
+        }
+        function _ensureItemOv(itemId) {
+          if (!dyn.overrides[itemId] || typeof dyn.overrides[itemId] !== "object") {
+            dyn.overrides[itemId] = {};
+          }
+          const ov = dyn.overrides[itemId];
+          if (!ov.layers || typeof ov.layers !== "object") ov.layers = {};
+          if (!Array.isArray(ov.addedLayers)) ov.addedLayers = [];
+          return ov;
+        }
+        function getLayersForItem(itemId) {
+          const it = _getItemById(itemId);
+          if (!it) return [];
+          return MGKit.mergeEditableLayers(_getItemBaseLayers(it), dyn.overrides[itemId] || null);
+        }
+        function updateLayerOverride(itemId, idx, patch) {
+          const it = _getItemById(itemId);
+          if (!it) return false;
+          const ov = _ensureItemOv(itemId);
+          ov.layers[idx] = Object.assign({}, ov.layers[idx] || {}, patch);
+          saveDynState();
+          _refreshDynPreview(it.start + 0.5);
+          return true;
+        }
+        function resetLayerOverride(itemId, idx) {
+          const ov = dyn.overrides[itemId];
+          if (!ov || !ov.layers) return false;
+          delete ov.layers[idx];
+          saveDynState();
+          const it = _getItemById(itemId);
+          _refreshDynPreview(it ? it.start + 0.5 : 0);
+          return true;
+        }
+        function addManualLayer(itemId, layerObj) {
+          const it = _getItemById(itemId);
+          if (!it || !layerObj || typeof layerObj !== "object") return -1;
+          const ov = _ensureItemOv(itemId);
+          const newIdx = 1000 + ov.addedLayers.length;
+          ov.addedLayers.push(Object.assign({}, layerObj));
+          if (Array.isArray(ov.layerOrder)) ov.layerOrder.push(newIdx);
+          window.__execSelectedLayer = { itemId, idx: newIdx };
+          saveDynState();
+          _refreshDynPreview(it.start + 0.5);
+          return newIdx;
+        }
+        function deleteLayer(itemId, idx) {
+          const it = _getItemById(itemId);
+          if (!it) return false;
+          const ov = _ensureItemOv(itemId);
+          if (idx >= 1000) {
+            const pos = idx - 1000;
+            if (pos >= 0 && pos < ov.addedLayers.length) {
+              ov.addedLayers[pos] = Object.assign({}, ov.addedLayers[pos], { hidden: true });
+            }
+          }
+          ov.layers[idx] = Object.assign({}, ov.layers[idx] || {}, { hidden: true });
+          saveDynState();
+          _refreshDynPreview(it.start + 0.5);
+          return true;
+        }
+        function moveLayerOrder(itemId, idx, dir) {
+          const it = _getItemById(itemId);
+          if (!it) return false;
+          const ov = _ensureItemOv(itemId);
+          const cur = getLayersForItem(itemId).map((e) => e.idx);
+          const pos = cur.indexOf(idx);
+          if (pos === -1) return false;
+          const nextPos = pos + (dir < 0 ? -1 : 1);
+          if (nextPos < 0 || nextPos >= cur.length) return false;
+          const tmp = cur[pos]; cur[pos] = cur[nextPos]; cur[nextPos] = tmp;
+          ov.layerOrder = cur;
+          saveDynState();
+          _refreshDynPreview(it.start + 0.5);
+          return true;
+        }
+        function hitTestCanvas(nx, ny) {
+          const boxes = Array.isArray(window.__execDynHitBoxes) ? window.__execDynHitBoxes : [];
+          for (let i = boxes.length - 1; i >= 0; i--) {
+            const hb = boxes[i];
+            if (!hb || !hb.box || hb.box.isBackdrop) continue;
+            if (nx >= hb.box.x1 && nx <= hb.box.x2 && ny >= hb.box.y1 && ny <= hb.box.y2) {
+              return hb;
+            }
+          }
+          return null;
+        }
+        function selectLayer(itemId, idx) {
+          window.__execSelectedLayer = { itemId, idx };
+          if (typeof _renderLayerEditorUI === "function") _renderLayerEditorUI();
+          const it = _getItemById(itemId);
+          _refreshDynPreview(it ? it.start + 0.5 : 0);
+        }
+
+        function _mkEl(tag, styles, textContent) {
+          const el = document.createElement(tag);
+          if (styles) Object.assign(el.style, styles);
+          if (textContent != null) el.textContent = textContent;
+          return el;
+        }
+        function _layerShortLabel(entry, pos) {
+          const L = entry.data || {};
+          const tp = String(L.type || "layer").toLowerCase();
+          if (tp === "media" || tp === "image" || tp === "png") return `${pos + 1}. PNG #${L.brollIndex != null ? L.brollIndex : "?"}`;
+          if (L.text) return `${pos + 1}. "${String(L.text).slice(0, 12)}"`;
+          return `${pos + 1}. ${tp}`;
+        }
+        let _layerPanelHost = null;
+        function _renderLayerEditorUI() {
+          const win = document.getElementById("winDynamicParams");
+          if (!win) return;
+          if (!_layerPanelHost) {
+            _layerPanelHost = _mkEl("div", {
+              marginTop: "10px",
+              padding: "10px",
+              borderRadius: "10px",
+              background: "rgba(15,23,42,0.72)",
+              border: "1px solid rgba(45,212,191,0.32)",
+              color: "#f1f5f9",
+              fontSize: "12px",
+            });
+            _layerPanelHost.id = "dynLayerEditorHost";
+            const doneBtn = document.getElementById("dynParamDoneBtn");
+            if (doneBtn && doneBtn.parentNode) doneBtn.parentNode.insertBefore(_layerPanelHost, doneBtn);
+            else win.appendChild(_layerPanelHost);
+          }
+          _layerPanelHost.textContent = "";
+          const it = getSelectedItem();
+          if (!it) return;
+
+          const hdr = _mkEl("div", { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" });
+          hdr.appendChild(_mkEl("span", { fontWeight: "700", color: "#2dd4bf", fontSize: "12px" }, "Single Element Editor"));
+          const addRow = _mkEl("div", { display: "flex", gap: "4px", flexWrap: "wrap" });
+          const addTypes = [
+            { lbl: "+Text", obj: { type: "kinetic", text: "NEW TEXT", x: 0.5, y: 0.5, w: 0.6, delay: 0.1, dur: 0.6 } },
+            { lbl: "+Badge", obj: { type: "badge", text: "NEW BADGE", x: 0.5, y: 0.22, delay: 0.1, dur: 0.5 } },
+            { lbl: "+PNG", obj: { type: "media", brollIndex: 1, cutout: true, x: 0.5, y: 0.52, w: 0.34, h: 0.42, delay: 0.1, dur: 0.6 } },
+          ];
+          for (const at of addTypes) {
+            const b = _mkEl("button", { padding: "3px 6px", fontSize: "10px", borderRadius: "6px", border: "1px solid rgba(45,212,191,0.5)", background: "rgba(45,212,191,0.14)", color: "#e2e8f0", cursor: "pointer" }, at.lbl);
+            b.addEventListener("click", (e) => {
+              e.preventDefault();
+              addManualLayer(it.id, at.obj);
+              _renderLayerEditorUI();
+            });
+            addRow.appendChild(b);
+          }
+          hdr.appendChild(addRow);
+          _layerPanelHost.appendChild(hdr);
+
+          const baseLayers = _getItemBaseLayers(it);
+          const entries = getLayersForItem(it.id);
+          if (!baseLayers.length && !entries.length) {
+            _layerPanelHost.appendChild(_mkEl("div", { fontSize: "11px", color: "#fbbf24", lineHeight: "1.4" }, "Ye scene raw JS (customCanvasJs) se bana hai. Single-element edit ke liye AI se layers[] mode mein banwayein, ya upar +Text / +Badge / +PNG se element jodein."));
+            return;
+          }
+
+          // Layer Chips
+          const chips = _mkEl("div", { display: "flex", gap: "5px", overflowX: "auto", paddingBottom: "6px", marginBottom: "6px" });
+          if (!window.__execSelectedLayer || window.__execSelectedLayer.itemId !== it.id || !entries.some((e) => e.idx === window.__execSelectedLayer.idx)) {
+            const firstVisible = entries.find((e) => !e.hidden) || entries[0];
+            if (firstVisible) window.__execSelectedLayer = { itemId: it.id, idx: firstVisible.idx };
+          }
+          const selIdx = window.__execSelectedLayer ? window.__execSelectedLayer.idx : -1;
+          entries.forEach((entry, pos) => {
+            const active = entry.idx === selIdx;
+            const c = _mkEl("button", {
+              whiteSpace: "nowrap",
+              padding: "4px 8px",
+              fontSize: "11px",
+              borderRadius: "999px",
+              border: active ? "1px solid #2dd4bf" : "1px solid rgba(148,163,184,0.35)",
+              background: active ? "rgba(45,212,191,0.24)" : "rgba(30,41,59,0.8)",
+              color: entry.hidden ? "#64748b" : "#f8fafc",
+              opacity: entry.hidden ? "0.6" : "1",
+              cursor: "pointer",
+            }, _layerShortLabel(entry, pos));
+            c.addEventListener("click", (ev) => { ev.preventDefault(); selectLayer(it.id, entry.idx); });
+            chips.appendChild(c);
+          });
+          _layerPanelHost.appendChild(chips);
+
+          const cur = entries.find((e) => e.idx === selIdx);
+          if (!cur) return;
+          const L = cur.data;
+          const tp = String(L.type || "").toLowerCase();
+
+          // Quick action bar
+          const acts = _mkEl("div", { display: "flex", gap: "5px", marginBottom: "8px", flexWrap: "wrap" });
+          const mkAct = (txt, fn) => {
+            const b = _mkEl("button", { padding: "3px 7px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, txt);
+            b.addEventListener("click", (ev) => { ev.preventDefault(); fn(); _renderLayerEditorUI(); });
+            acts.appendChild(b);
+          };
+          mkAct(cur.hidden ? "Show" : "Hide", () => updateLayerOverride(it.id, cur.idx, { hidden: !cur.hidden }));
+          mkAct("Back", () => moveLayerOrder(it.id, cur.idx, -1));
+          mkAct("Front", () => moveLayerOrder(it.id, cur.idx, 1));
+          mkAct("Reset", () => resetLayerOverride(it.id, cur.idx));
+          mkAct("Del", () => deleteLayer(it.id, cur.idx));
+          _layerPanelHost.appendChild(acts);
+
+          const mkField = (labelTxt, inputEl) => {
+            const row = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginBottom: "5px" });
+            row.appendChild(_mkEl("span", { width: "68px", fontSize: "11px", color: "#cbd5e1", flexShrink: "0" }, labelTxt));
+            inputEl.style.flex = "1";
+            row.appendChild(inputEl);
+            _layerPanelHost.appendChild(row);
+          };
+          const mkSlider = (lbl, min, max, step, val, fmt, key) => {
+            const wrap = _mkEl("div", { display: "flex", alignItems: "center", gap: "6px", flex: "1" });
+            const inp = _mkEl("input", { width: "100%" });
+            inp.type = "range"; inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(val);
+            const readout = _mkEl("span", { width: "42px", textAlign: "right", fontSize: "10px", color: "#94a3b8" }, fmt(val));
+            inp.addEventListener("input", () => {
+              const v = Number(inp.value);
+              readout.textContent = fmt(v);
+              const patch = {}; patch[key] = v;
+              updateLayerOverride(it.id, cur.idx, patch);
+            });
+            wrap.appendChild(inp); wrap.appendChild(readout);
+            mkField(lbl, wrap);
+          };
+
+          if (tp !== "media" && tp !== "image" && tp !== "png" && tp !== "bg" && tp !== "meshbg" && tp !== "bokeh" && tp !== "grain" && tp !== "lightsweep" && tp !== "connector") {
+            const ti = _mkEl("input", { padding: "4px 6px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px" });
+            ti.type = "text"; ti.value = L.text != null ? String(L.text) : "";
+            ti.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { text: ti.value }));
+            mkField("Text", ti);
+          }
+          if (tp === "media" || tp === "image" || tp === "png") {
+            const bi = _mkEl("input", { padding: "4px 6px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px", width: "70px" });
+            bi.type = "number"; bi.min = "1"; bi.step = "1"; bi.value = L.brollIndex != null ? String(L.brollIndex) : "1";
+            bi.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { brollIndex: Math.max(1, parseInt(bi.value, 10) || 1) }));
+            mkField("PNG #", bi);
+          }
+          mkSlider("X Pos", 0, 1, 0.01, L.x != null ? Number(L.x) : 0.5, (v) => Math.round(v * 100) + "%", "x");
+          mkSlider("Y Pos", 0, 1, 0.01, L.y != null ? Number(L.y) : 0.5, (v) => Math.round(v * 100) + "%", "y");
+          mkSlider("Scale", 0.25, 2.5, 0.02, L.scale != null ? Number(L.scale) : 1, (v) => v.toFixed(2) + "x", "scale");
+          mkSlider("Rotate", -180, 180, 1, L.rot != null ? Number(L.rot) : 0, (v) => Math.round(v) + "°", "rot");
+          mkSlider("Opacity", 0, 1, 0.02, L.opacity != null ? Number(L.opacity) : 1, (v) => Math.round(v * 100) + "%", "opacity");
+          mkSlider("Delay", 0, 8, 0.05, Number(L.delay != null ? L.delay : (L.tIn != null ? L.tIn : 0)), (v) => v.toFixed(2) + "s", "delay");
+          mkSlider("Anim Dur", 0.1, 4, 0.05, Number(L.dur != null ? L.dur : (L.tDur != null ? L.tDur : 0.55)), (v) => v.toFixed(2) + "s", "dur");
+
+          const clrRow = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" });
+          const cInp = _mkEl("input", { width: "36px", height: "24px", border: "none", background: "transparent" });
+          cInp.type = "color"; cInp.value = /^#[0-9a-fA-F]{6}$/.test(String(L.color || "")) ? L.color : "#2dd4bf";
+          cInp.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { color: cInp.value }));
+          clrRow.appendChild(_mkEl("span", { fontSize: "11px", color: "#cbd5e1" }, "Color:"));
+          clrRow.appendChild(cInp);
+          if (tp === "media" || tp === "image" || tp === "png") {
+            const cutBtn = _mkEl("button", { marginLeft: "auto", padding: "3px 8px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(45,212,191,0.4)", background: L.cutout !== false ? "rgba(45,212,191,0.22)" : "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, L.cutout !== false ? "Cutout: ON" : "Cutout: OFF");
+            cutBtn.addEventListener("click", (ev) => { ev.preventDefault(); updateLayerOverride(it.id, cur.idx, { cutout: L.cutout === false }); _renderLayerEditorUI(); });
+            clrRow.appendChild(cutBtn);
+          }
+          _layerPanelHost.appendChild(clrRow);
+        }
+
+        // Hook Inspector open/close/select so selection outline only shows while editing
+        wire("openDynamicParamsBtn", "click", () => { window.__execLayerEditorOpen = true; _renderLayerEditorUI(); _refreshDynPreview(0); });
+        wire("closeDynamicParamsBtn", "click", () => { window.__execLayerEditorOpen = false; _refreshDynPreview(0); });
+        wire("dynParamDoneBtn", "click", () => { window.__execLayerEditorOpen = false; _refreshDynPreview(0); });
+        wire("dynGfxSelect", "change", () => { _renderLayerEditorUI(); _refreshDynPreview(0); });
+
+        // Direct preview canvas tap-to-select & drag-to-move (ONLY active while winDynamicParams is open)
+        (function _wireCanvasLayerDrag() {
+          const canvas = document.getElementById("previewCanvas");
+          if (!canvas || canvas.__execLayerDragBound) return;
+          canvas.__execLayerDragBound = true;
+          let drag = null;
+          const getNorm = (ev) => {
+            const r = canvas.getBoundingClientRect();
+            const px = (ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX) - r.left;
+            const py = (ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY) - r.top;
+            return { x: Math.max(0, Math.min(1, px / Math.max(1, r.width))), y: Math.max(0, Math.min(1, py / Math.max(1, r.height))) };
+          };
+          canvas.addEventListener("pointerdown", (ev) => {
+            if (!window.__execLayerEditorOpen) return;
+            const pt = getNorm(ev);
+            const hit = hitTestCanvas(pt.x, pt.y);
+            if (!hit) return;
+            const entry = getLayersForItem(hit.itemId).find((e) => e.idx === hit.idx);
+            if (!entry) return;
+            drag = { itemId: hit.itemId, idx: hit.idx, startX: pt.x, startY: pt.y, origX: entry.data.x != null ? Number(entry.data.x) : 0.5, origY: entry.data.y != null ? Number(entry.data.y) : 0.5 };
+            selectLayer(hit.itemId, hit.idx);
+            if (typeof canvas.setPointerCapture === "function" && ev.pointerId != null) {
+              try { canvas.setPointerCapture(ev.pointerId); } catch {}
+            }
+          });
+          canvas.addEventListener("pointermove", (ev) => {
+            if (!drag) return;
+            const pt = getNorm(ev);
+            const nx = Math.max(0, Math.min(1, drag.origX + (pt.x - drag.startX)));
+            const ny = Math.max(0, Math.min(1, drag.origY + (pt.y - drag.startY)));
+            updateLayerOverride(drag.itemId, drag.idx, { x: Number(nx.toFixed(3)), y: Number(ny.toFixed(3)) });
+          });
+          const endDrag = () => {
+            if (!drag) return;
+            drag = null;
+            _renderLayerEditorUI();
+          };
+          canvas.addEventListener("pointerup", endDrag);
+          canvas.addEventListener("pointercancel", endDrag);
+        })();
+
         window.DynamicEngine = {
           state: dyn,
           ingestGfx,
           renderAt,
           saveState: saveDynState,
           loadState: loadDynState,
-          syncInspectorFields: syncInspectorFields,
+          syncInspectorFields: () => { syncInspectorFields(); _renderLayerEditorUI(); },
+          getSelectedItem,
+          getLayers: getLayersForItem,
+          updateLayer: updateLayerOverride,
+          resetLayer: resetLayerOverride,
+          moveLayer: moveLayerOrder,
+          addLayer: addManualLayer,
+          deleteLayer,
+          selectLayer,
+          getHitBoxes: () => (Array.isArray(window.__execDynHitBoxes) ? window.__execDynHitBoxes : []),
+          hitTestCanvas,
           registerAsset: (key, imgEl) => { if (key && imgEl) dyn.assetMap[key] = imgEl; },
         };
       })();
