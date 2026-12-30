@@ -394,7 +394,7 @@
                   end: Number(p.endSec != null ? p.endSec : p.end) || 0
                 }));
                 renderPromptPartsBar();
-                showToast(`Split complete: ${res.parts.length} parts ready for Gemini ✓ (main A-Roll untouched)`);
+                const _gs = (res.gallerySaved != null) ? res.gallerySaved : res.parts.length; const _sf = res.savedFolder || "Movies/ExecutorPro"; showToast(_gs > 0 ? `Split complete: ${_gs}/${res.parts.length} parts saved in ${_sf} (Recent Media) ✓` : `Split done (${res.parts.length} parts), par Gallery save fail hua — storage permission check karein.`);
               } else {
                 showToast("Split returned no parts.");
               }
