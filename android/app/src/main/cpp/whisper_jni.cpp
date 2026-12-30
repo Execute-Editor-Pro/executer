@@ -107,6 +107,13 @@ Java_com_executor_pro_WhisperLocalPlugin_nativeTranscribeWav(
     params.max_len = 1; // Encourage clean word-level segmentation
     params.no_context = true;
     params.single_segment = false;
+    // Guide Hindi/Hinglish mixed speech decoding without translating to English
+    static const char* kHinglishPrompt =
+        "Ye ek Hinglish video hai jisme Hindi aur English mix karke boli jati hai. "
+        "Clear words likho jaise: pregnancy, baby, doctor, healthy, diet, hormone, ovary, symptom, normal, problem, video, tips.";
+    if (lang == "hi" || lang.empty()) {
+        params.initial_prompt = kHinglishPrompt;
+    }
 
     WhisperProgressCtx pctx = { env, thiz, nullptr, -1 };
     jclass cls = env->GetObjectClass(thiz);
@@ -125,10 +132,47 @@ Java_com_executor_pro_WhisperLocalPlugin_nativeTranscribeWav(
         return env->NewStringUTF("{\"words\":[],\"text\":\"\"}");
     }
 
-    std::ostringstream oss;
-    oss << "{\"words\":[";
-    std::string fullText;
-    bool first = true;
+    // Merge Whisper BPE sub-word tokens into clean whole words (keep first t0 & last t1)
+    auto trim_ws = [](const std::string& s) -> std::string {
+        size_t a = 0;
+        while (a < s.size() && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
+        size_t b = s.size();
+        while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) --b;
+        return s.substr(a, b - a);
+    };
+    auto is_pure_punct = [](const std::string& s) -> bool {
+        if (s.empty()) return true;
+        for (unsigned char c : s) {
+            if (!(c == '.' || c == ',' || c == '!' || c == '?' || c == ';' || c == ':' ||
+                  c == '-' || c == '\'' || c == '"' || c == '(' || c == ')' || c == '/')) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    struct WordItem {
+        std::string word;
+        double start;
+        double end;
+    };
+    std::vector<WordItem> words;
+    std::string curWord;
+    double curStart = 0.0;
+    double curEnd = 0.0;
+    bool hasWord = false;
+
+    auto flush_word = [&]() {
+        if (!hasWord) return;
+        std::string w = trim_ws(curWord);
+        if (!w.empty()) {
+            double finalEnd = std::max(curStart + 0.05, curEnd);
+            words.push_back({w, curStart, finalEnd});
+        }
+        curWord.clear();
+        hasWord = false;
+    };
+
     int nSeg = whisper_full_n_segments(ctx);
     for (int i = 0; i < nSeg; ++i) {
         int nTok = whisper_full_n_tokens(ctx, i);
@@ -136,16 +180,46 @@ Java_com_executor_pro_WhisperLocalPlugin_nativeTranscribeWav(
             const char* txt = whisper_full_get_token_text(ctx, i, j);
             if (!txt || txt[0] == '[' || txt[0] == '\0') continue;
             whisper_token_data td = whisper_full_get_token_data(ctx, i, j);
-            double sSec = td.t0 / 100.0;
+            std::string raw(txt);
+            bool startsWithSpace = (!raw.empty() && (raw[0] == ' ' || raw[0] == '\t' || raw[0] == '\n'));
+            std::string piece = trim_ws(raw);
+            if (piece.empty()) continue;
+
+            double sSec = std::max(0.0, td.t0 / 100.0);
             double eSec = std::max(sSec + 0.05, td.t1 / 100.0);
-            std::string tokStr(txt);
-            if (!first) oss << ",";
-            first = false;
-            oss << "{\"word\":\"" << json_escape(tokStr) << "\","
-                << "\"start\":" << sSec << ","
-                << "\"end\":" << eSec << "}";
-            fullText += tokStr;
+
+            if (!hasWord) {
+                curWord = piece;
+                curStart = sSec;
+                curEnd = eSec;
+                hasWord = true;
+            } else if (!startsWithSpace || is_pure_punct(piece)) {
+                // Continuation sub-word token (e.g. "ov" + "aries") or trailing punctuation
+                curWord += piece;
+                curEnd = std::max(curEnd, eSec);
+            } else {
+                flush_word();
+                curWord = piece;
+                curStart = sSec;
+                curEnd = eSec;
+                hasWord = true;
+            }
         }
+        flush_word();
+    }
+
+    std::ostringstream oss;
+    oss << "{\"words\":[";
+    std::string fullText;
+    for (size_t k = 0; k < words.size(); ++k) {
+        if (k > 0) {
+            oss << ",";
+            fullText += " ";
+        }
+        oss << "{\"word\":\"" << json_escape(words[k].word) << "\","
+            << "\"start\":" << words[k].start << ","
+            << "\"end\":" << words[k].end << "}";
+        fullText += words[k].word;
     }
     oss << "],\"text\":\"" << json_escape(fullText) << "\"}";
     whisper_free(ctx);
