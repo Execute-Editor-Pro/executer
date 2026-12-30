@@ -1033,10 +1033,11 @@
 
 
     <!-- BATCH 1: AI GFX INSPECTOR (FULL-HEIGHT SINGLE-SCROLL + SINGLE ELEMENT EDITOR) -->
-    <div class="win-backdrop" id="winDynamicParams">
-      <div class="win-card" style="width:min(98vw,640px);height:94dvh;max-height:94dvh;display:flex;flex-direction:column;overflow:hidden;padding:10px 12px;gap:8px;">
-        <div class="win-head" style="flex-shrink:0;margin-bottom:0;padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,.18);">
-          <div class="win-title">AI GFX Editor &amp; Params <span class="win-tag">v2</span></div>
+    <div class="win-backdrop" id="winDynamicParams" style="padding:0;align-items:flex-end;justify-content:center;">
+      <div class="win-card" id="winDynamicCard" style="width:100vw;max-width:720px;height:97dvh;max-height:97dvh;border-radius:14px 14px 0 0;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;padding:8px 12px 10px;gap:6px;transition:height .18s ease,opacity .18s ease;">
+        <div class="win-head" style="flex-shrink:0;margin-bottom:0;padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,.18);gap:6px;">
+          <div class="win-title">AI GFX Editor <span class="win-tag">v2</span></div>
+          <button class="btn" id="dynPeekPreviewBtn" type="button" style="margin-left:auto;padding:4px 9px;font-size:11px;">👁 Peek</button>
           <button class="btn" id="closeDynamicParamsBtn" type="button" style="padding:4px 10px;">✕</button>
         </div>
 
@@ -1052,15 +1053,13 @@
           <div id="dynLayerEditorSlot"></div>
           <!-- Group 1: Text & Colors -->
           <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:10px;">
-            <div style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#38bdf8;text-transform:uppercase;">Text &amp; Colors</div>
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#38bdf8;text-transform:uppercase;">Scene Text</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">Title / Label <input id="dynParamLabel" type="text" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
               <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">Subtitle <input id="dynParamSub" type="text" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;">
-              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">Accent <input id="dynParamAccent" type="color" value="#38bdf8" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
-              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">Text <input id="dynParamTextClr" type="color" value="#ffffff" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
-              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">BG <input id="dynParamBgClr" type="color" value="#111318" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
+
               <label style="display:flex;align-items:center;gap:5px;padding-bottom:6px;white-space:nowrap;font-size:11px;color:#e2e8f0;">
                 <input id="dynParamTransBg" type="checkbox" style="width:15px;height:15px;accent-color:#38bdf8;" /> No BG
               </label>
@@ -1202,16 +1201,11 @@
                 <button class="btn" id="dynCopyRecreateBtn" type="button" style="padding:6px;font-size:10.5px;background:rgba(168,85,247,.25);border-color:rgba(192,132,252,.55);color:#fef9c3;">🔁 Copy Prompt</button>
                 <button class="btn" id="dynPasteReplaceBtn" type="button" style="padding:6px;font-size:10.5px;background:rgba(34,197,94,.22);border-color:rgba(74,222,128,.5);color:#dcfce7;">📥 Paste &amp; Replace</button>
               </div>
-              <textarea id="dynReplaceJsonInput" rows="3" placeholder="Gemini se mila single dynamicGfx JSON yahan paste karein..." style="display:none;width:100%;padding:5px 6px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(74,222,128,.35);font-family:var(--mono);font-size:10px;"></textarea>
+              <textarea id="dynReplaceJsonInput" rows="4" placeholder="Gemini se mila single dynamicGfx JSON yahan paste karein..." style="display:block;width:100%;padding:6px 8px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(74,222,128,.45);font-family:var(--mono);font-size:10.5px;resize:vertical;"></textarea>
+              <button class="btn" id="dynApplyReplaceJsonBtn" type="button" style="width:100%;padding:7px;font-size:11.5px;font-weight:700;background:rgba(34,197,94,.28);border-color:rgba(74,222,128,.7);color:#dcfce7;">✓ Apply Replaced JSON</button>
             </div>
           </details>
 
-          <!-- Group 5: Code (collapsible) -->
-          <details id="dynCodeDetails" style="background:rgba(15,23,42,.65);border:1px solid rgba(148,163,184,.22);border-radius:10px;padding:8px 10px;">
-            <summary style="cursor:pointer;font-size:11px;font-weight:700;color:#7dd3fc;">Edit Code (customCanvasJs)</summary>
-            <textarea id="dynCodeEdit" rows="6" style="width:100%;margin-top:6px;padding:6px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);font-family:var(--mono);font-size:10.5px;line-height:1.4;resize:vertical;"></textarea>
-            <button class="btn" id="dynApplyCodeBtn" type="button" style="margin-top:6px;width:100%;padding:6px;font-size:11px;background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.45);">Apply Code &amp; Re-Render</button>
-          </details>
 
           <div style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.22);">
             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
