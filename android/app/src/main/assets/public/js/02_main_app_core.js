@@ -1048,9 +1048,18 @@ ${styleCnt > 1 ? `{
             if (musicLabel) musicLabel.textContent = "Background Music: None";
             if ($("previewRatioSel")) $("previewRatioSel").value = "auto";
 
-            const webUri = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
+            let webUri = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
               ? window.Capacitor.convertFileSrc(res.uri)
               : res.uri;
+            if (res.uri && String(res.uri).startsWith("content://")) {
+              try {
+                const _fgp = (typeof getGpuExportPlugin === "function") ? getGpuExportPlugin() : null;
+                if (_fgp && typeof _fgp.startVideoProxy === "function") {
+                  const _pr = await _fgp.startVideoProxy({ uri: res.uri });
+                  if (_pr && _pr.url) webUri = _pr.url;
+                }
+              } catch {}
+            }
             state.videoUrl = webUri;
             state.arollName = fileName;
             state.duration = 0;
@@ -2786,6 +2795,14 @@ ${styleCnt > 1 ? `{
               if (!arRes || !arRes.webUrl) {
                 showToast("Saved A-Roll video storage mein nahi mili — please reload video.");
               } else {
+                const _reloadRawUri = String(arRes.uri || d.arollNativeUri || "");
+                const _reloadGp = (typeof getGpuExportPlugin === "function") ? getGpuExportPlugin() : null;
+                if (_reloadRawUri.startsWith("content://") && _reloadGp && typeof _reloadGp.startVideoProxy === "function") {
+                  try {
+                    const _pr = await _reloadGp.startVideoProxy({ uri: _reloadRawUri });
+                    if (_pr && _pr.url) arRes.webUrl = _pr.url;
+                  } catch (e) { console.warn("reload startVideoProxy:", e); }
+                }
                 state.arollNativeUri = arRes.uri;
                 state.arollPath = arRes.uri;
                 state.videoUrl = arRes.webUrl;
