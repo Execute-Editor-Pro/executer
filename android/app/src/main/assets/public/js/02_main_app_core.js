@@ -1443,7 +1443,7 @@ ${styleCnt > 1 ? `{
             return true;
           } catch (e) { console.warn("Auto-attach music:", e); return false; }
         }
-        const STREAM_MUSIC_THRESHOLD = 0; // No artificial cap: stream safely via native URI or object URL
+        const STREAM_MUSIC_THRESHOLD = 25 * 1024 * 1024; // Decode normal MP3s (<25MB) for reliable preview/export; stream only huge files
         const NATIVE_MUSIC_COPY_MAX = Number.MAX_SAFE_INTEGER;
 
         window.openNativeMediaPicker = async function openNativeMediaPicker(kind, opts) {
@@ -5919,7 +5919,8 @@ ${styleCnt > 1 ? `{
             mHdr.textContent = "🎵 Background Music Slots (Zero-Copy Native Link)";
             rowsEl.appendChild(mHdr);
             musicList.forEach((mc, mi) => {
-              const hasAudio = Boolean(mc.decodedAudio || mc.isStream || mc.streamObj || mc.nativeUri || state.decodedMusic || state._streamMusic);
+              const _singleSlot = musicList.length === 1;
+              const hasAudio = Boolean(mc.decodedAudio || mc.isStream || mc.streamObj || mc.nativeUri || (_singleSlot && (state.decodedMusic || state._streamMusic)));
               const mRow = document.createElement("div");
               mRow.className = "plan-slot";
               const cutInfo = (mc.clipStart != null && mc.clipEnd != null) ? `Auto-cut ${fmt(mc.clipStart)} → ${fmt(mc.clipEnd)}` : `Offset ${fmt(mc.offset || 0)}`;
@@ -5941,7 +5942,7 @@ ${styleCnt > 1 ? `{
               };
               const playBtnEl = mRow.querySelector(".mat-m-play");
               if (playBtnEl) playBtnEl.onclick = () => {
-                const sObj = mc.streamObj || state._streamMusic;
+                const sObj = mc.streamObj || (musicList.length === 1 ? state._streamMusic : null);
                 if (sObj && sObj.el) {
                   try {
                     const off = Math.max(0, Number(mc.offset || 0));
@@ -5953,7 +5954,7 @@ ${styleCnt > 1 ? `{
                   } catch {}
                   return;
                 }
-                const buf = mc.decodedAudio || state.decodedMusic;
+                const buf = mc.decodedAudio || (musicList.length === 1 ? state.decodedMusic : null);
                 if (!buf) return;
                 const ctx = ensurePreviewAudio();
                 if (!ctx) return;
@@ -5982,7 +5983,6 @@ ${styleCnt > 1 ? `{
                     }
                     if (!pick || pick.cancelled || !pick.uri) return;
                     disposeStreamMusic(mc.streamObj);
-                    if (state._streamMusic && state._streamMusic !== mc.streamObj) disposeStreamMusic(state._streamMusic);
                     const streamUrl = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
                       ? window.Capacitor.convertFileSrc(pick.uri) : pick.uri;
                     const el = new Audio();
@@ -5996,11 +5996,29 @@ ${styleCnt > 1 ? `{
                     mc.nativeRelPath = "";
                     mc.musicFileName = pick.name || "Music";
                     if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
-                    state._streamMusic = entry;
-                    state.decodedMusic = null;
-                    state.musicName = pick.name || "Music";
-                    state.musicNativeUri = pick.uri;
-                    state.musicRelPath = "";
+                    // Only sync to global state when there is a single music slot (prevents cross-slot leak!)
+                    if (musicList.length === 1) {
+                      if (state._streamMusic && state._streamMusic !== mc.streamObj) disposeStreamMusic(state._streamMusic);
+                      state._streamMusic = entry;
+                      state.decodedMusic = null;
+                      state.musicName = pick.name || "Music";
+                      state.musicNativeUri = pick.uri;
+                      state.musicRelPath = "";
+                    }
+                    // Also try decoding small/medium audio for instant WebAudio preview & export mixing
+                    try {
+                      const _r = await fetch(streamUrl);
+                      if (_r.ok) {
+                        const _ab = await _r.arrayBuffer();
+                        if (_ab && _ab.byteLength > 0 && _ab.byteLength <= STREAM_MUSIC_THRESHOLD) {
+                          const _ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+                          const _buf = await _ctx.decodeAudioData(_ab);
+                          mc.decodedAudio = _buf;
+                          mc.isStream = false;
+                          if (musicList.length === 1) state.decodedMusic = _buf;
+                        }
+                      }
+                    } catch {}
                     if (musicLabel) musicLabel.textContent = `Music: ${state.musicName}`;
                     try { await saveMusicToGlobalLibrary(mc.trackName || state.musicName, { name: state.musicName }, pick.uri); } catch {}
                     scheduleAutosave(); renderTimeline(); scheduleMaterialCardRefresh();
@@ -6031,9 +6049,11 @@ ${styleCnt > 1 ? `{
                       mc.isStream = true;
                       mc.musicFileName = f.name;
                       if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
-                      state._streamMusic = mc.streamObj;
-                      state.musicName = f.name;
-                      if (musicLabel) musicLabel.textContent = `Music: ${f.name} (Stream)`;
+                      if (musicList.length === 1) {
+                        state._streamMusic = mc.streamObj;
+                        state.musicName = f.name;
+                        if (musicLabel) musicLabel.textContent = `Music: ${f.name} (Stream)`;
+                      }
                       showToast("Music (>1.5MB) → Streaming mode (low RAM, zero reload).");
                     } else {
                       let ab = await f.arrayBuffer();
@@ -6044,7 +6064,7 @@ ${styleCnt > 1 ? `{
                       mc.isStream = false;
                       mc.musicFileName = f.name;
                       if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
-                      if (!state.decodedMusic) {
+                      if (musicList.length === 1 && !state.decodedMusic) {
                         state.decodedMusic = buf;
                         state.musicName = f.name;
                         if (musicLabel) musicLabel.textContent = `Music: ${f.name}`;
@@ -11485,7 +11505,8 @@ ${styleCnt > 1 ? `{
           const curT = Number(atSec || 0);
           const rawClips = (state.musicClips && state.musicClips.length) ? state.musicClips : (state.decodedMusic ? [{ start: 0, end: Math.max(1, state.duration || 999), offset: state.musicOffset || 0 }] : []);
           if (state.trackFlags["BGM"] && state.trackFlags["BGM"].muted) return;
-          const clips = rawClips.filter((mc) => !mc.muted && (mc.decodedAudio || state.decodedMusic) && Number(mc.end || 0) > curT + 0.02).sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
+          const _prevSingle = rawClips.length <= 1;
+          const clips = rawClips.filter((mc) => !mc.muted && (mc.decodedAudio || (_prevSingle && state.decodedMusic)) && Number(mc.end || 0) > curT + 0.02).sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
           if (!clips.length) return;
           const ctx = ensurePreviewAudio();
           if (!ctx) return;
@@ -11495,7 +11516,7 @@ ${styleCnt > 1 ? `{
           if (gen !== _previewMusicGen || (playBtn && playBtn.dataset.state === "paused") || (mainVideo && mainVideo.ended)) return;
           const xfadeSec = 1.2;
           clips.forEach((mc, idx) => {
-            const buf = mc.decodedAudio || state.decodedMusic;
+            const buf = mc.decodedAudio || (_prevSingle ? state.decodedMusic : null);
             if (!buf) return;
             const prevMc = idx > 0 ? clips[idx - 1] : null;
             const nextMc = idx + 1 < clips.length ? clips[idx + 1] : null;
@@ -12287,7 +12308,7 @@ ${styleCnt > 1 ? `{
 
             const bgmTrackMuted = Boolean(state.trackFlags["BGM"] && state.trackFlags["BGM"].muted);
             const sfxTrackMuted = Boolean(state.trackFlags["SFX"] && state.trackFlags["SFX"].muted);
-            const hasAnyAudio = Boolean(state.decodedVoice || (!bgmTrackMuted && (state.decodedMusic || (state.musicClips && state.musicClips.some((mc) => mc.decodedAudio)))) || (!sfxTrackMuted && (state.sfxCues.length || state.brollCues.some((b) => b.sfx && b.sfx !== "none") || state.popupCues.some((p) => p.sfx && p.sfx !== "none"))));
+            const hasAnyAudio = Boolean(state.decodedVoice || (!bgmTrackMuted && (state.decodedMusic || state._streamMusic || (state.musicClips && state.musicClips.some((mc) => mc.decodedAudio || mc.streamObj || mc.nativeUri)))) || (!sfxTrackMuted && (state.sfxCues.length || state.brollCues.some((b) => b.sfx && b.sfx !== "none") || state.popupCues.some((p) => p.sfx && p.sfx !== "none"))));
             let mixedAudioBuf = null;
             let mixSr = 48000;
             if (hasAnyAudio) {
@@ -12320,11 +12341,11 @@ ${styleCnt > 1 ? `{
                 });
               }
               const expMusicClips = bgmTrackMuted ? [] : ((state.musicClips && state.musicClips.length)
-                ? state.musicClips.filter((mc) => !mc.muted && (mc.decodedAudio || state.decodedMusic))
+                ? state.musicClips.filter((mc) => !mc.muted && (mc.decodedAudio || (state.musicClips.length <= 1 && state.decodedMusic)))
                 : (state.decodedMusic ? [{ start: 0, end: outDur, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10, decodedAudio: state.decodedMusic }] : []));
               const sortedExpMusic = [...expMusicClips].sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
               sortedExpMusic.forEach((mc, mIdx) => {
-                const mBuf = mc.decodedAudio || state.decodedMusic;
+                const mBuf = mc.decodedAudio || (sortedExpMusic.length <= 1 ? state.decodedMusic : null);
                 if (!mBuf) return;
                 const prevMc = mIdx > 0 ? sortedExpMusic[mIdx - 1] : null;
                 const nextMc = mIdx + 1 < sortedExpMusic.length ? sortedExpMusic[mIdx + 1] : null;
