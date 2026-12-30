@@ -50,17 +50,6 @@ jobs:
             git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git android/app/src/main/cpp/whisper.cpp
           fi
 
-      - name: Download Whisper ggml-small-q5_1.bin model
-        run: |
-          WHISPER_DIR="android/app/src/main/assets/whisper"
-          mkdir -p "$WHISPER_DIR"
-          rm -f "$WHISPER_DIR/ggml-base-q5_1.bin"
-          if [ ! -s "$WHISPER_DIR/ggml-small-q5_1.bin" ]; then
-            curl -L --fail --retry 3 -o "$WHISPER_DIR/ggml-small-q5_1.bin" \
-              "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
-          fi
-          ls -lh "$WHISPER_DIR"
-
       - name: Download ncnn-android-vulkan SDK for RIFE AI Optical Flow
         run: |
           NCNN_DIR="android/app/src/main/cpp/ncnn-android-vulkan"
@@ -89,6 +78,24 @@ jobs:
           ls -lh "$MODEL_DIR"
           echo "=== flownet.param head ==="
           head -n 25 "$MODEL_DIR/flownet.param"
+
+      - name: Download Whisper small-q5_1 model (offline, 4GB RAM safe)
+        run: |
+          W_DIR="android/app/src/main/assets/whisper"
+          mkdir -p "$W_DIR"
+          rm -f "$W_DIR/ggml-base-q5_1.bin"
+          if [ ! -s "$W_DIR/ggml-small-q5_1.bin" ]; then
+            curl -L --fail --retry 3 -o "$W_DIR/ggml-small-q5_1.bin" \
+              "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
+          fi
+          ls -lh "$W_DIR"
+
+      - name: Bundle offline Lottie Canvas player
+        run: |
+          mkdir -p android/app/src/main/assets/public/js/vendor
+          curl -fL --retry 3 -o android/app/src/main/assets/public/js/vendor/lottie.min.js \
+            "https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.13.0/lottie_canvas.min.js"
+          ls -lh android/app/src/main/assets/public/js/vendor/lottie.min.js
 
       - name: Setup Gradle 8.5
         uses: gradle/actions/setup-gradle@v4
