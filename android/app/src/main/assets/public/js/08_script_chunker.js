@@ -1,7 +1,8 @@
 
       (function () {
-        const CHUNK_LINES = 220;   // Target 200–250 lines per prompt part
-        const CHUNK_CHARS = 16000; // Safe Android WebView copy cap for mega-long lines
+        const CHUNK_LINES = 900;   // Allow compact Whisper timestamp lines to fit cleanly in 2–3 parts
+        const CHUNK_CHARS = 28000; // Safe Android WebView clipboard & Gemini input cap per part
+        const MAX_PROMPT_PARTS = 3; // Never shatter one prompt into 6–8 tiny parts
         const $el = (id) => document.getElementById(id);
         window._pvState = { parts: [], idx: 0, rawFull: "" };
 
@@ -59,14 +60,38 @@
           }
           if (curLines.length) rawChunks.push(curLines.join("\n"));
 
-          const total = rawChunks.length;
-          if (total <= 1) return rawChunks;
-          return rawChunks.map((chunk, i) => {
-            const num = i + 1;
-            if (num < total) {
-              return `[PROMPT PART ${num}/${total} — READ & WAIT FOR PART ${num + 1}. DO NOT OUTPUT EDIT YET.]\n\n${chunk}\n\n[END OF PROMPT PART ${num}/${total} — Reply only "Got Part ${num}/${total}" and wait for Part ${num + 1}.]`;
+          // Hard cap: auto-rebalance into at most MAX_PROMPT_PARTS (3) clean parts
+          let finalChunks = rawChunks;
+          if (finalChunks.length > MAX_PROMPT_PARTS) {
+            const targetChars = Math.ceil(text.length / MAX_PROMPT_PARTS);
+            const balanced = [];
+            let bucket = [];
+            let bucketLen = 0;
+            for (let i = 0; i < allLines.length; i++) {
+              const ln = allLines[i];
+              const nextLen = bucketLen + ln.length + 1;
+              if (bucket.length > 0 && balanced.length < MAX_PROMPT_PARTS - 1 && nextLen > targetChars) {
+                balanced.push(bucket.join("\n"));
+                bucket = [ln];
+                bucketLen = ln.length + 1;
+              } else {
+                bucket.push(ln);
+                bucketLen = nextLen;
+              }
             }
-            return `[PROMPT PART ${num}/${total} — FINAL PART. ALL INSTRUCTIONS RECEIVED, NOW EXECUTE STEP 1..3.]\n\n${chunk}`;
+            if (bucket.length) balanced.push(bucket.join("\n"));
+            finalChunks = balanced;
+          }
+
+          const total = finalChunks.length;
+          if (total <= 1) return finalChunks;
+          return finalChunks.map((chunk, i) => {
+            const num = i + 1;
+            const remaining = total - num;
+            if (num < total) {
+              return `[PROMPT PART ${num}/${total} — ${remaining} MORE PART(S) COMING. READ & WAIT, DO NOT OUTPUT EDIT YET.]\n\n${chunk}\n\n[END OF PROMPT PART ${num}/${total} — ${num} RECEIVED, ${remaining} LEFT. Reply only "Got Part ${num}/${total} (${remaining} left)" and wait for Part ${num + 1}/${total}.]`;
+            }
+            return `[PROMPT PART ${num}/${total} — FINAL PART (0 LEFT).]\n\n${chunk}\n\n[COMPLETE PROMPT RECEIVED — ALL ${total}/${total} PARTS DONE (0 LEFT). NOW EXECUTE STEP 1..3.]`;
           });
         }
 
