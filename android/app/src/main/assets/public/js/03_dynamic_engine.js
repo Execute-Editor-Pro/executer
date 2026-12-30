@@ -436,7 +436,10 @@
                 const lit = prog >= frac - 0.01;
                 ctx.fillStyle = lit ? c.anim : "rgba(255,255,255,0.22)";
                 ctx.beginPath(); ctx.arc(sx, y, lit ? r * 1.18 : r * 0.85, 0, Math.PI * 2); ctx.fill();
-                drawTextLine(ctx, String(st.label || st), sx, y + r * 3.1, tw / steps.length, Math.max(8, tw * 0.026), 600, lit ? c.title : c.sub, "center");
+                const _lblW = tw / Math.max(1, steps.length);
+                const _lblAlign = (steps.length > 1 && i === 0) ? "left" : ((steps.length > 1 && i === steps.length - 1) ? "right" : "center");
+                const _lblX = Math.max(x, Math.min(x + tw, sx));
+                drawTextLine(ctx, String(st.label || st), _lblX, y + r * 3.1, Math.max(24, _lblW * 0.96), Math.max(8, tw * 0.026), 600, lit ? c.title : c.sub, _lblAlign);
               });
               ctx.restore();
             },
@@ -488,7 +491,7 @@
               opts = opts || {};
               const c = pal || colors(opts);
               const refB = opts._ref || w; const fs = opts.size || Math.max(13, refB * 0.038);
-              const bw = Math.max(fs * 3.5, String(txt || "").length * fs * 0.65 + fs * 1.6);
+              const bw = Math.min(Math.max(48, w * 0.90), Math.max(fs * 3.5, String(txt || "").length * fs * 0.65 + fs * 1.6));
               const bh = fs * 1.95;
               const ep = ease.outBack(p);
               ctx.save();
@@ -518,7 +521,11 @@
               ctx.beginPath(); ctx.arc(x1, y1, Math.max(3, w * 0.009), 0, Math.PI * 2); ctx.fill();
               if (ep > 0.65) {
                 ctx.globalAlpha *= (ep - 0.65) / 0.35;
-                drawTextLine(ctx, txt, x2, y2 - w * 0.025, w * 0.4, Math.max(9, w * 0.026), 700, opts.color || c.title, x2 >= x1 ? "left" : "right");
+                const _isRight = x2 >= x1;
+                const _pad = w * 0.04;
+                const _tx = Math.max(_pad, Math.min(w - _pad, x2));
+                const _availW = _isRight ? Math.max(24, w - _pad - _tx) : Math.max(24, _tx - _pad);
+                drawTextLine(ctx, txt, _tx, y2 - w * 0.025, Math.min(w * 0.42, _availW), Math.max(9, w * 0.026), 700, opts.color || c.title, _isRight ? "left" : "right");
               }
               ctx.restore();
             },
@@ -620,6 +627,41 @@
             const pal = colors(params);
             const recordHits = Boolean(meta && meta.itemId && meta.recordHits !== false);
             const hitArr = [];
+            // Equalize sibling card/glass dimensions in the same scene (ignoring outer container card & manual w/h overrides)
+            const _cardEntries = entries.filter((e) => {
+              if (e.hidden || !e.data) return false;
+              const tp = String(e.data.type || "").toLowerCase();
+              return tp === "card" || tp === "glass";
+            });
+            let _eqCardW = null, _eqCardH = null;
+            if (_cardEntries.length >= 2) {
+              const _areas = _cardEntries.map((e) => ({
+                e,
+                nw: e.data.w != null ? Number(e.data.w) : 0.4,
+                nh: e.data.h != null ? Number(e.data.h) : 0.28,
+              })).map((o) => Object.assign(o, { area: o.nw * o.nh }));
+              const _minArea = Math.min(..._areas.map((o) => o.area));
+              const _siblings = _areas.filter((o) => !(o.area > _minArea * 2.2 && o.nw >= 0.72 && o.nh >= 0.42));
+              if (_siblings.length >= 2) {
+                const _med = (arr) => {
+                  const s = arr.slice().sort((a, b) => a - b);
+                  return s[Math.floor(s.length / 2)];
+                };
+                _eqCardW = Math.min(0.92, Math.max(0.12, _med(_siblings.map((o) => o.nw))));
+                _eqCardH = Math.min(0.92, Math.max(0.08, _med(_siblings.map((o) => o.nh))));
+              }
+            }
+            const _siblingCardSet = new Set();
+            if (_eqCardW != null && _eqCardH != null) {
+              const _minArea = Math.min(..._cardEntries.map((e) => (e.data.w != null ? Number(e.data.w) : 0.4) * (e.data.h != null ? Number(e.data.h) : 0.28)));
+              _cardEntries.forEach((e) => {
+                const nw = e.data.w != null ? Number(e.data.w) : 0.4;
+                const nh = e.data.h != null ? Number(e.data.h) : 0.28;
+                if (!(nw * nh > _minArea * 2.2 && nw >= 0.72 && nh >= 0.42)) {
+                  _siblingCardSet.add(e.idx);
+                }
+              });
+            }
             for (const entry of entries) {
               if (entry.hidden) continue;
               const L = entry.data;
@@ -629,14 +671,30 @@
               const lDur = Number(L.dur != null ? L.dur : (L.tDur != null ? L.tDur : 0.55));
               const p = beat(t, delay, Math.max(0.05, lDur), L.ease || "outCubic");
               if (p <= 0.001 && type !== "bg" && type !== "meshbg" && type !== "grain") continue;
-              const x = (L.x != null ? Number(L.x) : 0.5) * w;
-              const y = (L.y != null ? Number(L.y) : 0.5) * h;
-              const lw = (L.w != null ? Number(L.w) : 0.4) * w;
-              const lh = (L.h != null ? Number(L.h) : 0.28) * h;
+              const isBackdrop = (type === "bg" || type === "meshbg" || type === "bokeh" || type === "grain" || type === "lightsweep");
+              let _rawW = L.w != null ? Number(L.w) : 0.4;
+              let _rawH = L.h != null ? Number(L.h) : 0.28;
+              if ((type === "card" || type === "glass") && _siblingCardSet.has(entry.idx)) {
+                const _hasManualW = Boolean(entry.ov && entry.ov.w != null);
+                const _hasManualH = Boolean(entry.ov && entry.ov.h != null);
+                if (!_hasManualW) _rawW = _eqCardW;
+                if (!_hasManualH) _rawH = _eqCardH;
+              }
+              let lw = (isBackdrop ? _rawW : Math.min(0.92, Math.max(0.04, _rawW))) * w;
+              let lh = (isBackdrop ? _rawH : Math.min(0.92, Math.max(0.04, _rawH))) * h;
+              let x = (L.x != null ? Number(L.x) : 0.5) * w;
+              let y = (L.y != null ? Number(L.y) : 0.5) * h;
+              if (!isBackdrop && type !== "connector" && type !== "callout") {
+                const _padX = w * 0.04;
+                const _padY = h * 0.04;
+                const _halfW = Math.min(lw * 0.5, (w - _padX * 2) * 0.5);
+                const _halfH = Math.min(lh * 0.5, (h - _padY * 2) * 0.5);
+                x = Math.max(_padX + _halfW, Math.min(w - _padX - _halfW, x));
+                y = Math.max(_padY + _halfH, Math.min(h - _padY - _halfH, y));
+              }
               const lScale = L.scale != null ? Number(L.scale) : 1;
               const lRot = L.rot != null ? (Number(L.rot) * Math.PI / 180) : 0;
               const lOp = L.opacity != null ? Math.max(0, Math.min(1, Number(L.opacity))) : 1;
-              const isBackdrop = (type === "bg" || type === "meshbg" || type === "bokeh" || type === "grain" || type === "lightsweep");
 
               const _prevLockClr = Boolean(window.__execLockLayerColor);
               if (L.lockColor || (entry.ov && entry.ov.color)) window.__execLockLayerColor = true;
@@ -1201,7 +1259,7 @@
 
         function renderAt(ctx, vx, vy, vw, vh, globalT, bucketFilter) {
           if (!ctx || !dyn.gfxList.length || vw <= 2 || vh <= 2) return;
-          const active = dyn.gfxList
+          let active = dyn.gfxList
             .filter((it) => {
               if (!it || globalT < it.start || globalT > it.end) return false;
               if (bucketFilter && getLayerBucket(it) !== bucketFilter) return false;
@@ -1209,6 +1267,12 @@
             })
             .sort((a, b) => (Number(a.zIndex) || 1) - (Number(b.zIndex) || 1));
           if (!active.length) return;
+          // Prevent overlapping full-screen scenes from drawing on top of each other: keep only latest-started full-screen item
+          const _fsActive = active.filter((it) => it && isFullFrameItem(it));
+          if (_fsActive.length > 1) {
+            const _topFs = _fsActive.reduce((best, cur) => (Number(cur.start || 0) >= Number(best.start || 0) ? cur : best));
+            active = active.filter((it) => !isFullFrameItem(it) || it === _topFs);
+          }
 
           for (const item of active) {
             const ov = dyn.overrides[item.id] || null;
