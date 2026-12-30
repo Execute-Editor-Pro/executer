@@ -565,6 +565,15 @@
               else if (type === "lightsweep") cine.fx.lightSweep(ctx, w, h, p, L.color || pal.anim, L.strength);
               else if (type === "bokeh") cine.fx.bokeh(ctx, w, h, t, L.count, L.color);
               else if (type === "grain") cine.fx.grainVignette(ctx, w, h, L.strength);
+              else if (type === "lottie") {
+                if (window.LottieEngine && typeof window.LottieEngine.drawLayer === "function") {
+                  window.LottieEngine.drawLayer(ctx, L.lottieId || L.assetId || "lottie_1", x, y, lw, lh, Math.max(0, t - delay), {
+                    speed: L.speed != null ? Number(L.speed) : 1,
+                    loop: L.loop !== false,
+                    color: L.color || "",
+                  });
+                }
+              }
               ctx.restore();
 
               const box = _estimateLayerBox(L, w, h);
@@ -1518,6 +1527,7 @@
           const L = entry.data || {};
           const tp = String(L.type || "layer").toLowerCase();
           if (tp === "media" || tp === "image" || tp === "png") return `${pos + 1}. PNG #${L.brollIndex != null ? L.brollIndex : "?"}`;
+          if (tp === "lottie") return `${pos + 1}. ${L.lottieId || L.assetId || "lottie_1"}`;
           if (L.text) return `${pos + 1}. "${String(L.text).slice(0, 12)}"`;
           return `${pos + 1}. ${tp}`;
         }
@@ -1551,6 +1561,7 @@
             { lbl: "+Text", obj: { type: "kinetic", text: "NEW TEXT", x: 0.5, y: 0.5, w: 0.6, delay: 0.1, dur: 0.6 } },
             { lbl: "+Badge", obj: { type: "badge", text: "NEW BADGE", x: 0.5, y: 0.22, delay: 0.1, dur: 0.5 } },
             { lbl: "+PNG", obj: { type: "media", brollIndex: 1, cutout: true, x: 0.5, y: 0.52, w: 0.34, h: 0.42, delay: 0.1, dur: 0.6 } },
+            { lbl: "+Lottie", obj: { type: "lottie", lottieId: "lottie_1", x: 0.5, y: 0.5, w: 0.32, h: 0.32, speed: 1, loop: true, color: "", delay: 0, dur: 0.5 } },
           ];
           for (const at of addTypes) {
             const b = _mkEl("button", { padding: "3px 6px", fontSize: "10px", borderRadius: "6px", border: "1px solid rgba(45,212,191,0.5)", background: "rgba(45,212,191,0.14)", color: "#e2e8f0", cursor: "pointer" }, at.lbl);
@@ -1637,7 +1648,7 @@
             mkField(lbl, wrap);
           };
 
-          if (tp !== "media" && tp !== "image" && tp !== "png" && tp !== "bg" && tp !== "meshbg" && tp !== "bokeh" && tp !== "grain" && tp !== "lightsweep" && tp !== "connector") {
+          if (tp !== "media" && tp !== "image" && tp !== "png" && tp !== "lottie" && tp !== "bg" && tp !== "meshbg" && tp !== "bokeh" && tp !== "grain" && tp !== "lightsweep" && tp !== "connector") {
             const ti = _mkEl("input", { padding: "4px 6px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px" });
             ti.type = "text"; ti.value = L.text != null ? String(L.text) : "";
             ti.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { text: ti.value }));
@@ -1648,6 +1659,13 @@
             bi.type = "number"; bi.min = "1"; bi.step = "1"; bi.value = L.brollIndex != null ? String(L.brollIndex) : "1";
             bi.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { brollIndex: Math.max(1, parseInt(bi.value, 10) || 1) }));
             mkField("PNG #", bi);
+          }
+          if (tp === "lottie") {
+            const li = _mkEl("input", { padding: "4px 6px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "#0f172a", color: "#fff", fontSize: "12px" });
+            li.type = "text"; li.value = String(L.lottieId || L.assetId || "lottie_1");
+            li.addEventListener("input", () => updateLayerOverride(it.id, cur.idx, { lottieId: li.value.trim() || "lottie_1" }));
+            mkField("Lottie ID", li);
+            mkSlider("Speed", 0.2, 3.0, 0.1, L.speed != null ? Number(L.speed) : 1, (v) => v.toFixed(1) + "x", "speed");
           }
           mkSlider("X Pos", 0, 1, 0.01, L.x != null ? Number(L.x) : 0.5, (v) => Math.round(v * 100) + "%", "x");
           mkSlider("Y Pos", 0, 1, 0.01, L.y != null ? Number(L.y) : 0.5, (v) => Math.round(v * 100) + "%", "y");
@@ -1667,6 +1685,11 @@
             const cutBtn = _mkEl("button", { marginLeft: "auto", padding: "3px 8px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(45,212,191,0.4)", background: L.cutout !== false ? "rgba(45,212,191,0.22)" : "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, L.cutout !== false ? "Cutout: ON" : "Cutout: OFF");
             cutBtn.addEventListener("click", (ev) => { ev.preventDefault(); updateLayerOverride(it.id, cur.idx, { cutout: L.cutout === false }); _renderLayerEditorUI(); });
             clrRow.appendChild(cutBtn);
+          }
+          if (tp === "lottie") {
+            const lpBtn = _mkEl("button", { marginLeft: "auto", padding: "3px 8px", fontSize: "11px", borderRadius: "6px", border: "1px solid rgba(45,212,191,0.4)", background: L.loop !== false ? "rgba(45,212,191,0.22)" : "rgba(30,41,59,0.9)", color: "#e2e8f0", cursor: "pointer" }, L.loop !== false ? "Loop: ON" : "Loop: OFF");
+            lpBtn.addEventListener("click", (ev) => { ev.preventDefault(); updateLayerOverride(it.id, cur.idx, { loop: L.loop === false }); _renderLayerEditorUI(); });
+            clrRow.appendChild(lpBtn);
           }
           _layerPanelHost.appendChild(clrRow);
         }
