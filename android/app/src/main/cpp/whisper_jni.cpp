@@ -104,7 +104,7 @@ Java_com_executor_pro_WhisperLocalPlugin_nativeTranscribeWav(
     params.language = lang.c_str();
     params.translate = false;
     params.token_timestamps = true;
-    params.max_len = 1; // Encourage clean word-level segmentation
+    params.max_len = 0; // Keep full natural segments so BPE sub-words merge cleanly into whole words
     params.no_context = true;
     params.single_segment = false;
     // Guide Hindi/Hinglish mixed speech decoding without translating to English
@@ -205,8 +205,8 @@ Java_com_executor_pro_WhisperLocalPlugin_nativeTranscribeWav(
                 hasWord = true;
             }
         }
-        flush_word();
     }
+    flush_word();
 
     std::ostringstream oss;
     oss << "{\"words\":[";
