@@ -3746,6 +3746,7 @@ public class GpuExportPlugin extends Plugin {
 
                 final long batchTs = System.currentTimeMillis();
                 int partIdx = 0;
+                int gallerySavedCount = 0;
                 long cursorUs = 0L;
                 boolean reachedEof = false;
                 while (!reachedEof && cursorUs < totalUs - 250_000L) {
@@ -3847,7 +3848,7 @@ public class GpuExportPlugin extends Plugin {
                                 ContentValues cv = new ContentValues();
                                 cv.put(MediaStore.Video.Media.DISPLAY_NAME, dispName);
                                 cv.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
-                                cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ExecutorPro/SplitParts");
+                                cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ExecutorPro");
                                 cv.put(MediaStore.Video.Media.DATE_ADDED, nowSec);
                                 cv.put(MediaStore.Video.Media.DATE_MODIFIED, nowSec);
                                 cv.put(MediaStore.Video.Media.DATE_TAKEN, nowMs);
@@ -3864,14 +3865,27 @@ public class GpuExportPlugin extends Plugin {
                                             os.flush();
                                         }
                                     }
+                                    long pubMs = System.currentTimeMillis();
+                                    long pubSec = pubMs / 1000L;
                                     ContentValues doneCv = new ContentValues();
                                     doneCv.put(MediaStore.Video.Media.IS_PENDING, 0);
+                                    doneCv.put(MediaStore.Video.Media.DATE_ADDED, pubSec);
+                                    doneCv.put(MediaStore.Video.Media.DATE_MODIFIED, pubSec);
+                                    doneCv.put(MediaStore.Video.Media.DATE_TAKEN, pubMs);
                                     resolver.update(itemUri, doneCv, null, null);
+                                    try { resolver.notifyChange(itemUri, null); } catch (Exception ignored) {}
+                                    try {
+                                        java.io.File pubScan = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "ExecutorPro/" + dispName);
+                                        if (pubScan.exists()) {
+                                            android.media.MediaScannerConnection.scanFile(ctx, new String[]{pubScan.getAbsolutePath()}, new String[]{"video/mp4"}, null);
+                                        }
+                                    } catch (Exception ignored) {}
                                     galleryUriStr = itemUri.toString();
+                                    gallerySavedCount++;
                                     try { outFile.delete(); } catch (Exception ignored) {}
                                 }
                             } else {
-                                java.io.File pubDir = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "ExecutorPro/SplitParts");
+                                java.io.File pubDir = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "ExecutorPro");
                                 if (!pubDir.exists()) pubDir.mkdirs();
                                 java.io.File pubFile = new java.io.File(pubDir, dispName);
                                 try (java.io.InputStream is = new java.io.FileInputStream(outFile);
@@ -3883,6 +3897,7 @@ public class GpuExportPlugin extends Plugin {
                                 }
                                 android.media.MediaScannerConnection.scanFile(ctx, new String[]{pubFile.getAbsolutePath()}, new String[]{"video/mp4"}, null);
                                 galleryUriStr = Uri.fromFile(pubFile).toString();
+                                gallerySavedCount++;
                                 try { outFile.delete(); } catch (Exception ignored) {}
                             }
                         } catch (Exception gEx) {
@@ -3913,6 +3928,8 @@ public class GpuExportPlugin extends Plugin {
 
                 JSObject res = new JSObject();
                 res.put("parts", partsArr);
+                res.put("gallerySaved", gallerySavedCount);
+                res.put("savedFolder", "Movies/ExecutorPro");
                 res.put("totalDurationSec", totalUs / 1_000_000.0);
                 call.resolve(res);
             } catch (Exception e) {
