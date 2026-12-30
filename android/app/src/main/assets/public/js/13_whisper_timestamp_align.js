@@ -231,6 +231,70 @@
           });
         }
 
-        setTimeout(updateUi, 600);
+        function ensureProgressUi() {
+          let wrap = $id("whisperProgressWrap");
+          if (wrap) return wrap;
+          const badge = $id("whisperStatusBadge");
+          const anchor = (badge && badge.parentNode) ? badge.parentNode : null;
+          if (!anchor || !anchor.parentNode) return null;
+          wrap = document.createElement("div");
+          wrap.id = "whisperProgressWrap";
+          wrap.style.cssText = "display:none;margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.28);";
+          wrap.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#e2e8f0;margin-bottom:4px;">
+            <span id="whisperProgLabel">Starting...</span>
+            <span id="whisperProgMeta" style="font-family:monospace;color:#38bdf8;">0%</span>
+          </div>
+          <div style="width:100%;height:6px;border-radius:99px;background:rgba(148,163,184,0.22);overflow:hidden;">
+            <div id="whisperProgFill" style="width:0%;height:100%;background:linear-gradient(90deg,#38bdf8,#7c5cff);transition:width 0.2s ease;"></div>
+          </div>`;
+          anchor.parentNode.insertBefore(wrap, anchor.nextSibling);
+          return wrap;
+        }
+
+        function fmtSec(s) {
+          s = Math.max(0, Math.round(Number(s) || 0));
+          const m = Math.floor(s / 60), r = s % 60;
+          return m > 0 ? `${m}m ${r}s` : `${r}s`;
+        }
+
+        let _progListenerReady = false;
+        function attachWhisperProgressListener() {
+          if (_progListenerReady) return;
+          const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WhisperLocal;
+          if (!plugin || typeof plugin.addListener !== "function") return;
+          _progListenerReady = true;
+          plugin.addListener("whisperProgress", (ev) => {
+            if (!ev) return;
+            const wrap = ensureProgressUi();
+            const lbl = $id("whisperProgLabel");
+            const meta = $id("whisperProgMeta");
+            const fill = $id("whisperProgFill");
+            const badge = $id("whisperStatusBadge");
+            const pct = Math.max(0, Math.min(100, Number(ev.percent) || 0));
+            if (wrap) wrap.style.display = "block";
+            if (fill) fill.style.width = `${pct}%`;
+            if (lbl) lbl.textContent = ev.detail || ev.stage || "Processing...";
+            const parts = [`${pct}%`];
+            if (ev.elapsedSec != null && ev.elapsedSec >= 0) parts.push(`${fmtSec(ev.elapsedSec)} elapsed`);
+            if (ev.etaSec != null && ev.etaSec > 0 && pct < 100) parts.push(`~${fmtSec(ev.etaSec)} left`);
+            if (meta) meta.textContent = parts.join(" · ");
+            if (badge && pct < 100) {
+              badge.textContent = `${pct}%`;
+              badge.style.color = "#38bdf8";
+            }
+            if (ev.stage === "done" && wrap) {
+              setTimeout(() => { wrap.style.display = "none"; }, 4000);
+            }
+          });
+        }
+
+        setTimeout(() => { updateUi(); attachWhisperProgressListener(); }, 600);
+        document.addEventListener("click", (ev) => {
+          if (ev.target && ev.target.closest && ev.target.closest("#extractWhisperBtn")) {
+            attachWhisperProgressListener();
+            const wrap = ensureProgressUi();
+            if (wrap) wrap.style.display = "block";
+          }
+        }, true);
       })();
     
