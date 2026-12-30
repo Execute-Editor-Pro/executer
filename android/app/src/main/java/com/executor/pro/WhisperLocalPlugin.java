@@ -76,7 +76,7 @@ public class WhisperLocalPlugin extends Plugin {
 
     @PluginMethod
     public void isAvailable(PluginCall call) {
-        String modelPath = resolveModelPath(call.getString("modelName", "ggml-base-q5_1.bin"));
+        String modelPath = resolveModelPath(call.getString("modelName", "ggml-small-q5_1.bin"));
         File mf = new File(modelPath);
         JSObject ret = new JSObject();
         ret.put("libLoaded", libLoaded);
@@ -97,11 +97,11 @@ public class WhisperLocalPlugin extends Plugin {
             call.reject("wavPath (or video/audio URI) is required.");
             return;
         }
-        final String modelName = call.getString("modelName", "ggml-base-q5_1.bin");
+        final String modelName = call.getString("modelName", "ggml-small-q5_1.bin");
         final String modelPath = resolveModelPath(modelName);
         final File mf = new File(modelPath);
         if (!mf.exists() || mf.length() < 1_000_000L) {
-            call.reject("Whisper model missing at: " + modelPath + " (place ggml-base-q5_1.bin in app files dir).");
+            call.reject("Whisper model missing at: " + modelPath + " (place ggml-small-q5_1.bin in app files dir).");
             return;
         }
         final String language = call.getString("language", "hi");
