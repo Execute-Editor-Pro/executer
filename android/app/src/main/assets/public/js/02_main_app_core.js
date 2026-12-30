@@ -414,7 +414,7 @@
             : `split-top/split-bottom = STRICTLY 1:1 (1024x1024) — NEVER 16:9 in a 9:16 video!`;
           let _whisperBlock = "";
           if (typeof state !== "undefined" && state.includeWhisperInPrompt === true && Array.isArray(state.whisperWords) && state.whisperWords.length > 0) {
-            const _lines = state.whisperWords.slice(0, 600).map((w) => `[${Number(w.start || 0).toFixed(1)}s–${Number(w.end || 0).toFixed(1)}s] "${String(w.word || "").trim()}"`);
+            const _lines = state.whisperWords.slice(0, 1800).map((w) => `[${Number(w.start || 0).toFixed(1)}s–${Number(w.end || 0).toFixed(1)}s] "${String(w.word || "").trim()}"`);
             const _hasScriptForW = (typeof userScriptInp !== "undefined" && userScriptInp && userScriptInp.value.trim().length > 0);
             _whisperBlock = `\n\n### GROUND TRUTH ON-DEVICE WHISPER WORD TIMESTAMPS (LOCKED — USE EXACTLY, DO NOT GUESS!)\n`
               + (_hasScriptForW

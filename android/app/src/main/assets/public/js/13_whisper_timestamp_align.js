@@ -190,7 +190,7 @@
             if (!b || !wb) return;
             if (!wb.isPluginInstalled()) {
               if (badge) { badge.textContent = "APK rebuild needed"; badge.style.background = "rgba(245,158,11,0.2)"; badge.style.color = "#fcd34d"; }
-              b.notify("On-device Whisper plugin APK me build nahi hai (1-time APK rebuild + ggml-base-q5_1.bin chahiye).", "warn");
+              b.notify("On-device Whisper plugin APK me build nahi hai (1-time APK rebuild + ggml-small-q5_1.bin chahiye).", "warn");
               return;
             }
             const path = (typeof b.resolveArollPath === "function") ? await b.resolveArollPath() : b.get().arollPath;

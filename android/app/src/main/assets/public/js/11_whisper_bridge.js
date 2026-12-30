@@ -8,14 +8,14 @@
           async checkStatus(modelName) {
             const p = getPlugin();
             if (!p || typeof p.isAvailable !== "function") return { libLoaded: false, modelExists: false, reason: "plugin_not_built" };
-            return await p.isAvailable({ modelName: modelName || "ggml-base-q5_1.bin" });
+            return await p.isAvailable({ modelName: modelName || "ggml-small-q5_1.bin" });
           },
           async transcribeWav(wavPath, language) {
             const p = getPlugin();
             if (!p || typeof p.transcribe !== "function") {
               throw new Error("WhisperLocal native plugin APK mein abhi build nahi hua hai.");
             }
-            return await p.transcribe({ wavPath, language: language || "hi", modelName: "ggml-base-q5_1.bin" });
+            return await p.transcribe({ wavPath, language: language || "hi", modelName: "ggml-small-q5_1.bin" });
           },
           autoSnapToWords(words, cuesObj) {
             if (!Array.isArray(words) || !words.length || !cuesObj) return 0;
