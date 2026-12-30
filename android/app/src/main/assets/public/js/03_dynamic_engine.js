@@ -262,15 +262,21 @@
               const c = pal || colors(opts);
               const rawText = opts.text != null ? String(opts.text).trim() : "";
               const from = Number(opts.from || 0);
+              const m = rawText ? rawText.match(/^([^\d+-]*)([+-]?\d+(?:\.\d+)?)(.*)$/) : null;
               let to = 100;
               if (opts.to != null && Number.isFinite(Number(opts.to))) to = Number(opts.to);
               else if (opts.value != null && Number.isFinite(Number(opts.value))) to = Number(opts.value);
-              else if (rawText && Number.isFinite(parseFloat(rawText))) to = parseFloat(rawText);
-              const autoSuffix = (!opts.suffix && rawText) ? rawText.replace(/^[+-]?\d+(?:\.\d+)?/, "") : "";
-              const autoPrefix = (!opts.prefix && rawText) ? (rawText.match(/^[^\d+-]+/) || [""])[0] : "";
+              else if (m) to = parseFloat(m[2]);
+              // Single-pass extraction prevents doubling non-digit text like "MCG/DAY400MCG/DAY"
+              const autoPrefix = (!opts.prefix && m) ? m[1] : "";
+              const autoSuffix = (!opts.suffix)
+                ? (m ? m[3] : (rawText ? (" " + rawText) : ""))
+                : "";
               const dec = Number(opts.decimals || 0);
               const val = (from + (to - from) * ease.outQuart(p)).toFixed(dec);
-              const txt = `${opts.prefix || autoPrefix}${val}${opts.suffix || autoSuffix}`;
+              const pref = opts.prefix != null ? String(opts.prefix) : autoPrefix;
+              const suff = opts.suffix != null ? String(opts.suffix) : autoSuffix;
+              const txt = `${pref}${val}${suff}`.trim();
               const fs = opts.size || Math.max(24, w * 0.34);
               drawTextLine(ctx, txt, x, y, w * 0.92, fs, 800, opts.color || c.label, opts.align || "center");
             },
@@ -469,6 +475,16 @@
                 const pa = pos.has(a.idx) ? pos.get(a.idx) : (10000 + a.idx);
                 const pb = pos.has(b.idx) ? pos.get(b.idx) : (10000 + b.idx);
                 return pa - pb;
+              });
+            } else {
+              // Auto-safety: keep backdrop layers (bg/meshbg) strictly behind content by default
+              entries.sort((a, b) => {
+                const ta = String((a.data && a.data.type) || "").toLowerCase();
+                const tb = String((b.data && b.data.type) || "").toLowerCase();
+                const ba = (ta === "bg" || ta === "meshbg") ? 0 : 1;
+                const bb = (tb === "bg" || tb === "meshbg") ? 0 : 1;
+                if (ba !== bb) return ba - bb;
+                return a.idx - b.idx;
               });
             }
             return entries;
@@ -1484,6 +1500,36 @@
           _refreshDynPreview(it.start + 0.5);
           return true;
         }
+        const PRO_PALETTES = [
+          { name: "Editorial Teal", bgColor: "#061519", cardBg: "#0b242a", highlightColor: "#2dd4bf", secondaryAccent: "#facc15", textColor: "#f8fafc" },
+          { name: "Apple Obsidian", bgColor: "#09090b", cardBg: "#18181b", highlightColor: "#38bdf8", secondaryAccent: "#a78bfa", textColor: "#fafafa" },
+          { name: "Warm Ivory", bgColor: "#faf7f2", cardBg: "#ffffff", highlightColor: "#0f766e", secondaryAccent: "#d97706", textColor: "#1e293b" },
+          { name: "Magnates Gold", bgColor: "#0b0f14", cardBg: "#151c24", highlightColor: "#eab308", secondaryAccent: "#38bdf8", textColor: "#f8fafc" },
+          { name: "Clean Medical", bgColor: "#071821", cardBg: "#0e2a38", highlightColor: "#34d399", secondaryAccent: "#60a5fa", textColor: "#f1f5f9" },
+          { name: "Midnight Indigo", bgColor: "#0b1026", cardBg: "#161e42", highlightColor: "#818cf8", secondaryAccent: "#22d3ee", textColor: "#eef2ff" },
+          { name: "Crimson Doc", bgColor: "#14090c", cardBg: "#241117", highlightColor: "#fb7185", secondaryAccent: "#fbbf24", textColor: "#fff1f2" },
+          { name: "Forest Sage", bgColor: "#0a1612", cardBg: "#122620", highlightColor: "#4ade80", secondaryAccent: "#fde047", textColor: "#f0fdf4" },
+        ];
+        function applyProPalette(itemId, palIdx) {
+          const it = _getItemById(itemId);
+          const p = PRO_PALETTES[Number(palIdx)];
+          if (!it || !p) return false;
+          const ov = _ensureItemOv(itemId);
+          ov.bgColor = p.bgColor;
+          ov.accent = p.highlightColor;
+          ov.textColor = p.textColor;
+          if (!it.params || typeof it.params !== "object") it.params = {};
+          it.params.bgColor = p.bgColor;
+          it.params.cardBg = p.cardBg;
+          it.params.highlightColor = p.highlightColor;
+          it.params.secondaryAccent = p.secondaryAccent;
+          it.params.textColor = p.textColor;
+          saveDynState();
+          syncInspectorFields();
+          _refreshDynPreview(it.start + 0.5);
+          if (typeof window.showToast === "function") window.showToast(`Palette: ${p.name} ✓`);
+          return true;
+        }
         function moveLayerOrder(itemId, idx, dir) {
           const it = _getItemById(itemId);
           if (!it) return false;
@@ -1491,9 +1537,17 @@
           const cur = getLayersForItem(itemId).map((e) => e.idx);
           const pos = cur.indexOf(idx);
           if (pos === -1) return false;
-          const nextPos = pos + (dir < 0 ? -1 : 1);
-          if (nextPos < 0 || nextPos >= cur.length) return false;
-          const tmp = cur[pos]; cur[pos] = cur[nextPos]; cur[nextPos] = tmp;
+          if (dir === "front") {
+            cur.splice(pos, 1);
+            cur.push(idx);
+          } else if (dir === "back") {
+            cur.splice(pos, 1);
+            cur.unshift(idx);
+          } else {
+            const nextPos = pos + (dir < 0 ? -1 : 1);
+            if (nextPos < 0 || nextPos >= cur.length) return false;
+            const tmp = cur[pos]; cur[pos] = cur[nextPos]; cur[nextPos] = tmp;
+          }
           ov.layerOrder = cur;
           saveDynState();
           _refreshDynPreview(it.start + 0.5);
@@ -1584,30 +1638,63 @@
             return;
           }
 
-          // Layer Chips
-          const chips = _mkEl("div", { display: "flex", gap: "5px", overflowX: "auto", paddingBottom: "6px", marginBottom: "6px" });
+          // 1-Tap Pro Color Palettes
+          const palWrap = _mkEl("div", { marginBottom: "8px", paddingBottom: "8px", borderBottom: "1px solid rgba(148,163,184,0.18)" });
+          palWrap.appendChild(_mkEl("div", { fontSize: "10.5px", fontWeight: "700", color: "#94a3b8", marginBottom: "5px" }, "Pro Palettes (1-Tap):"));
+          const palRow = _mkEl("div", { display: "flex", gap: "5px", overflowX: "auto", paddingBottom: "2px" });
+          PRO_PALETTES.forEach((p, pIdx) => {
+            const sw = _mkEl("button", {
+              display: "flex", alignItems: "center", gap: "4px", whiteSpace: "nowrap",
+              padding: "4px 7px", borderRadius: "999px", fontSize: "10px", fontWeight: "600",
+              background: p.bgColor, color: p.textColor,
+              border: `1.5px solid ${p.highlightColor}`, cursor: "pointer", flexShrink: "0",
+            });
+            const dot = _mkEl("span", { width: "8px", height: "8px", borderRadius: "50%", background: p.highlightColor, display: "inline-block" });
+            sw.appendChild(dot);
+            sw.appendChild(document.createTextNode(p.name));
+            sw.addEventListener("click", (ev) => { ev.preventDefault(); applyProPalette(it.id, pIdx); _renderLayerEditorUI(); });
+            palRow.appendChild(sw);
+          });
+          palWrap.appendChild(palRow);
+          _layerPanelHost.appendChild(palWrap);
+
+          // Vertical Layer Stack (Top row = Front/On Top, Bottom row = Back/Behind)
           if (!window.__execSelectedLayer || window.__execSelectedLayer.itemId !== it.id || !entries.some((e) => e.idx === window.__execSelectedLayer.idx)) {
-            const firstVisible = entries.find((e) => !e.hidden) || entries[0];
+            const firstVisible = entries.slice().reverse().find((e) => !e.hidden) || entries[entries.length - 1];
             if (firstVisible) window.__execSelectedLayer = { itemId: it.id, idx: firstVisible.idx };
           }
           const selIdx = window.__execSelectedLayer ? window.__execSelectedLayer.idx : -1;
-          entries.forEach((entry, pos) => {
+          const stackBox = _mkEl("div", { display: "flex", flexDirection: "column", gap: "4px", marginBottom: "8px", maxHeight: "180px", overflowY: "auto", paddingRight: "2px" });
+          stackBox.appendChild(_mkEl("div", { fontSize: "10px", color: "#64748b", marginBottom: "2px" }, "Layers (Upar = Front, Neeche = Back):"));
+          for (let i = entries.length - 1; i >= 0; i--) {
+            const entry = entries[i];
             const active = entry.idx === selIdx;
-            const c = _mkEl("button", {
-              whiteSpace: "nowrap",
-              padding: "4px 8px",
-              fontSize: "11px",
-              borderRadius: "999px",
-              border: active ? "1px solid #2dd4bf" : "1px solid rgba(148,163,184,0.35)",
-              background: active ? "rgba(45,212,191,0.24)" : "rgba(30,41,59,0.8)",
-              color: entry.hidden ? "#64748b" : "#f8fafc",
-              opacity: entry.hidden ? "0.6" : "1",
-              cursor: "pointer",
-            }, _layerShortLabel(entry, pos));
-            c.addEventListener("click", (ev) => { ev.preventDefault(); selectLayer(it.id, entry.idx); });
-            chips.appendChild(c);
-          });
-          _layerPanelHost.appendChild(chips);
+            const row = _mkEl("div", {
+              display: "flex", alignItems: "center", gap: "4px",
+              padding: "4px 6px", borderRadius: "7px",
+              border: active ? "1px solid #2dd4bf" : "1px solid rgba(148,163,184,0.22)",
+              background: active ? "rgba(45,212,191,0.18)" : "rgba(15,23,42,0.7)",
+              opacity: entry.hidden ? "0.55" : "1",
+            });
+            const nameBtn = _mkEl("button", {
+              flex: "1", textAlign: "left", background: "transparent", border: "none",
+              color: entry.hidden ? "#94a3b8" : "#f8fafc", fontSize: "11px", fontWeight: active ? "700" : "500",
+              cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: "2px 0",
+            }, _layerShortLabel(entry, i));
+            nameBtn.addEventListener("click", (ev) => { ev.preventDefault(); selectLayer(it.id, entry.idx); });
+            const miniStyle = { padding: "2px 6px", fontSize: "10px", borderRadius: "5px", border: "1px solid rgba(148,163,184,0.3)", background: "rgba(30,41,59,0.95)", color: "#e2e8f0", cursor: "pointer" };
+            const upB = _mkEl("button", miniStyle, "▲");
+            upB.title = "Bring Forward";
+            upB.addEventListener("click", (ev) => { ev.preventDefault(); moveLayerOrder(it.id, entry.idx, 1); _renderLayerEditorUI(); });
+            const dnB = _mkEl("button", miniStyle, "▼");
+            dnB.title = "Send Backward";
+            dnB.addEventListener("click", (ev) => { ev.preventDefault(); moveLayerOrder(it.id, entry.idx, -1); _renderLayerEditorUI(); });
+            const eyeB = _mkEl("button", miniStyle, entry.hidden ? "Show" : "Hide");
+            eyeB.addEventListener("click", (ev) => { ev.preventDefault(); updateLayerOverride(it.id, entry.idx, { hidden: !entry.hidden }); _renderLayerEditorUI(); });
+            row.appendChild(nameBtn); row.appendChild(upB); row.appendChild(dnB); row.appendChild(eyeB);
+            stackBox.appendChild(row);
+          }
+          _layerPanelHost.appendChild(stackBox);
 
           const cur = entries.find((e) => e.idx === selIdx);
           if (!cur) return;
@@ -1621,9 +1708,8 @@
             b.addEventListener("click", (ev) => { ev.preventDefault(); fn(); _renderLayerEditorUI(); });
             acts.appendChild(b);
           };
-          mkAct(cur.hidden ? "Show" : "Hide", () => updateLayerOverride(it.id, cur.idx, { hidden: !cur.hidden }));
-          mkAct("Back", () => moveLayerOrder(it.id, cur.idx, -1));
-          mkAct("Front", () => moveLayerOrder(it.id, cur.idx, 1));
+          mkAct("To Front", () => moveLayerOrder(it.id, cur.idx, "front"));
+          mkAct("To Back", () => moveLayerOrder(it.id, cur.idx, "back"));
           mkAct("Reset", () => resetLayerOverride(it.id, cur.idx));
           mkAct("Del", () => deleteLayer(it.id, cur.idx));
           _layerPanelHost.appendChild(acts);
@@ -1760,6 +1846,8 @@
           selectLayer,
           getHitBoxes: () => (Array.isArray(window.__execDynHitBoxes) ? window.__execDynHitBoxes : []),
           hitTestCanvas,
+          palettes: PRO_PALETTES,
+          applyPalette: applyProPalette,
           registerAsset: (key, imgEl) => { if (key && imgEl) dyn.assetMap[key] = imgEl; },
         };
       })();
