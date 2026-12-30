@@ -52,9 +52,28 @@ static bool read_wav_16k_mono(const std::string& path, std::vector<float>& pcmf3
     return true;
 }
 
+struct WhisperProgressCtx {
+    JNIEnv* env;
+    jobject thiz;
+    jmethodID methodId;
+    int lastPct;
+};
+
+static void whisper_progress_cb(struct whisper_context* /*ctx*/, struct whisper_state* /*state*/, int progress, void* user_data) {
+    WhisperProgressCtx* pc = static_cast<WhisperProgressCtx*>(user_data);
+    if (!pc || !pc->env || !pc->thiz || !pc->methodId) return;
+    int p = std::max(0, std::min(100, progress));
+    if (p == pc->lastPct) return;
+    pc->lastPct = p;
+    pc->env->CallVoidMethod(pc->thiz, pc->methodId, static_cast<jint>(p));
+    if (pc->env->ExceptionCheck()) {
+        pc->env->ExceptionClear();
+    }
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_executor_pro_WhisperLocalPlugin_nativeTranscribeWav(
-    JNIEnv* env, jobject /*thiz*/,
+    JNIEnv* env, jobject thiz,
     jstring jModelPath, jstring jWavPath, jstring jLang, jint jThreads) {
 
     const char* cModel = env->GetStringUTFChars(jModelPath, nullptr);
@@ -88,6 +107,17 @@ Java_com_executor_pro_WhisperLocalPlugin_nativeTranscribeWav(
     params.max_len = 1; // Encourage clean word-level segmentation
     params.no_context = true;
     params.single_segment = false;
+
+    WhisperProgressCtx pctx = { env, thiz, nullptr, -1 };
+    jclass cls = env->GetObjectClass(thiz);
+    if (cls) {
+        pctx.methodId = env->GetMethodID(cls, "onNativeProgress", "(I)V");
+        env->DeleteLocalRef(cls);
+    }
+    if (pctx.methodId) {
+        params.progress_callback = whisper_progress_cb;
+        params.progress_callback_user_data = &pctx;
+    }
 
     if (whisper_full(ctx, params, pcmf32.data(), static_cast<int>(pcmf32.size())) != 0) {
         LOGE("whisper_full failed");
