@@ -91,13 +91,27 @@
           // Algorithmic HSL Color Family Engine (Unlimited, Zero Random!)
           // ===============================================================
           const HARMONY_RULES = ["Monochromatic", "Analogous", "Complementary", "Split-Comp", "Triadic"];
+          const ALL_APP_FONTS = [
+            "Anton", "Archivo Black", "Bangers", "Bebas Neue", "Black Ops One",
+            "Caveat", "Cinzel", "Cormorant Garamond", "DM Sans", "DM Serif Display",
+            "Inter", "JetBrains Mono", "Lora", "Manrope", "Montserrat",
+            "Oswald", "Outfit", "Pacifico", "Permanent Marker", "Playfair Display",
+            "Plus Jakarta Sans", "Poppins", "Righteous", "Roboto Condensed", "Rubik",
+            "Russo One", "Sora", "Space Grotesk", "Space Mono", "Syne", "Teko"
+          ];
           const FONT_FAMILIES = [
-            { id: "editorial", name: "Editorial", display: "Montserrat", body: "Montserrat" },
+            { id: "editorial", name: "Editorial", display: "Montserrat", body: "Inter" },
             { id: "cinema", name: "Cinema", display: "Bebas Neue", body: "Montserrat" },
-            { id: "luxury", name: "Luxury", display: "Playfair Display", body: "Montserrat" },
-            { id: "tech", name: "Tech Clean", display: "Inter", body: "Inter" },
-            { id: "modern", name: "Modern Pop", display: "Poppins", body: "Inter" },
-            { id: "classic", name: "Classic Serif", display: "Georgia", body: "Helvetica Neue" },
+            { id: "luxury", name: "Luxury", display: "Playfair Display", body: "DM Sans" },
+            { id: "impact", name: "Impact Doc", display: "Anton", body: "Manrope" },
+            { id: "bold", name: "Bold Title", display: "Archivo Black", body: "Plus Jakarta Sans" },
+            { id: "modern", name: "Modern Pop", display: "Syne", body: "Poppins" },
+            { id: "tech", name: "Tech Clean", display: "Space Grotesk", body: "Inter" },
+            { id: "poster", name: "Poster", display: "Oswald", body: "Roboto Condensed" },
+            { id: "classic", name: "Serif Classic", display: "Cinzel", body: "Lora" },
+            { id: "mono", name: "Tech Mono", display: "JetBrains Mono", body: "Space Mono" },
+            { id: "script", name: "Script Accent", display: "Caveat", body: "Outfit" },
+            { id: "gaming", name: "Energetic", display: "Russo One", body: "Rubik" },
           ];
           function _hslToHex(h, s, l) {
             h = ((Number(h) % 360) + 360) % 360;
@@ -367,7 +381,12 @@
             bars(ctx, x, y, bw, bh, t, opts, pal) {
               opts = opts || {};
               const c = pal || colors(opts);
-              const items = Array.isArray(opts.items) ? opts.items : [];
+              const rawItems = Array.isArray(opts.items) ? opts.items
+                : (Array.isArray(opts.data) ? opts.data
+                : (Array.isArray(opts.values) ? opts.values
+                : (Array.isArray(opts.bars) ? opts.bars
+                : (Array.isArray(opts.series) ? opts.series : []))));
+              const items = rawItems.length ? rawItems.map((it, idx) => (it && typeof it === "object") ? it : { label: "B" + (idx + 1), value: Number(it) || 0, valText: String(it) }) : [];
               if (!items.length) return;
               const maxV = Math.max(1, ...items.map((it) => Number(it.value || it.v || 0)));
               const gap = bw * 0.06;
@@ -393,8 +412,16 @@
             timeline(ctx, x, y, tw, p, opts, pal) {
               opts = opts || {};
               const c = pal || colors(opts);
-              const steps = Array.isArray(opts.steps) ? opts.steps : [];
-              if (!steps.length) return;
+              const rawSteps = Array.isArray(opts.steps) ? opts.steps
+                : (Array.isArray(opts.items) ? opts.items
+                : (Array.isArray(opts.nodes) ? opts.nodes
+                : (Array.isArray(opts.points) ? opts.points
+                : (Array.isArray(opts.milestones) ? opts.milestones
+                : (Array.isArray(opts.stages) ? opts.stages
+                : (Array.isArray(opts.labels) ? opts.labels : []))))));
+              const steps = rawSteps.length
+                ? rawSteps.map((st, idx) => (st && typeof st === "object") ? { label: String(st.label || st.title || st.name || st.text || st.year || ("Step " + (idx + 1))) } : { label: String(st) })
+                : [{ label: "Step 1" }, { label: "Step 2" }, { label: "Step 3" }];
               const prog = ease.outCubic(p);
               ctx.save();
               ctx.lineWidth = Math.max(2, tw * 0.008);
@@ -626,10 +653,10 @@
               else if (type === "card" || type === "glass") {
                 const isAct = L.active === true || (Number.isFinite(L.activeAt) && t >= L.activeAt && (L.activeEnd == null || t <= L.activeEnd));
                 glass(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, Object.assign({}, L, { progress: p, active: isAct }), pal);
-              } else if (type === "kicker") text.kicker(ctx, L.text, x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
-              else if (type === "headline" || type === "title") text.headline(ctx, L.text, x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
-              else if (type === "subtitle" || type === "sub") text.subtitle(ctx, L.text, x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
-              else if (type === "badge") text.badge(ctx, L.text, x, y, w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              } else if (type === "kicker") text.kicker(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              else if (type === "headline" || type === "title") text.headline(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              else if (type === "subtitle" || type === "sub") text.subtitle(ctx, (L.text ?? L.subtitle ?? L.sub ?? L.label ?? L.value ?? ""), x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              else if (type === "badge") text.badge(ctx, (L.text ?? L.label ?? L.title ?? L.value ?? ""), x, y, w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
               else if (type === "counter") viz.counter(ctx, x, y, lw, p, L, pal);
               else if (type === "ring" || type === "gauge") viz.ring(ctx, x, y, (L.r != null ? Number(L.r) : 0.14) * Math.min(w, h), p, L, pal);
               else if (type === "bars") viz.bars(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, L, pal);
@@ -638,7 +665,7 @@
               else if (type === "callout") text.callout(ctx, x, y, (L.x2 != null ? Number(L.x2) : 0.65) * w, (L.y2 != null ? Number(L.y2) : 0.35) * h, L.text || "", w, p, L, pal);
               else if (type === "lowerthird") text.lowerThird(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, p, Object.assign({}, L, { _pTitle: (params && params.title) || "", _pSub: (params && params.subtitle) || "" }), pal);
               else if (type === "meshbg") cine.fx.meshBg(ctx, w, h, t, L, pal);
-              else if (type === "kinetic") cine.kineticText(ctx, L.text || "", x, y, lw || w * 0.88, p, Object.assign({ size: Math.min(w, h) * 0.088 }, L), pal);
+              else if (type === "kinetic") cine.kineticText(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, lw || w * 0.88, p, Object.assign({ size: Math.min(w, h) * 0.088 }, L), pal);
               else if (type === "media" || type === "image" || type === "png") {
                 const _img = L.brollIndex != null ? _assetsApi.get(L.brollIndex) : null;
                 cine.mediaSlot(ctx, _img, x, y, lw, lh, t, p, L, pal);
@@ -997,7 +1024,7 @@
             }
           };
 
-          return { ease, beat, rgba, colors, rr, bg, glass, viz, text, cine, assets: _assetsApi, renderLayers, mergeEditableLayers: _mergeEditableLayers, generateColorFamily, HARMONY_RULES, FONT_FAMILIES };
+          return { ease, beat, rgba, colors, rr, bg, glass, viz, text, cine, assets: _assetsApi, renderLayers, mergeEditableLayers: _mergeEditableLayers, generateColorFamily, HARMONY_RULES, FONT_FAMILIES, ALL_APP_FONTS };
         })();
         window.MGKit = MGKit;
         window.CinematicKit = MGKit.cine;
@@ -1109,9 +1136,21 @@
                 if (k in eff) eff[k] = ov.accent;
               });
             }
+            if (ov.animColor) {
+              eff.animColor = ov.animColor;
+              eff.accent = ov.animColor;
+              eff.accentColor = ov.animColor;
+              eff.highlightColor = ov.animColor;
+            }
+            if (ov.titleColor) eff.titleColor = ov.titleColor;
+            if (ov.subtitleColor) eff.subtitleColor = ov.subtitleColor;
+            if (ov.labelColor) eff.labelColor = ov.labelColor;
+            if (ov.cardBg) eff.cardBg = ov.cardBg;
+            if (ov.bgColor) { eff.bgColor = ov.bgColor; eff.bg = ov.bgColor; }
+            if (ov.secondaryAccent) eff.secondaryAccent = ov.secondaryAccent;
             if (ov.textColor) {
               eff.textColor = ov.textColor;
-              ["fg", "fgColor", "ink", "labelColor", "fontColor"].forEach((k) => {
+              ["fg", "fgColor", "ink", "fontColor"].forEach((k) => {
                 if (k in eff) eff[k] = ov.textColor;
               });
             }
@@ -1237,7 +1276,7 @@
                 const _px = _parseFontPx(ctx.font);
                 const _isDisp = _px >= Math.max(26, Math.min(vw, vh) * 0.055);
                 const _fam = _isDisp ? _ff.display : _ff.body;
-                ctx.font = ctx.font.replace(/(["']?)(Montserrat|Inter|Roboto|Playfair Display|Bebas Neue|Anton|Poppins|Georgia|Helvetica Neue|system-ui|-apple-system|sans-serif)\1.*$/i, `"${_fam}", "Montserrat", "Inter", Arial, sans-serif`);
+                ctx.font = ctx.font.replace(/(\d+(?:\.\d+)?px)\s+.*$/i, `$1 "${_fam}", "Montserrat", "Inter", Arial, sans-serif`);
               } else if (typeof ctx.font === "string" && !/Montserrat|Inter|Roboto|Playfair|Bebas|Anton|Poppins/i.test(ctx.font)) {
                 ctx.font = ctx.font.replace(/(?:system-ui|-apple-system|sans-serif)(\s*,\s*(?:system-ui|-apple-system|sans-serif))*/i, '"Montserrat", "Inter", "Roboto", "Helvetica Neue", Arial, sans-serif');
               }
@@ -1609,9 +1648,22 @@
             labelColor: f.labelColor,
             textColor: f.textColor,
           });
-          if (ov.layers && typeof ov.layers === "object") {
-            for (const k of Object.keys(ov.layers)) {
-              if (ov.layers[k] && !ov.layers[k].lockColor) delete ov.layers[k].color;
+          // Force ALL unlocked layers (including meshbg colorA/colorB & hardcoded L.color) to adopt the new family!
+          const _baseL = _getItemBaseLayers(it);
+          if (!ov.layers || typeof ov.layers !== "object") ov.layers = {};
+          for (let li = 0; li < _baseL.length; li++) {
+            const bl = _baseL[li];
+            if (!bl || typeof bl !== "object") continue;
+            const lOv = ov.layers[li] || {};
+            if (lOv.lockColor) continue;
+            const tp = String(bl.type || "").toLowerCase();
+            if (tp === "meshbg" || tp === "bg") {
+              ov.layers[li] = Object.assign({}, lOv, { bgColor: f.bgColor, colorA: f.animColor, colorB: f.labelColor });
+            } else {
+              const roleClr = (tp === "kicker" || tp === "label" || tp === "badge" || tp === "counter" || tp === "timeline" || tp === "bars" || tp === "ring" || tp === "connector")
+                ? f.labelColor
+                : ((tp === "subtitle" || tp === "sub") ? f.subtitleColor : f.titleColor);
+              ov.layers[li] = Object.assign({}, lOv, { color: roleClr, textColor: roleClr });
             }
           }
           saveDynState();
@@ -1619,10 +1671,32 @@
           _refreshDynPreview(it.start + 0.5);
           return f;
         }
-        function applyFontFamily(itemId, famId) {
+        function _ensureGoogleFontLoaded(fontName, onDone) {
+          const nm = String(fontName || "").trim();
+          if (!nm) return;
+          try {
+            if (typeof document !== "undefined" && document.head) {
+              const linkId = "gf-" + nm.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+              if (!document.getElementById(linkId)) {
+                const l = document.createElement("link");
+                l.id = linkId;
+                l.rel = "stylesheet";
+                l.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(nm).replace(/%20/g, "+") + ":wght@400;600;700;800&display=swap";
+                document.head.appendChild(l);
+              }
+            }
+            if (typeof document !== "undefined" && document.fonts && typeof document.fonts.load === "function") {
+              Promise.all([
+                document.fonts.load(`800 32px "${nm}"`).catch(() => null),
+                document.fonts.load(`600 20px "${nm}"`).catch(() => null),
+              ]).then(() => { if (typeof onDone === "function") onDone(); });
+            }
+          } catch {}
+        }
+        function applyCustomFonts(itemId, displayFont, bodyFont) {
           const it = _getItemById(itemId);
-          const fam = MGKit.FONT_FAMILIES.find((x) => x.id === famId) || MGKit.FONT_FAMILIES[0];
-          if (!it || !fam) return false;
+          if (!it) return false;
+          const fam = { id: "custom", name: `${displayFont} / ${bodyFont}`, display: String(displayFont || "Montserrat"), body: String(bodyFont || "Inter") };
           const ov = _ensureItemOv(itemId);
           ov.fontFamilyObj = fam;
           if (!it.params || typeof it.params !== "object") it.params = {};
@@ -1631,7 +1705,15 @@
           it.params.font = fam.body;
           saveDynState();
           _refreshDynPreview(it.start + 0.5);
+          _ensureGoogleFontLoaded(fam.display, () => _refreshDynPreview(it.start + 0.5));
+          _ensureGoogleFontLoaded(fam.body, () => _refreshDynPreview(it.start + 0.5));
           return fam;
+        }
+        function applyFontFamily(itemId, famId) {
+          const fam = MGKit.FONT_FAMILIES.find((x) => x.id === famId) || MGKit.FONT_FAMILIES[0];
+          const res = applyCustomFonts(itemId, fam.display, fam.body);
+          if (res) { res.id = fam.id; res.name = fam.name; }
+          return res;
         }
         function applyProPalette(itemId, palIdx) {
           const presets = [
@@ -1881,13 +1963,48 @@
 
             const curFam = ((dyn.overrides[it.id] && dyn.overrides[it.id].fontFamilyObj) || MGKit.FONT_FAMILIES[0]);
             const ffBox = _mkEl("div", { padding: "10px", borderRadius: "9px", background: "rgba(30,41,59,0.6)", border: "1px solid rgba(148,163,184,0.24)" });
-            ffBox.appendChild(_mkEl("div", { fontSize: "11px", fontWeight: "700", color: "#38bdf8", marginBottom: "6px" }, "Text Family Pairing:"));
-            const ffGrid = _mkEl("div", { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" });
+            ffBox.appendChild(_mkEl("div", { fontSize: "11px", fontWeight: "700", color: "#38bdf8", marginBottom: "6px" }, "Text Family (All 31 App Fonts + Online):"));
+
+            // Display & Body dropdowns with ALL 31 app fonts
+            const mkFontSel = (lbl, curVal, onPick) => {
+              const row = _mkEl("div", { display: "flex", alignItems: "center", gap: "6px", marginBottom: "6px" });
+              row.appendChild(_mkEl("span", { fontSize: "10.5px", width: "52px", color: "#cbd5e1", flexShrink: "0" }, lbl));
+              const sel = _mkEl("select", { flex: "1", padding: "5px 6px", borderRadius: "6px", background: "#0f172a", color: "#f8fafc", border: "1px solid rgba(56,189,248,0.4)", fontSize: "11.5px" });
+              MGKit.ALL_APP_FONTS.forEach((fn) => {
+                const o = document.createElement("option");
+                o.value = fn; o.textContent = fn;
+                if (fn === curVal) o.selected = true;
+                sel.appendChild(o);
+              });
+              sel.addEventListener("change", () => onPick(sel.value));
+              row.appendChild(sel);
+              return row;
+            };
+            ffBox.appendChild(mkFontSel("Title:", curFam.display, (fn) => { applyCustomFonts(it.id, fn, curFam.body); _renderLayerEditorUI(); }));
+            ffBox.appendChild(mkFontSel("Body:", curFam.body, (fn) => { applyCustomFonts(it.id, curFam.display, fn); _renderLayerEditorUI(); }));
+
+            // Online custom Google Font loader input
+            const onlineRow = _mkEl("div", { display: "flex", gap: "5px", marginBottom: "8px" });
+            const gfInp = _mkEl("input", { flex: "1", padding: "5px 7px", borderRadius: "6px", border: "1px solid rgba(148,163,184,0.35)", background: "#020617", color: "#f8fafc", fontSize: "11px" });
+            gfInp.type = "text"; gfInp.placeholder = "Any Google Font (e.g. Barlow Condensed)";
+            const gfBtn = _mkEl("button", { padding: "5px 9px", fontSize: "11px", fontWeight: "700", borderRadius: "6px", border: "1px solid #38bdf8", background: "rgba(56,189,248,0.22)", color: "#e0f2fe", cursor: "pointer" }, "Load");
+            gfBtn.addEventListener("click", (ev) => {
+              ev.preventDefault();
+              const nm = gfInp.value.trim();
+              if (!nm) return;
+              applyCustomFonts(it.id, nm, curFam.body);
+              if (typeof window.showToast === "function") window.showToast(`Loading font: ${nm}...`);
+            });
+            onlineRow.appendChild(gfInp); onlineRow.appendChild(gfBtn);
+            ffBox.appendChild(onlineRow);
+
+            // Quick Pro Pairings Grid
+            const ffGrid = _mkEl("div", { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "5px" });
             MGKit.FONT_FAMILIES.forEach((fm) => {
               const act = curFam.id === fm.id;
               const fb = _mkEl("button", {
-                padding: "7px 6px", fontSize: "11px", fontWeight: "700", borderRadius: "7px", cursor: "pointer",
-                border: act ? "1px solid #38bdf8" : "1px solid rgba(148,163,184,0.28)",
+                padding: "6px 5px", fontSize: "10.5px", fontWeight: "700", borderRadius: "7px", cursor: "pointer",
+                border: act ? "1px solid #38bdf8" : "1px solid rgba(148,163,184,0.26)",
                 background: act ? "rgba(56,189,248,0.2)" : "rgba(15,23,42,0.85)", color: "#f8fafc",
               }, `${fm.name}`);
               fb.addEventListener("click", (ev) => { ev.preventDefault(); applyFontFamily(it.id, fm.id); _renderLayerEditorUI(); });
@@ -2147,6 +2264,8 @@
           applyFontFamily,
           harmonyRules: MGKit.HARMONY_RULES,
           fontFamilies: MGKit.FONT_FAMILIES,
+          allAppFonts: MGKit.ALL_APP_FONTS,
+          applyCustomFonts,
           applyReplacedJson: _applyReplacedGfxJson,
           registerAsset: (key, imgEl) => { if (key && imgEl) dyn.assetMap[key] = imgEl; },
         };
