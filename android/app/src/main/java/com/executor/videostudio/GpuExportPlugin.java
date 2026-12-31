@@ -1648,7 +1648,7 @@ public class GpuExportPlugin extends Plugin {
                             ev.put("midSrcT", activeOv.midSrcT >= 0 ? activeOv.midSrcT : outT);
                             notifyListeners("overlayNeedFrame", ev);
                             String gotSt = "err";
-                            long deadlineMs = System.currentTimeMillis() + 2500L;
+                            long deadlineMs = System.currentTimeMillis() + 4000L;
                             synchronized (liveOvSync) {
                                 while (liveOvReadyReq != reqId && !cancelled && activeRunId.get() == myRunId) {
                                     long waitMs = deadlineMs - System.currentTimeMillis();
@@ -1656,6 +1656,8 @@ public class GpuExportPlugin extends Plugin {
                                     try { liveOvSync.wait(Math.min(waitMs, 200L)); } catch (InterruptedException ignored) {}
                                 }
                                 if (liveOvReadyReq == reqId) gotSt = liveOvReadyStatus;
+                                boolean isContigPrev = (lastLiveOvIdx >= 0 && lastLiveOvIdx < overlays.size()
+                                    && Math.abs(activeOv.start - overlays.get(lastLiveOvIdx).end) < 0.05);
                                 if ("raw".equals(gotSt) && liveOvBuf != null) {
                                     liveOvBuf.position(0);
                                     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovTexId);
@@ -1668,9 +1670,17 @@ public class GpuExportPlugin extends Plugin {
                                     loadedOvPath = "__live__";
                                 } else if ("empty".equals(gotSt)) {
                                     loadedOvPath = "";
-                                } else if (liveOvHasTex) {
-                                    // Hold last valid overlay texture on timeout/transient error so A-Roll never flashes through
+                                } else if ("same".equals(gotSt)) {
+                                    if (liveOvHasTex && !loadedOvPath.isEmpty()) {
+                                        loadedOvPath = "__live__";
+                                    } else {
+                                        loadedOvPath = "";
+                                    }
+                                } else if (liveOvHasTex && isContigPrev && !loadedOvPath.isEmpty()) {
+                                    // Hold last valid overlay texture only within the same continuous run so stale cues never bleed into the next scene
                                     loadedOvPath = "__live__";
+                                } else {
+                                    loadedOvPath = "";
                                 }
                             }
                             lastLiveOvIdx = nextOvIdx;
@@ -1685,6 +1695,7 @@ public class GpuExportPlugin extends Plugin {
                         }
                     } else if (activeOv == null) {
                         lastLiveOvIdx = -1;
+                        loadedOvPath = "";
                     }
 
                     if (hasAnyHoldGap && activeClip != null && (!inGapSeg || !hasFreezeFrame) && arDec.lastPtsUs >= 0 && freezeFboArr[0] != 0) {
@@ -1718,11 +1729,17 @@ public class GpuExportPlugin extends Plugin {
                     if (activeBr == null && activeBrImg != null && !loadedBrImgPath.isEmpty()) {
                         double durImg = Math.max(0.1, activeBrImg.end - activeBrImg.start);
                         double cueProg = Math.max(0.0, Math.min(1.0, (outT - activeBrImg.start) / durImg));
-                        String mot = activeBrImg.motion != null ? activeBrImg.motion : "zoom-in";
-                        if ("zoom-in".equals(mot) || "ken-burns".equals(mot)) brImgZoom = (float)(1.0 + 0.10 * cueProg);
-                        else if ("zoom-out".equals(mot)) brImgZoom = (float)(1.10 - 0.10 * cueProg);
-                        else if ("pan-left".equals(mot)) { brImgZoom = 1.08f; brImgPanX = (float)((0.5 - cueProg) * 0.06); }
-                        else if ("pan-right".equals(mot)) { brImgZoom = 1.08f; brImgPanX = (float)((cueProg - 0.5) * 0.06); }
+                        double eProg = cueProg * cueProg * (3.0 - 2.0 * cueProg);
+                        String mot = activeBrImg.motion != null ? activeBrImg.motion.trim().toLowerCase() : "";
+                        if (mot.isEmpty() || "none".equals(mot) || "static".equals(mot)) {
+                            int mIdx = Math.abs(brollImgs.indexOf(activeBrImg)) % 4;
+                            mot = (mIdx == 0) ? "zoom-in" : (mIdx == 1 ? "pan-left" : (mIdx == 2 ? "zoom-out" : "pan-right"));
+                        }
+                        if ("zoom-in".equals(mot) || "ken-burns".equals(mot)) brImgZoom = (float)(1.0 + 0.14 * eProg);
+                        else if ("zoom-out".equals(mot)) brImgZoom = (float)(1.14 - 0.14 * eProg);
+                        else if ("pan-left".equals(mot)) { brImgZoom = 1.14f; brImgPanX = (float)(0.38 - 0.76 * eProg); }
+                        else if ("pan-right".equals(mot)) { brImgZoom = 1.14f; brImgPanX = (float)(-0.38 + 0.76 * eProg); }
+                        else brImgZoom = (float)(1.0 + 0.14 * eProg);
                         double hTr = ("cut".equals(activeBrImg.transition) || durImg < 1.0) ? 0.0 : Math.min(0.34, durImg * 0.28);
                         boolean hasAdjNextImg = false, hasAdjShortPrevImg = false;
                         for (BrollImgSeg ob : brollImgs) {
@@ -1968,7 +1985,12 @@ public class GpuExportPlugin extends Plugin {
                             }
                         } else {
                             if (activeBr != null && brDec != null) {
-                                drawOesQuad(progOes, fb, brDec, new float[]{-1f, -1f, 1f, 1f}, activeBr.clip, w, h, 0.5f, 0f, 0f, 1f, false, steadyBrAlpha);
+                                double vd = Math.max(0.1, activeBr.end - activeBr.start);
+                                double vp = Math.max(0.0, Math.min(1.0, (outT - activeBr.start) / vd));
+                                double ve = vp * vp * (3.0 - 2.0 * vp);
+                                int vmIdx = Math.abs(brollVids.indexOf(activeBr)) % 2;
+                                float vZoom = (vmIdx == 0) ? (float)(1.0 + 0.10 * ve) : (float)(1.10 - 0.10 * ve);
+                                drawOesQuad(progOes, fb, brDec, new float[]{-1f, -1f, 1f, 1f}, activeBr.clip, w, h, 0.5f, 0f, 0f, vZoom, false, steadyBrAlpha);
                             } else if (activeBrImg != null && !loadedBrImgPath.isEmpty()) {
                                 drawImgQuad(progImg, fb, brImgTexId, brImgW, brImgH, new float[]{-1f, -1f, 1f, 1f}, activeBrImg.clip, w, h, 0.5f + brImgPanX, 0.5f, 0f, 0f, brImgZoom, steadyBrAlpha);
                             }
