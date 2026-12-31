@@ -334,7 +334,71 @@
               ctx.shadowBlur = Math.max(4, fontPx * 0.22);
               ctx.shadowOffsetY = 1.5;
             }
-            ctx.fillText(String(txt || ""), x, y, maxW);
+            const _sTxt = String(txt || "");
+            const _fsPx = Math.max(11, Math.round(fontPx));
+            const _isAllCaps = _fsPx >= 20 && /[A-Z]/.test(_sTxt) && _sTxt === _sTxt.toUpperCase();
+            const _optY = _isAllCaps ? (y + _fsPx * 0.045) : y;
+            ctx.fillText(_sTxt, x, _optY, maxW);
+            ctx.restore();
+          }
+
+          // Word-by-word staggered reveal with fixed full-line width so centered text never jumps sideways
+          function drawTextWords(ctx, txt, x, y, maxW, fontPx, weight, color, align, p, opts) {
+            const _sTxt = String(txt || "").trim();
+            if (!_sTxt) return;
+            const _words = _sTxt.split(/\s+/).filter(Boolean);
+            const _prog = clamp01(p == null ? 1 : p);
+            if (_words.length <= 1 || _prog >= 0.999) {
+              drawTextLine(ctx, _sTxt, x, y, maxW, fontPx, weight, color, align);
+              return;
+            }
+            if (_prog <= 0.001) return;
+            const _fsPx = Math.max(11, Math.round(fontPx));
+            const _isAllCaps = _fsPx >= 20 && /[A-Z]/.test(_sTxt) && _sTxt === _sTxt.toUpperCase();
+            const _optY = _isAllCaps ? (y + _fsPx * 0.045) : y;
+            const _lift = (opts && opts.wordLift != null) ? Number(opts.wordLift) : Math.max(6, _fsPx * 0.28);
+            ctx.save();
+            ctx.font = `${weight || 700} ${_fsPx}px ${SAFE_SANS}`;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            const _spaceW = ctx.measureText(" ").width;
+            const _widths = _words.map((wd) => ctx.measureText(wd).width);
+            const _totalW = _widths.reduce((a, b) => a + b, 0) + _spaceW * Math.max(0, _words.length - 1);
+            const _scale = (maxW > 0 && _totalW > maxW) ? (maxW / _totalW) : 1;
+            const _scaledTotal = _totalW * _scale;
+            const _al = align || "center";
+            let _startX = x - _scaledTotal * 0.5;
+            if (_al === "left") _startX = x;
+            else if (_al === "right") _startX = x - _scaledTotal;
+            if (window.__execTransparentSceneText) {
+              ctx.shadowColor = "rgba(0,0,0,0.68)";
+              ctx.shadowBlur = Math.max(4, fontPx * 0.22);
+              ctx.shadowOffsetY = 1.5;
+            }
+            ctx.fillStyle = color;
+            const _n = _words.length;
+            const _span = Math.min(0.62, Math.max(0.28, 1.4 / _n));
+            const _step = _n > 1 ? ((1 - _span) / (_n - 1)) : 0;
+            let _cursorX = _startX;
+            for (let i = 0; i < _n; i++) {
+              const _wStart = i * _step;
+              const _wp = ease.outCubic(clamp01((_prog - _wStart) / _span));
+              const _ww = _widths[i] * _scale;
+              if (_wp > 0.005) {
+                ctx.save();
+                ctx.globalAlpha *= _wp;
+                const _dy = (1 - _wp) * _lift;
+                if (_scale < 0.999) {
+                  ctx.translate(_cursorX, _optY + _dy);
+                  ctx.scale(_scale, 1);
+                  ctx.fillText(_words[i], 0, 0);
+                } else {
+                  ctx.fillText(_words[i], _cursorX, _optY + _dy);
+                }
+                ctx.restore();
+              }
+              _cursorX += _ww + _spaceW * _scale;
+            }
             ctx.restore();
           }
 
@@ -432,41 +496,122 @@
             timeline(ctx, x, y, tw, p, opts, pal) {
               opts = opts || {};
               const c = pal || colors(opts);
-              const rawSteps = Array.isArray(opts.steps) ? opts.steps
+              const _parsePipeSteps = (str) => {
+                if (typeof str !== "string" || !str.trim()) return [];
+                return str.split(/[|;\n]+/).map((seg) => seg.trim()).filter(Boolean).map((seg) => {
+                  const parts = seg.split(":").map((s) => s.trim()).filter(Boolean);
+                  let pct = null;
+                  if (parts.length >= 2 && /^\d+(?:\.\d+)?%?$/.test(parts[parts.length - 1])) {
+                    pct = parseFloat(parts.pop());
+                  }
+                  return {
+                    label: parts[0] || "",
+                    value: parts.length >= 2 ? parts.slice(1).join(" · ") : "",
+                    pct,
+                  };
+                }).filter((s) => s.label);
+              };
+              const _rawArr = Array.isArray(opts.steps) ? opts.steps
                 : (Array.isArray(opts.items) ? opts.items
                 : (Array.isArray(opts.nodes) ? opts.nodes
                 : (Array.isArray(opts.points) ? opts.points
                 : (Array.isArray(opts.milestones) ? opts.milestones
                 : (Array.isArray(opts.stages) ? opts.stages
-                : (Array.isArray(opts.labels) ? opts.labels : []))))));
-              let steps = rawSteps.length
-                ? rawSteps.map((st, idx) => (st && typeof st === "object") ? { label: String(st.label || st.title || st.name || st.text || st.year || ("Step " + (idx + 1))) } : { label: String(st) })
+                : (Array.isArray(opts.labels) ? opts.labels
+                : (Array.isArray(opts._pItems) ? opts._pItems : [])))))));
+              let steps = _rawArr.length
+                ? _rawArr.map((st, idx) => (st && typeof st === "object")
+                    ? {
+                        label: String(st.label || st.title || st.name || st.text || st.year || ("Step " + (idx + 1))),
+                        value: st.value != null ? String(st.value) : "",
+                        note: st.note != null ? String(st.note) : "",
+                        enterAt: (st.enterAt != null && Number.isFinite(Number(st.enterAt))) ? Number(st.enterAt) : null,
+                        color: st.color || "",
+                      }
+                    : { label: String(st), value: "", note: "", enterAt: null, color: "" })
                 : [];
-              if (!steps.length && typeof opts.text === "string" && opts.text.trim()) {
-                steps = opts.text.split(/[|;\n]+/).map((seg) => seg.trim()).filter(Boolean).map((seg) => {
-                  const parts = seg.split(":").map((s) => s.trim()).filter(Boolean);
-                  return { label: parts.length >= 2 ? `${parts[0]} · ${parts.slice(1).join(" ")}` : parts[0] };
+              if (!steps.length) {
+                const _pipeSrc = [opts.items, opts.steps, opts.text, opts.labels].find((v) => typeof v === "string" && v.trim());
+                if (_pipeSrc) steps = _parsePipeSteps(_pipeSrc);
+              }
+              if (!steps.length) steps = [{ label: "Step 1", value: "" }, { label: "Step 2", value: "" }, { label: "Step 3", value: "" }];
+              // Merge enterAt / color / value hints from scene params.items when indices match
+              if (Array.isArray(opts._pItems) && opts._pItems.length === steps.length) {
+                steps = steps.map((st, i) => {
+                  const pi = opts._pItems[i];
+                  if (!pi || typeof pi !== "object") return st;
+                  return Object.assign({}, st, {
+                    value: st.value || (pi.value != null ? String(pi.value) : ""),
+                    note: st.note || (pi.note != null ? String(pi.note) : ""),
+                    enterAt: st.enterAt != null ? st.enterAt : ((pi.enterAt != null && Number.isFinite(Number(pi.enterAt))) ? Number(pi.enterAt) : null),
+                    color: st.color || pi.color || "",
+                  });
                 });
               }
-              if (!steps.length) steps = [{ label: "Step 1" }, { label: "Step 2" }, { label: "Step 3" }];
-              const prog = ease.outCubic(p);
+              const _tLive = (opts._t != null && Number.isFinite(Number(opts._t))) ? Number(opts._t) : 0;
+              const _durLive = (opts._dur != null && Number.isFinite(Number(opts._dur)) && Number(opts._dur) > 0) ? Number(opts._dur) : 1;
+              const _hasEnterAt = steps.some((st) => st.enterAt != null);
+              let prog = ease.outCubic(clamp01(p));
+              if (_hasEnterAt) {
+                const _lastAt = Math.max(0.5, ...steps.map((st, i) => st.enterAt != null ? st.enterAt : (i * _durLive * 0.25)));
+                const _staggerSpan = Math.min(_durLive, _lastAt + 0.8);
+                prog = ease.outCubic(clamp01(_tLive / Math.max(0.4, _staggerSpan)));
+              }
               ctx.save();
               ctx.lineWidth = Math.max(2, tw * 0.008);
               ctx.strokeStyle = "rgba(255,255,255,0.16)";
               ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + tw, y); ctx.stroke();
               ctx.strokeStyle = c.anim;
               ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + tw * prog, y); ctx.stroke();
-              const r = Math.max(4, tw * 0.018);
+              // Subtle live traveling shimmer pulse along completed track so long scenes never look locked
+              if (prog > 0.15) {
+                const _phase = (_tLive * 0.35) % 1;
+                const _px = x + tw * prog * _phase;
+                const _pw = Math.max(28, tw * 0.12);
+                const _grad = ctx.createLinearGradient(_px - _pw, y, _px + _pw, y);
+                _grad.addColorStop(0, "rgba(255,255,255,0)");
+                _grad.addColorStop(0.5, rgba(c.title || "#ffffff", 0.72));
+                _grad.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.save();
+                ctx.strokeStyle = _grad;
+                ctx.lineWidth = Math.max(3, tw * 0.011);
+                ctx.beginPath();
+                ctx.moveTo(Math.max(x, _px - _pw), y);
+                ctx.lineTo(Math.min(x + tw * prog, _px + _pw), y);
+                ctx.stroke();
+                ctx.restore();
+              }
+              const r = Math.max(5, tw * 0.018);
               steps.forEach((st, i) => {
                 const frac = steps.length === 1 ? 0.5 : i / (steps.length - 1);
                 const sx = x + tw * frac;
-                const lit = prog >= frac - 0.01;
-                ctx.fillStyle = lit ? c.anim : "rgba(255,255,255,0.22)";
-                ctx.beginPath(); ctx.arc(sx, y, lit ? r * 1.18 : r * 0.85, 0, Math.PI * 2); ctx.fill();
+                const _nodeP = (_hasEnterAt && st.enterAt != null)
+                  ? ease.outCubic(clamp01((_tLive - st.enterAt) / 0.55))
+                  : clamp01((prog - frac * 0.85) / 0.25);
+                const lit = _nodeP > 0.05;
+                const _nodeCol = st.color || c.anim;
+                if (lit) {
+                  const _halo = 1.4 + 0.35 * Math.sin(_tLive * 3.0 + i * 1.4);
+                  ctx.save();
+                  ctx.fillStyle = rgba(_nodeCol, 0.22 * _nodeP);
+                  ctx.beginPath(); ctx.arc(sx, y, r * _halo, 0, Math.PI * 2); ctx.fill();
+                  ctx.restore();
+                }
+                ctx.fillStyle = lit ? _nodeCol : "rgba(255,255,255,0.22)";
+                ctx.beginPath(); ctx.arc(sx, y, lit ? r * (0.95 + 0.22 * _nodeP) : r * 0.82, 0, Math.PI * 2); ctx.fill();
                 const _lblW = tw / Math.max(1, steps.length);
                 const _lblAlign = (steps.length > 1 && i === 0) ? "left" : ((steps.length > 1 && i === steps.length - 1) ? "right" : "center");
                 const _lblX = Math.max(x, Math.min(x + tw, sx));
-                drawTextLine(ctx, String(st.label || st), _lblX, y + r * 3.1, Math.max(24, _lblW * 0.96), Math.max(8, tw * 0.026), 600, lit ? c.title : c.sub, _lblAlign);
+                const _fsMain = Math.max(10, tw * 0.025);
+                const _fsSub = Math.max(9, tw * 0.022);
+                const _lblAlpha = lit ? Math.max(0.25, _nodeP) : 0.35;
+                ctx.save();
+                ctx.globalAlpha *= _lblAlpha;
+                drawTextWords(ctx, String(st.label || ""), _lblX, y + r * 3.0, Math.max(24, _lblW * 0.94), _fsMain, 700, lit ? c.title : c.sub, _lblAlign, _hasEnterAt ? _nodeP : clamp01(p * 1.15 - i * 0.12));
+                if (st.value) {
+                  drawTextWords(ctx, String(st.value), _lblX, y + r * 3.0 + _fsMain * 1.25, Math.max(24, _lblW * 0.94), _fsSub, 700, _nodeCol, _lblAlign, _hasEnterAt ? _nodeP : clamp01(p * 1.1 - i * 0.15));
+                }
+                ctx.restore();
               });
               ctx.restore();
             },
@@ -492,33 +637,29 @@
               const c = pal || colors(opts);
               const ref = (opts && opts._ref) || w;
               ctx.save();
-              ctx.globalAlpha *= ease.outCubic(p);
-              drawTextLine(ctx, String(txt || "").toUpperCase(), x, y + (1 - ease.outCubic(p)) * 8, w * 0.94, (opts && opts.size) || Math.max(12, ref * 0.036), 800, (opts && opts.color) || c.label, (opts && opts.align) || "center");
+              drawTextWords(ctx, String(txt || "").toUpperCase(), x, y, w * 0.94, (opts && opts.size) || Math.max(12, ref * 0.036), 800, (opts && opts.color) || c.label, (opts && opts.align) || "center", p, opts);
               ctx.restore();
             },
             headline(ctx, txt, x, y, w, p, opts, pal) {
               const c = pal || colors(opts);
               const ref = (opts && opts._ref) || w;
-              const ep = ease.outQuart(p);
               ctx.save();
-              ctx.globalAlpha *= ep;
-              drawTextLine(ctx, txt, x, y + (1 - ep) * 14, w * 0.94, (opts && opts.size) || Math.max(20, ref * 0.088), 900, (opts && opts.color) || c.title, (opts && opts.align) || "center");
+              drawTextWords(ctx, txt, x, y, w * 0.94, (opts && opts.size) || Math.max(20, ref * 0.088), 900, (opts && opts.color) || c.title, (opts && opts.align) || "center", p, opts);
               ctx.restore();
             },
             subtitle(ctx, txt, x, y, w, p, opts, pal) {
               const c = pal || colors(opts);
               const ref = (opts && opts._ref) || w;
-              const ep = ease.outCubic(p);
               ctx.save();
-              ctx.globalAlpha *= ep;
-              drawTextLine(ctx, txt, x, y + (1 - ep) * 10, w * 0.92, (opts && opts.size) || Math.max(14, ref * 0.044), 600, (opts && opts.color) || c.sub, (opts && opts.align) || "center");
+              drawTextWords(ctx, txt, x, y, w * 0.92, (opts && opts.size) || Math.max(14, ref * 0.044), 600, (opts && opts.color) || c.sub, (opts && opts.align) || "center", p, opts);
               ctx.restore();
             },
             badge(ctx, txt, x, y, w, p, opts, pal) {
               opts = opts || {};
               const c = pal || colors(opts);
               const refB = opts._ref || w; const fs = opts.size || Math.max(13, refB * 0.038);
-              const bw = Math.min(Math.max(48, w * 0.90), Math.max(fs * 3.5, String(txt || "").length * fs * 0.65 + fs * 1.6));
+              const _maxBadgeW = Math.max(48, (opts._maxW != null ? Number(opts._maxW) : w * 0.90));
+              const bw = Math.min(_maxBadgeW, Math.max(fs * 3.5, String(txt || "").length * fs * 0.65 + fs * 1.6));
               const bh = fs * 1.95;
               const ep = ease.outBack(p);
               ctx.save();
@@ -537,6 +678,16 @@
             callout(ctx, x1, y1, x2, y2, txt, w, p, opts, pal) {
               opts = opts || {};
               const c = pal || colors(opts);
+              const _hasTarget = opts.x2 != null || opts.y2 != null;
+              if (!_hasTarget) {
+                // No explicit pointer target: render as clean inline centered label (prevents diagonal line across speaker)
+                const _ref = opts._ref || w;
+                const _maxW = opts._maxW || (w * 0.38);
+                ctx.save();
+                drawTextWords(ctx, txt, x1, y1, _maxW, opts.size || Math.max(12, _ref * 0.034), 700, opts.color || c.title, opts.align || "center", p, opts);
+                ctx.restore();
+                return;
+              }
               const ep = ease.outCubic(p);
               const ex = x1 + (x2 - x1) * ep;
               const ey = y1 + (y2 - y1) * ep;
@@ -648,6 +799,93 @@
             };
           }
 
+          // 2D Editorial Collage primitives: gridbg (graph paper), highlighter (marker sweep), sketcharc (curved arc/underline/circle)
+          function _drawGridBg(ctx, w, h, opts, pal) {
+            opts = opts || {};
+            const _bg = opts.bgColor || opts.color || opts.colorA || "#f4f2ee";
+            const _isDark = /^#([0-5]|0[0-9a-f])/i.test(String(_bg).trim());
+            const _lineCol = opts.gridColor || (_isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.075)");
+            const _step = Math.max(18, Math.round((opts.gridSize != null ? Number(opts.gridSize) : 0.048) * Math.min(w, h)));
+            ctx.save();
+            ctx.fillStyle = _bg;
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = _lineCol;
+            ctx.lineWidth = Math.max(1, w * 0.0012);
+            ctx.beginPath();
+            for (let gx = 0; gx <= w; gx += _step) { ctx.moveTo(gx, 0); ctx.lineTo(gx, h); }
+            for (let gy = 0; gy <= h; gy += _step) { ctx.moveTo(0, gy); ctx.lineTo(w, gy); }
+            ctx.stroke();
+            const vg = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.2, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+            vg.addColorStop(0, "rgba(0,0,0,0)");
+            vg.addColorStop(1, _isDark ? "rgba(0,0,0,0.34)" : "rgba(15,23,42,0.08)");
+            ctx.fillStyle = vg;
+            ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+          }
+          function _drawHighlighter(ctx, x, y, lw, lh, p, opts) {
+            opts = opts || {};
+            const _ep = ease.outCubic(clamp01(p));
+            if (_ep <= 0.005) return;
+            const _col = opts.color || "#fde047";
+            const _alpha = opts.alpha != null ? Math.max(0.15, Math.min(0.85, Number(opts.alpha))) : 0.52;
+            const _hw = Math.max(4, lw * _ep);
+            const _hh = Math.max(6, lh);
+            const _rad = Math.min(_hh * 0.28, 10);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.globalAlpha *= _alpha;
+            ctx.fillStyle = _col;
+            rr(ctx, -lw * 0.5, -_hh * 0.5, _hw, _hh, _rad);
+            ctx.fill();
+            ctx.globalAlpha *= 0.28;
+            ctx.fillRect(-lw * 0.5 + _rad * 0.4, _hh * 0.34, Math.max(0, _hw - _rad * 0.8), Math.max(1.5, _hh * 0.1));
+            ctx.restore();
+          }
+          function _drawSketchArc(ctx, x, y, lw, lh, p, opts) {
+            opts = opts || {};
+            const _ep = ease.outCubic(clamp01(p));
+            if (_ep <= 0.005) return;
+            const _col = opts.color || "#ef4444";
+            const _style = String(opts.style || opts.shape || "arc").toLowerCase();
+            const _sw = Math.max(2, (opts.strokeWidth != null ? Number(opts.strokeWidth) : 0.0055) * Math.max(lw, lh * 2.2));
+            ctx.save();
+            ctx.strokeStyle = _col;
+            ctx.lineWidth = Math.max(2.5, Math.min(10, _sw));
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.beginPath();
+            const _steps = 36;
+            const _maxI = Math.max(1, Math.round(_steps * _ep));
+            if (_style === "underline") {
+              for (let i = 0; i <= _maxI; i++) {
+                const u = i / _steps;
+                const px = x - lw * 0.5 + lw * u;
+                const py = y + Math.sin(u * Math.PI) * lh * 0.18 + Math.sin(u * Math.PI * 2.2) * 1.2;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+            } else if (_style === "circle") {
+              const _rx = lw * 0.5, _ry = lh * 0.5;
+              const _startA = -Math.PI * 0.58;
+              const _sweep = Math.PI * 2.12 * _ep;
+              for (let i = 0; i <= _maxI; i++) {
+                const a = _startA + (i / _maxI) * _sweep;
+                const wob = 1 + 0.03 * Math.sin(a * 3.0);
+                const px = x + Math.cos(a) * _rx * wob;
+                const py = y + Math.sin(a) * _ry * wob;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+            } else {
+              for (let i = 0; i <= _maxI; i++) {
+                const u = i / _steps;
+                const px = x - lw * 0.5 + lw * u;
+                const py = y + lh * 0.35 - Math.sin(u * Math.PI) * lh * 0.85;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+
           function renderLayers(ctx, t, dur, w, h, layers, params, meta) {
             const entries = _mergeEditableLayers(layers, meta && meta.itemOv);
             if (!entries.length) return;
@@ -689,6 +927,121 @@
                 }
               });
             }
+            const _TEXT_SLOT_TYPES = new Set(["callout", "kicker", "headline", "title", "subtitle", "sub", "kinetic", "badge", "counter"]);
+            // Auto same-slot exit timing: prevent delayed text/callout layers from stacking on top of each other
+            const _autoExitMap = new Map();
+            const _slotMeta = entries
+              .filter((e) => !e.hidden && e.data && _TEXT_SLOT_TYPES.has(String(e.data.type || "").toLowerCase()))
+              .map((e) => {
+                const L0 = e.data;
+                const tp0 = String(L0.type || "").toLowerCase();
+                const sx = (tp0 === "callout" && L0.x2 != null) ? Number(L0.x2) : (L0.x != null ? Number(L0.x) : 0.5);
+                const sy = (tp0 === "callout" && L0.y2 != null) ? Number(L0.y2) : (L0.y != null ? Number(L0.y) : 0.5);
+                const d0 = Number(L0.delay != null ? L0.delay : (L0.tIn != null ? L0.tIn : 0));
+                return { idx: e.idx, tp: tp0, sx, sy, d: d0 };
+              });
+            for (let i = 0; i < _slotMeta.length; i++) {
+              const a = _slotMeta[i];
+              let nextAt = Infinity;
+              for (let j = 0; j < _slotMeta.length; j++) {
+                if (i === j) continue;
+                const b = _slotMeta[j];
+                if (b.d - a.d >= 0.45 && Math.abs(b.sx - a.sx) < 0.16 && Math.abs(b.sy - a.sy) < 0.09) {
+                  if (b.d < nextAt) nextAt = b.d;
+                }
+              }
+              if (Number.isFinite(nextAt)) _autoExitMap.set(a.idx, nextAt);
+            }
+
+            // Auto center 1 OR 2+ text layers horizontally & vertically inside enclosing glass/card with zero overlap (even same timing)
+            const _cardCenterMap = new Map();
+            const _validCards = _cardEntries.map((ce) => {
+              const cwNorm = (ce.data.type && _siblingCardSet.has(ce.idx) && !(ce.ov && ce.ov.w != null)) ? _eqCardW : (ce.data.w != null ? Number(ce.data.w) : 0.4);
+              const chNorm = (ce.data.type && _siblingCardSet.has(ce.idx) && !(ce.ov && ce.ov.h != null)) ? _eqCardH : (ce.data.h != null ? Number(ce.data.h) : 0.28);
+              const cxNorm = ce.data.x != null ? Number(ce.data.x) : 0.5;
+              const cyNorm = ce.data.y != null ? Number(ce.data.y) : 0.5;
+              return { ce, cx: cxNorm, cy: cyNorm, cw: cwNorm, ch: chNorm, area: cwNorm * chNorm };
+            }).sort((a, b) => a.area - b.area);
+            const _CARD_TXT_TYPES = new Set(["counter", "headline", "title", "subtitle", "sub", "kinetic", "kicker", "badge"]);
+            const _estSlotH = (e, cardCh) => {
+              const tp = String((e.data && e.data.type) || "").toLowerCase();
+              const _base = (tp === "counter" || tp === "headline" || tp === "title" || tp === "kinetic") ? 0.085
+                : (tp === "badge" ? 0.068 : (tp === "kicker" ? 0.052 : 0.056));
+              return Math.min(_base, cardCh * 0.36);
+            };
+            const _claimedByCard = new Set();
+            _validCards.forEach((cardObj) => {
+              if (cardObj.cw >= 0.72 && cardObj.ch >= 0.42) return; // skip outer container card
+              const inside = entries.filter((e) => {
+                if (e.hidden || !e.data || _claimedByCard.has(e.idx)) return false;
+                const tp = String(e.data.type || "").toLowerCase();
+                const isInlineCallout = tp === "callout" && e.data.x2 == null && e.data.y2 == null;
+                if (!_CARD_TXT_TYPES.has(tp) && !isInlineCallout) return false;
+                const ex = e.data.x != null ? Number(e.data.x) : 0.5;
+                const ey = e.data.y != null ? Number(e.data.y) : 0.5;
+                return Math.abs(ex - cardObj.cx) <= cardObj.cw * 0.48 && Math.abs(ey - cardObj.cy) <= cardObj.ch * 0.48;
+              });
+              if (!inside.length) return;
+              // Group layers that sit in the same horizontal band (or only vertical stack when <= 1 per row)
+              inside.forEach((e) => _claimedByCard.add(e.idx));
+              const _auto = inside.filter((e) => !(e.ov && (e.ov.x != null || e.ov.y != null)));
+              if (_auto.length === 1 && inside.length === 1) {
+                _cardCenterMap.set(_auto[0].idx, { cx: cardObj.cx, cy: cardObj.cy, maxW: cardObj.cw * 0.88 });
+              } else if (_auto.length >= 2) {
+                const _sorted = _auto.slice().sort((a, b) => {
+                  const ya = a.data.y != null ? Number(a.data.y) : 0.5;
+                  const yb = b.data.y != null ? Number(b.data.y) : 0.5;
+                  return Math.abs(ya - yb) > 0.008 ? (ya - yb) : (a.idx - b.idx);
+                });
+                // Check if layers are intentionally side-by-side (different x, very close y) vs stacked vertically
+                const _xs = _sorted.map((e) => e.data.x != null ? Number(e.data.x) : cardObj.cx);
+                const _ys = _sorted.map((e) => e.data.y != null ? Number(e.data.y) : cardObj.cy);
+                const _xSpread = Math.max(..._xs) - Math.min(..._xs);
+                const _ySpread = Math.max(..._ys) - Math.min(..._ys);
+                const _isSideBySide = _xSpread > cardObj.cw * 0.30 && _ySpread < 0.03;
+                if (_isSideBySide) {
+                  // Distribute side-by-side columns cleanly inside card padding with guaranteed horizontal gap (no pill overlap)
+                  const _xSorted = _sorted.slice().sort((a, b) => {
+                    const xa = a.data.x != null ? Number(a.data.x) : cardObj.cx;
+                    const xb = b.data.x != null ? Number(b.data.x) : cardObj.cx;
+                    return Math.abs(xa - xb) > 0.005 ? (xa - xb) : (a.idx - b.idx);
+                  });
+                  const _nCols = _xSorted.length;
+                  const _innerPad = Math.max(0.016, cardObj.cw * 0.045);
+                  const _colGap = Math.max(0.016, cardObj.cw * 0.035);
+                  const _availW = Math.max(0.08, cardObj.cw - _innerPad * 2 - _colGap * (_nCols - 1));
+                  const _weights = _xSorted.map((e) => {
+                    const tp = String((e.data && e.data.type) || "").toLowerCase();
+                    if (tp === "badge") return 1.32;
+                    const txtLen = String((e.data && (e.data.text || e.data.title || e.data.label)) || "").length;
+                    return Math.max(0.78, Math.min(1.25, txtLen / 16));
+                  });
+                  const _wSum = _weights.reduce((s, v) => s + v, 0);
+                  let _curX = (cardObj.cx - cardObj.cw * 0.5) + _innerPad;
+                  _xSorted.forEach((e, i) => {
+                    const _colW = _availW * (_weights[i] / _wSum);
+                    _cardCenterMap.set(e.idx, { cx: _curX + _colW * 0.5, cy: cardObj.cy, maxW: _colW });
+                    _curX += _colW + _colGap;
+                  });
+                } else {
+                  const _heights = _sorted.map((e) => _estSlotH(e, cardObj.ch));
+                  const _rawGap = Math.max(0.018, cardObj.ch * 0.065);
+                  const _maxStackH = cardObj.ch * 0.80;
+                  const _sumH = _heights.reduce((s, v) => s + v, 0);
+                  const _rawTotal = _sumH + _rawGap * (_sorted.length - 1);
+                  const _fit = _rawTotal > _maxStackH ? (_maxStackH / _rawTotal) : 1;
+                  const _gap = _rawGap * _fit;
+                  const _totalH = _sumH * _fit + _gap * (_sorted.length - 1);
+                  let _curY = cardObj.cy - _totalH * 0.5;
+                  _sorted.forEach((e, i) => {
+                    const _eh = _heights[i] * _fit;
+                    _cardCenterMap.set(e.idx, { cx: cardObj.cx, cy: _curY + _eh * 0.5, maxW: cardObj.cw * 0.88 });
+                    _curY += _eh + _gap;
+                  });
+                }
+              }
+            });
+
             for (const entry of entries) {
               if (entry.hidden) continue;
               const L = entry.data;
@@ -696,9 +1049,19 @@
               const type = String(L.type || "").toLowerCase();
               const delay = Number(L.delay != null ? L.delay : (L.tIn != null ? L.tIn : 0));
               const lDur = Number(L.dur != null ? L.dur : (L.tDur != null ? L.tDur : 0.55));
+              const _explicitExit = L.tOut != null ? Number(L.tOut) : (L.exitAt != null ? Number(L.exitAt) : (L.end != null ? Number(L.end) : null));
+              const _autoExit = _autoExitMap.has(entry.idx) ? _autoExitMap.get(entry.idx) : null;
+              const _exitAt = (_explicitExit != null && Number.isFinite(_explicitExit)) ? _explicitExit : _autoExit;
+              if (_exitAt != null && t >= _exitAt && type !== "bg" && type !== "meshbg" && type !== "gridbg" && type !== "grain") continue;
+              let _exitFade = 1;
+              if (_exitAt != null && type !== "bg" && type !== "meshbg" && type !== "grain") {
+                const _fadeWin = _explicitExit != null ? 0.22 : 0.18;
+                const _rem = _exitAt - t;
+                if (_rem < _fadeWin) _exitFade = Math.max(0, Math.min(1, _rem / _fadeWin));
+              }
               const p = beat(t, delay, Math.max(0.05, lDur), L.ease || "outCubic");
               if (p <= 0.001 && type !== "bg" && type !== "meshbg" && type !== "grain") continue;
-              const isBackdrop = (type === "bg" || type === "meshbg" || type === "bokeh" || type === "grain" || type === "lightsweep");
+              const isBackdrop = (type === "bg" || type === "meshbg" || type === "gridbg" || type === "bokeh" || type === "grain" || type === "lightsweep");
               let _rawW = L.w != null ? Number(L.w) : (type === "badge" ? 0.22 : (type === "kicker" || type === "headline" || type === "title" || type === "subtitle" || type === "sub" || type === "kinetic" ? 0.52 : 0.4));
               const _defH = (type === "kicker") ? 0.06
                 : (type === "badge" || type === "subtitle" || type === "sub") ? 0.08
@@ -721,8 +1084,9 @@
               const _maxSafeHFrac = _isPortraitSafe ? 0.64 : 0.92;
               let lw = (isBackdrop ? _rawW : Math.min(_maxSafeWFrac, Math.max(0.04, _rawW))) * w;
               let lh = (isBackdrop ? _rawH : Math.min(_maxSafeHFrac, Math.max(0.04, _rawH))) * h;
-              let x = (L.x != null ? Number(L.x) : 0.5) * w;
-              let y = (L.y != null ? Number(L.y) : 0.5) * h;
+              const _cc = _cardCenterMap.get(entry.idx);
+              let x = (_cc ? _cc.cx : (L.x != null ? Number(L.x) : 0.5)) * w;
+              let y = (_cc ? _cc.cy : (L.y != null ? Number(L.y) : 0.5)) * h;
               if (!isBackdrop && type !== "connector" && type !== "callout") {
                 const _halfW = Math.min(lw * 0.5, (w - _padL - _padR) * 0.5);
                 const _halfH = Math.min(lh * 0.5, (h - _padT - _padB) * 0.5);
@@ -736,7 +1100,25 @@
               const _prevLockClr = Boolean(window.__execLockLayerColor);
               if (L.lockColor || (entry.ov && entry.ov.color)) window.__execLockLayerColor = true;
               ctx.save();
-              if (lOp < 0.999) ctx.globalAlpha *= lOp;
+              // Optional scene-level 2D virtual camera pan/zoom (moves collage layers smoothly together!)
+              const _camCfg = (params && params.camera && typeof params.camera === "object") ? params.camera : null;
+              if (_camCfg && !isBackdrop) {
+                const _camP = ease.outCubic(clamp01(t / Math.max(0.1, dur)));
+                const _fZ = _camCfg.fromZ != null ? Number(_camCfg.fromZ) : 1;
+                const _tZ = _camCfg.toZ != null ? Number(_camCfg.toZ) : _fZ;
+                const _cz = _fZ + (_tZ - _fZ) * _camP;
+                const _fX = _camCfg.fromX != null ? Number(_camCfg.fromX) : 0.5;
+                const _tX = _camCfg.toX != null ? Number(_camCfg.toX) : _fX;
+                const _cxN = _fX + (_tX - _fX) * _camP;
+                const _fY = _camCfg.fromY != null ? Number(_camCfg.fromY) : 0.5;
+                const _tY = _camCfg.toY != null ? Number(_camCfg.toY) : _fY;
+                const _cyN = _fY + (_tY - _fY) * _camP;
+                ctx.translate(w * 0.5, h * 0.5);
+                if (Number.isFinite(_cz) && _cz > 0.2 && _cz < 4) ctx.scale(_cz, _cz);
+                ctx.translate(-_cxN * w, -_cyN * h);
+              }
+              const _effOp = lOp * _exitFade;
+              if (_effOp < 0.999) ctx.globalAlpha *= _effOp;
               if (!isBackdrop && (Math.abs(lScale - 1) > 0.001 || Math.abs(lRot) > 0.001)) {
                 ctx.translate(x, y);
                 if (lRot) ctx.rotate(lRot);
@@ -748,22 +1130,33 @@
               else if (type === "card" || type === "glass") {
                 const isAct = L.active === true || (Number.isFinite(L.activeAt) && t >= L.activeAt && (L.activeEnd == null || t <= L.activeEnd));
                 glass(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, Object.assign({}, L, { progress: p, active: isAct }), pal);
-              } else if (type === "kicker") text.kicker(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              } else if (type === "kicker") text.kicker(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, (_cc && _cc.maxW ? _cc.maxW * w : (lw || w)), p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
               else if (type === "headline" || type === "title") text.headline(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
               else if (type === "subtitle" || type === "sub") text.subtitle(ctx, (L.text ?? L.subtitle ?? L.sub ?? L.label ?? L.value ?? ""), x, y, lw || w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
-              else if (type === "badge") text.badge(ctx, (L.text ?? L.label ?? L.title ?? L.value ?? ""), x, y, w, p, Object.assign({}, L, { _ref: Math.min(w, h) }), pal);
+              else if (type === "badge") {
+                const _bMaxW = (_cc && _cc.maxW) ? (_cc.maxW * w) : (lw ? Math.min(lw, w * 0.90) : w * 0.90);
+                text.badge(ctx, (L.text ?? L.label ?? L.title ?? L.value ?? ""), x, y, _bMaxW, p, Object.assign({}, L, { _ref: Math.min(w, h), _maxW: _bMaxW }), pal);
+              }
               else if (type === "counter") viz.counter(ctx, x, y, lw, p, L, pal);
               else if (type === "ring" || type === "gauge") viz.ring(ctx, x, y, (L.r != null ? Number(L.r) : 0.14) * Math.min(w, h), p, L, pal);
               else if (type === "bars") viz.bars(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, L, pal);
-              else if (type === "timeline") viz.timeline(ctx, x - lw * 0.5, y, lw, p, L, pal);
+              else if (type === "timeline") viz.timeline(ctx, x - lw * 0.5, y, lw, p, Object.assign({}, L, { _t: t, _dur: dur, _pItems: (params && Array.isArray(params.items)) ? params.items : null }), pal);
               else if (type === "pulse") viz.pulse(ctx, x, y, (L.r != null ? Number(L.r) : 0.08) * Math.min(w, h), t, L, pal);
-              else if (type === "callout") text.callout(ctx, x, y, (L.x2 != null ? Number(L.x2) : 0.65) * w, (L.y2 != null ? Number(L.y2) : 0.35) * h, L.text || "", w, p, L, pal);
+              else if (type === "callout") text.callout(ctx, x, y, (L.x2 != null ? Number(L.x2) : 0.65) * w, (L.y2 != null ? Number(L.y2) : 0.35) * h, L.text || "", w, p, Object.assign({}, L, { _ref: Math.min(w, h), _maxW: (_cc && _cc.maxW) ? (_cc.maxW * w) : (lw || w * 0.36) }), pal);
               else if (type === "lowerthird") text.lowerThird(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, p, Object.assign({}, L, { _pTitle: (params && params.title) || "", _pSub: (params && params.subtitle) || "" }), pal);
               else if (type === "meshbg") cine.fx.meshBg(ctx, w, h, t, L, pal);
+              else if (type === "gridbg") _drawGridBg(ctx, w, h, L, pal);
+              else if (type === "highlighter") _drawHighlighter(ctx, x, y, lw, lh, p, L);
+              else if (type === "sketcharc" || type === "markerarc" || type === "underline") _drawSketchArc(ctx, x, y, lw, lh, p, Object.assign({}, L, type === "underline" ? { style: "underline" } : {}), pal);
               else if (type === "kinetic") cine.kineticText(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, lw || w * 0.88, p, Object.assign({ size: Math.min(w, h) * 0.088 }, L), pal);
               else if (type === "media" || type === "image" || type === "png") {
                 const _img = L.brollIndex != null ? _assetsApi.get(L.brollIndex) : null;
-                cine.mediaSlot(ctx, _img, x, y, lw, lh, t, p, L, pal);
+                const _hasGridBg = Array.isArray(layers) && layers.some((_ly) => _ly && String(_ly.type || "").toLowerCase() === "gridbg");
+                const _isOverscan = Boolean(L.overscan) || lw > w * 1.001 || lh > h * 1.001;
+                const _mediaOpts = Object.assign({}, L);
+                if (_mediaOpts.rimGlow == null && _hasGridBg && Boolean(L.cutout)) _mediaOpts.rimGlow = false;
+                if (_mediaOpts.fit == null && _isOverscan) _mediaOpts.fit = "contain";
+                cine.mediaSlot(ctx, _img, x, y, lw, lh, t, p, _mediaOpts, pal);
               } else if (type === "connector") cine.connector(ctx, x, y, (L.x2 != null ? Number(L.x2) : 0.75) * w, (L.y2 != null ? Number(L.y2) : 0.5) * h, p, L, pal);
               else if (type === "lightsweep") cine.fx.lightSweep(ctx, w, h, p, L.color || pal.anim, L.strength);
               else if (type === "bokeh") cine.fx.bokeh(ctx, w, h, t, L.count, L.color);
@@ -905,7 +1298,7 @@
                 ctx.shadowColor = opts.glowColor || c.anim;
                 ctx.shadowBlur = Math.round((1 - Math.abs(ep - 0.82) / 0.18) * 18);
               }
-              drawTextLine(ctx, str, 0, 0, maxW, fs, weight, color, align);
+              drawTextWords(ctx, str, 0, 0, maxW, fs, weight, color, align, p, opts);
               ctx.restore();
             },
 
@@ -960,7 +1353,7 @@
               if (img) {
                 const iw = img.naturalWidth || img.width || mw;
                 const ih = img.naturalHeight || img.height || mh;
-                const fit = opts.fit === "contain" || isCutout
+                const fit = opts.fit === "contain" || isCutout || Boolean(opts.overscan)
                   ? Math.min(mw / Math.max(1, iw), mh / Math.max(1, ih))
                   : Math.max(mw / Math.max(1, iw), mh / Math.max(1, ih));
                 const dw = iw * fit;
@@ -975,7 +1368,11 @@
                 ctx.strokeStyle = rgba(opts.accent || c.anim, 0.65);
                 ctx.lineWidth = 2;
                 ctx.stroke();
-                const lbl = opts.brollIndex ? `ASSET #${opts.brollIndex}` : (opts.label || "MEDIA");
+                const _arTag = opts.aspectRatio ? String(opts.aspectRatio).trim() : "";
+                const _fmtTag = isCutout ? "PNG" : (opts.mediaType ? String(opts.mediaType).toUpperCase() : "");
+                const _metaTag = [_arTag, _fmtTag].filter(Boolean).join(" ");
+                const _baseLbl = opts.brollIndex ? `#${opts.brollIndex}` : (opts.label || "MEDIA");
+                const lbl = _metaTag ? `${_baseLbl} · ${_metaTag}` : (opts.brollIndex ? `ASSET #${opts.brollIndex}` : (opts.label || "MEDIA"));
                 drawTextLine(ctx, lbl, 0, 0, mw * 0.84, Math.max(13, Math.min(mw, mh) * 0.11), 800, opts.accent || c.anim, "center");
               }
 
@@ -2253,30 +2650,80 @@
           }
           if (btn) btn.textContent = _peekOn ? "⤢ Full" : "👁 Peek";
         });
+        function _extractJsonPayload(rawText) {
+          let s = String(rawText || "").trim();
+          // Strip markdown code fence if present anywhere around the JSON block
+          const fenceMatch = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+          if (fenceMatch && fenceMatch[1]) s = fenceMatch[1].trim();
+          try { return JSON.parse(s); } catch {}
+          // Fallback: slice outermost { ... } or [ ... ] if model added intro/outro text
+          const iObj = s.indexOf("{"), jObj = s.lastIndexOf("}");
+          const iArr = s.indexOf("["), jArr = s.lastIndexOf("]");
+          const useArr = iArr >= 0 && jArr > iArr && (iObj < 0 || iArr < iObj);
+          if (useArr) return JSON.parse(s.slice(iArr, jArr + 1));
+          if (iObj >= 0 && jObj > iObj) return JSON.parse(s.slice(iObj, jObj + 1));
+          throw new Error("Valid JSON object nahi mila");
+        }
         function _applyReplacedGfxJson(rawText) {
           const it = getSelectedItem();
           if (!it) return false;
-          let clean = String(rawText || "").trim();
-          clean = clean.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-          let obj = JSON.parse(clean);
+          let obj = _extractJsonPayload(rawText);
           if (obj && Array.isArray(obj.dynamicGfx) && obj.dynamicGfx.length) obj = obj.dynamicGfx[0];
           else if (Array.isArray(obj) && obj.length) obj = obj[0];
           if (!obj || typeof obj !== "object") throw new Error("Invalid dynamicGfx JSON object");
           const idx = dyn.gfxList.findIndex((g) => g.id === it.id);
           if (idx === -1) return false;
-          const merged = Object.assign({}, it, obj, {
+          const hasNewLayers = Array.isArray(obj.layers) && obj.layers.length > 0;
+          const hasNewCanvas = typeof obj.customCanvasJs === "string" && obj.customCanvasJs.trim().length > 0;
+          const nextRaw = {
             id: it.id,
-            start: obj.start != null ? Number(obj.start) : it.start,
-            end: obj.end != null ? Number(obj.end) : it.end,
-          });
+            name: obj.name || obj.title || (obj.params && (obj.params.title || obj.params.heading)) || it.name,
+            start: obj.start != null && Number.isFinite(Number(obj.start)) ? Number(obj.start) : it.start,
+            end: obj.end != null && Number.isFinite(Number(obj.end)) ? Number(obj.end) : it.end,
+            isFullScreen: obj.isFullScreen != null ? Boolean(obj.isFullScreen) : (obj.transparentBg === true ? false : it.isFullScreen),
+            transparentBg: obj.transparentBg != null ? Boolean(obj.transparentBg) : (obj.isFullScreen === true ? false : it.transparentBg),
+            zIndex: obj.zIndex != null ? Number(obj.zIndex) : it.zIndex,
+            opacity: obj.opacity != null ? Number(obj.opacity) : 1,
+            scale: obj.scale != null ? Number(obj.scale) : 1,
+            x: obj.x != null ? Number(obj.x) : it.x,
+            y: obj.y != null ? Number(obj.y) : it.y,
+            params: (obj.params && typeof obj.params === "object") ? Object.assign({}, obj.params) : {},
+            assets: Array.isArray(obj.assets) ? obj.assets : [],
+            // Clear stale renderer branch so layers[] never shadows a new customCanvasJs (or vice versa)
+            layers: hasNewLayers ? obj.layers : (hasNewCanvas ? null : it.layers),
+            customCanvasJs: hasNewCanvas ? obj.customCanvasJs : (hasNewLayers ? "" : it.customCanvasJs),
+          };
+          if (obj.technique && !hasNewLayers && !hasNewCanvas) nextRaw.technique = obj.technique;
+          const merged = (typeof normalizeItem === "function") ? normalizeItem(nextRaw, idx) : nextRaw;
+          merged.id = it.id;
+          merged._origStart = merged.start;
+          merged._origEnd = merged.end;
           dyn.gfxList[idx] = merged;
           dyn.compiled.delete(it.id);
           delete dyn.overrides[it.id];
           window.__execSelectedLayer = null;
+          // Sync mirrored timeline popup marker so bar timing & label update immediately
+          if (typeof state !== "undefined" && Array.isArray(state.popupCues)) {
+            const pCue = state.popupCues.find((p) => p && p.isDynamicGfx && p.dynamicGfxId === it.id);
+            if (pCue) {
+              pCue.start = merged.start;
+              pCue.end = merged.end;
+              pCue.title = merged.name;
+              pCue.text = merged.name;
+            }
+          }
           saveDynState();
           populateInspector();
           _renderLayerEditorUI();
-          _refreshDynPreview(merged.start + 0.5);
+          // Force preview onto the replaced graphic if playhead is currently outside its span
+          const _pvT = Math.min(Math.max(merged.start, merged.start + 0.4), merged.end - 0.05);
+          const _fn = (typeof renderOverlayAt === "function") ? renderOverlayAt : window.renderOverlayAt;
+          const _vid = (typeof mainVideo !== "undefined" && mainVideo) ? mainVideo : window._mainVideoEl;
+          if (_vid && (_vid.currentTime < merged.start || _vid.currentTime > merged.end)) {
+            try { _vid.currentTime = _pvT; } catch {}
+          }
+          if (typeof _fn === "function") _fn(_pvT);
+          else _refreshDynPreview(_pvT);
           return true;
         }
         wire("dynApplyReplaceJsonBtn", "click", () => {
