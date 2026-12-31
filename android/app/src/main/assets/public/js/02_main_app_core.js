@@ -975,7 +975,10 @@ ${styleCnt > 1 ? `{
             if (cue && typeof resolveMediaForCue === "function") f = resolveMediaForCue(cue);
             if (!f && idxNum >= 1 && idxNum <= list.length) f = list[idxNum - 1];
             if (!f) return null;
-            return f.bitmap || f.img || null;
+            if (f.bitmap) return f.bitmap;
+            const imgRef = f.imgEl || f.img || null;
+            if (imgRef && imgRef.complete && (imgRef.naturalWidth || 0) > 0) return imgRef;
+            return null;
           } catch {
             return null;
           }
@@ -1808,9 +1811,66 @@ ${styleCnt > 1 ? `{
 
         applyRecipeBtn.addEventListener("click", async () => {
           try {
-            const match = recipeInput.value.trim().match(/\{[\s\S]*\}/);
-            if (!match) throw new Error("No JSON object found");
-            const rawData = JSON.parse(match[0]);
+            const _safeParseRecipeJson = (rawTxt) => {
+              let s = String(rawTxt || "").replace(/^\uFEFF/, "").replace(/[\u200B-\u200D\u2060]/g, "");
+              s = s.replace(/```(?:json|JSON)?\s*/g, "").replace(/```/g, "").trim();
+              const fIdx = s.indexOf("{");
+              if (fIdx < 0) throw new Error("No JSON object found");
+              s = s.slice(fIdx);
+              const lIdx = s.lastIndexOf("}");
+              if (lIdx > 0) s = s.slice(0, lIdx + 1);
+              try { return JSON.parse(s); } catch {}
+              // Auto-heal common AI JSON errors (string-aware so https:// URLs stay untouched)
+              let out = "", inStr = false, esc = false;
+              for (let i = 0; i < s.length; i++) {
+                const ch = s[i];
+                const nx = s[i + 1];
+                if (inStr) {
+                  if (esc) { out += ch; esc = false; continue; }
+                  if (ch === "\\") { out += ch; esc = true; continue; }
+                  if (ch === "\"" || ch === "\u201C" || ch === "\u201D") { out += "\""; inStr = false; continue; }
+                  if (ch === "\n") { out += "\\n"; continue; }
+                  if (ch === "\r") { continue; }
+                  if (ch === "\t") { out += "\\t"; continue; }
+                  out += ch;
+                } else {
+                  if (ch === "/" && nx === "/") { while (i < s.length && s[i] !== "\n") i++; continue; }
+                  if (ch === "/" && nx === "*") { i += 2; while (i < s.length - 1 && !(s[i] === "*" && s[i + 1] === "/")) i++; i++; continue; }
+                  if (ch === "\u201C" || ch === "\u201D") { out += "\""; inStr = true; continue; }
+                  if (ch === "\u2018" || ch === "\u2019") { out += "'"; continue; }
+                  if (ch === "\"") { out += ch; inStr = true; continue; }
+                  out += ch;
+                }
+              }
+              // Remove trailing commas before } or ]
+              out = out.replace(/,\s*([}\]])/g, "$1");
+              // Fix missing commas between adjacent objects/arrays or value->key pairs
+              out = out.replace(/\}\s*\{/g, "},{");
+              out = out.replace(/\]\s*\[/g, "],[");
+              out = out.replace(/([\]}0-9"eElL])\s*(\n\s*"[^"\\\n]+"\s*:)/g, "$1,$2");
+              try { return JSON.parse(out); } catch {}
+              // Balance unclosed brackets/braces if truncated at EOF
+              const stack = [];
+              inStr = false; esc = false;
+              for (let i = 0; i < out.length; i++) {
+                const ch = out[i];
+                if (inStr) {
+                  if (esc) { esc = false; continue; }
+                  if (ch === "\\") { esc = true; continue; }
+                  if (ch === "\"") inStr = false;
+                } else {
+                  if (ch === "\"") inStr = true;
+                  else if (ch === "{") stack.push("}");
+                  else if (ch === "[") stack.push("]");
+                  else if ((ch === "}" || ch === "]") && stack.length && stack[stack.length - 1] === ch) stack.pop();
+                }
+              }
+              if (inStr) out += "\"";
+              out = out.replace(/,\s*([}\]])/g, "$1").replace(/,\s*$/, "");
+              while (stack.length) out += stack.pop();
+              return JSON.parse(out);
+            };
+            const rawData = _safeParseRecipeJson(recipeInput.value);
 
             const applyStyleObj = async (data) => {
               if (!data || typeof data !== "object") throw new Error("Recipe must be a JSON object");
@@ -2982,6 +3042,31 @@ ${styleCnt > 1 ? `{
                 if (em.isImage) {
                   const img = new Image();
                   const entry = { id: em.id, assignedCueId: em.assignedCueId || null, name: em.name, size: em.size || 0, url: brRes.webUrl, nativeRelPath: em.nativeRelPath, nativeUri: brRes.uri, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: Boolean(em.hasAlpha) };
+                  img.onload = () => {
+                    if (typeof createImageBitmap === "function" && !entry.bitmap) {
+                      createImageBitmap(img).then((bmp) => {
+                        const maxDim = 1280;
+                        if (Math.max(bmp.width, bmp.height) > maxDim) {
+                          const sc = maxDim / Math.max(bmp.width, bmp.height);
+                          const c = document.createElement("canvas");
+                          c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+                          c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+                          bmp.close();
+                          createImageBitmap(c).then((sb) => {
+                            entry.bitmap = sb;
+                            try { renderOverlayAt(mainVideo.currentTime || 0); } catch {}
+                          }).catch(() => {});
+                        } else {
+                          entry.bitmap = bmp;
+                          try { renderOverlayAt(mainVideo.currentTime || 0); } catch {}
+                        }
+                      }).catch(() => {
+                        try { renderOverlayAt(mainVideo.currentTime || 0); } catch {}
+                      });
+                    } else {
+                      try { renderOverlayAt(mainVideo.currentTime || 0); } catch {}
+                    }
+                  };
                   img.src = brRes.webUrl;
                   state.brollFiles.push(entry);
                 } else {
@@ -6004,12 +6089,12 @@ ${styleCnt > 1 ? `{
             tabBar.style.cssText = "display:flex;gap:6px;margin:6px 0 8px;padding:4px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);position:sticky;top:0;z-index:5;";
             rowsEl.parentNode.insertBefore(tabBar, rowsEl);
           }
+          const _lottieSlotList = (window.LottieEngine && typeof window.LottieEngine.getSlots === "function") ? window.LottieEngine.getSlots() : [];
           if (tabBar) {
             const mkTab = (id, label, cnt) => {
               const active = window._matActiveTab === id;
               return `<button type="button" data-mat-tab="${id}" style="flex:1;min-width:0;height:32px;border-radius:7px;border:1px solid ${active ? "rgba(124,92,255,0.65)" : "transparent"};background:${active ? "rgba(124,92,255,0.22)" : "transparent"};color:${active ? "#fff" : "rgba(255,255,255,0.72)"};font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;">${label} (${cnt})</button>`;
             };
-            const _lottieSlotList = (window.LottieEngine && typeof window.LottieEngine.getSlots === "function") ? window.LottieEngine.getSlots() : [];
             tabBar.innerHTML = mkTab("visuals", "🎬 Visuals", visCount) + mkTab("music", "🎵 Music", musicList.length) + mkTab("sfx", "🔊 SFX", sSlots.length) + mkTab("lottie", "✨ Lottie", _lottieSlotList.length);
             tabBar.querySelectorAll("[data-mat-tab]").forEach((btn) => {
               btn.onclick = () => {
@@ -6050,7 +6135,7 @@ ${styleCnt > 1 ? `{
                 const parsed = JSON.parse(await f.text());
                 const customId = f.name.replace(/\.json$/i, "").replace(/[^a-z0-9_-]/gi, "_").slice(0, 28) || ("lottie_" + Date.now());
                 if (window.LottieEngine && typeof window.LottieEngine.addJson === "function") {
-                  window.LottieEngine.addJson(customId, parsed);
+                  window.LottieEngine.addJson(f.name.replace(/\.json$/i, ""), parsed, customId);
                   if (typeof window.LottieEngine.ingestSlots === "function") {
                     window.LottieEngine.ingestSlots([{ id: customId, name: f.name.replace(/\.json$/i, ""), purpose: "Custom uploaded Lottie", color: "#2dd4bf" }], true);
                   }
@@ -6122,7 +6207,7 @@ ${styleCnt > 1 ? `{
                 try {
                   const parsed = JSON.parse(await f.text());
                   if (window.LottieEngine && typeof window.LottieEngine.addJson === "function") {
-                    window.LottieEngine.addJson(slot.id, parsed);
+                    window.LottieEngine.addJson(slot.name || slot.id, parsed, slot.id);
                   }
                   showToast(`${slot.id} uploaded ✓`);
                   if (typeof renderOverlayAt === "function" && mainVideo) renderOverlayAt(mainVideo.currentTime || 0);
@@ -13011,7 +13096,7 @@ ${styleCnt > 1 ? `{
                     path: ip,
                     layout: bc.layout || "fullscreen",
                     transition: bc.transition || "fade",
-                    motion: bc.motion || "zoom-in",
+                    motion: (() => { const _m = String(bc.motion || "").trim().toLowerCase(); if (_m && _m !== "none" && _m !== "static") return _m; if (bc.mediaType === "png" || bc.cutout) return "none"; const _cyc = ["zoom-in", "pan-left", "zoom-out", "pan-right"]; return _cyc[brollImgsList.length % _cyc.length]; })(),
                     opacity: bc.opacity != null ? Number(bc.opacity) : 1,
                     scale: Number(bc.overlayScale || 1),
                     xPct: typeof bc.xPct === "number" ? bc.xPct : 0.5,
@@ -13304,6 +13389,7 @@ ${styleCnt > 1 ? `{
                       path: bp,
                       layout: bc.layout || "fullscreen",
                       transition: bc.transition || "fade",
+                      motion: (() => { const _m = String(bc.motion || "").trim().toLowerCase(); if (_m && _m !== "none" && _m !== "static") return _m; const _cyc = ["zoom-in", "pan-left", "zoom-out", "pan-right"]; return _cyc[brollVidsList.length % _cyc.length]; })(),
                       opacity: bc.opacity != null ? Number(bc.opacity) : 1,
                       scale: Number(bc.overlayScale || 1),
                       fit: bc.fit || "cover",
@@ -13407,11 +13493,13 @@ ${styleCnt > 1 ? `{
                     const tSec = (ev && typeof ev.midSrcT === "number") ? ev.midSrcT : 0;
                     try {
                       if (state.abortFlag) {
+                        _liveSentHash = "";
                         await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=empty`, { method: "POST" });
                         return;
                       }
                       const hasContent = _renderOvCanvasAt(tSec);
                       if (!hasContent) {
+                        _liveSentHash = "";
                         await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=empty`, { method: "POST" });
                         return;
                       }
@@ -13428,6 +13516,7 @@ ${styleCnt > 1 ? `{
                       });
                       if (resp && resp.ok) _liveSentHash = sig;
                     } catch {
+                      _liveSentHash = "";
                       try { await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=empty`, { method: "POST" }); } catch {}
                     }
                   });
