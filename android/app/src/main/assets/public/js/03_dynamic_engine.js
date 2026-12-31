@@ -329,6 +329,11 @@
             ctx.fillStyle = color;
             ctx.textAlign = align || "center";
             ctx.textBaseline = "middle";
+            if (window.__execTransparentSceneText) {
+              ctx.shadowColor = "rgba(0,0,0,0.68)";
+              ctx.shadowBlur = Math.max(4, fontPx * 0.22);
+              ctx.shadowOffsetY = 1.5;
+            }
             ctx.fillText(String(txt || ""), x, y, maxW);
             ctx.restore();
           }
@@ -386,7 +391,22 @@
                 : (Array.isArray(opts.values) ? opts.values
                 : (Array.isArray(opts.bars) ? opts.bars
                 : (Array.isArray(opts.series) ? opts.series : []))));
-              const items = rawItems.length ? rawItems.map((it, idx) => (it && typeof it === "object") ? it : { label: "B" + (idx + 1), value: Number(it) || 0, valText: String(it) }) : [];
+              let items = rawItems.length ? rawItems.map((it, idx) => (it && typeof it === "object") ? it : { label: "B" + (idx + 1), value: Number(it) || 0, valText: String(it) }) : [];
+              if (!items.length && typeof opts.text === "string" && opts.text.trim()) {
+                items = opts.text.split(/[|;\n]+/).map((seg, idx) => {
+                  const parts = seg.split(":").map((s) => s.trim()).filter(Boolean);
+                  if (!parts.length) return null;
+                  if (parts.length >= 3) {
+                    const num = parseFloat(parts[parts.length - 1].replace(/[^\d.-]/g, "")) || 50;
+                    return { label: parts[0], valText: parts[1], value: num };
+                  }
+                  if (parts.length === 2) {
+                    const num2 = parseFloat(parts[1].replace(/[^\d.-]/g, ""));
+                    return Number.isFinite(num2) ? { label: parts[0], valText: parts[1], value: num2 } : { label: parts[0], valText: parts[1], value: Math.max(20, 90 - idx * 20) };
+                  }
+                  return { label: parts[0], valText: "", value: Math.max(20, 90 - idx * 20) };
+                }).filter(Boolean);
+              }
               if (!items.length) return;
               const maxV = Math.max(1, ...items.map((it) => Number(it.value || it.v || 0)));
               const gap = bw * 0.06;
@@ -419,9 +439,16 @@
                 : (Array.isArray(opts.milestones) ? opts.milestones
                 : (Array.isArray(opts.stages) ? opts.stages
                 : (Array.isArray(opts.labels) ? opts.labels : []))))));
-              const steps = rawSteps.length
+              let steps = rawSteps.length
                 ? rawSteps.map((st, idx) => (st && typeof st === "object") ? { label: String(st.label || st.title || st.name || st.text || st.year || ("Step " + (idx + 1))) } : { label: String(st) })
-                : [{ label: "Step 1" }, { label: "Step 2" }, { label: "Step 3" }];
+                : [];
+              if (!steps.length && typeof opts.text === "string" && opts.text.trim()) {
+                steps = opts.text.split(/[|;\n]+/).map((seg) => seg.trim()).filter(Boolean).map((seg) => {
+                  const parts = seg.split(":").map((s) => s.trim()).filter(Boolean);
+                  return { label: parts.length >= 2 ? `${parts[0]} · ${parts.slice(1).join(" ")}` : parts[0] };
+                });
+              }
+              if (!steps.length) steps = [{ label: "Step 1" }, { label: "Step 2" }, { label: "Step 3" }];
               const prog = ease.outCubic(p);
               ctx.save();
               ctx.lineWidth = Math.max(2, tw * 0.008);
@@ -672,25 +699,35 @@
               const p = beat(t, delay, Math.max(0.05, lDur), L.ease || "outCubic");
               if (p <= 0.001 && type !== "bg" && type !== "meshbg" && type !== "grain") continue;
               const isBackdrop = (type === "bg" || type === "meshbg" || type === "bokeh" || type === "grain" || type === "lightsweep");
-              let _rawW = L.w != null ? Number(L.w) : 0.4;
-              let _rawH = L.h != null ? Number(L.h) : 0.28;
+              let _rawW = L.w != null ? Number(L.w) : (type === "badge" ? 0.22 : (type === "kicker" || type === "headline" || type === "title" || type === "subtitle" || type === "sub" || type === "kinetic" ? 0.52 : 0.4));
+              const _defH = (type === "kicker") ? 0.06
+                : (type === "badge" || type === "subtitle" || type === "sub") ? 0.08
+                : (type === "headline" || type === "title" || type === "kinetic" || type === "counter") ? 0.12
+                : (type === "timeline") ? 0.16
+                : 0.28;
+              let _rawH = L.h != null ? Number(L.h) : _defH;
               if ((type === "card" || type === "glass") && _siblingCardSet.has(entry.idx)) {
                 const _hasManualW = Boolean(entry.ov && entry.ov.w != null);
                 const _hasManualH = Boolean(entry.ov && entry.ov.h != null);
                 if (!_hasManualW) _rawW = _eqCardW;
                 if (!_hasManualH) _rawH = _eqCardH;
               }
-              let lw = (isBackdrop ? _rawW : Math.min(0.92, Math.max(0.04, _rawW))) * w;
-              let lh = (isBackdrop ? _rawH : Math.min(0.92, Math.max(0.04, _rawH))) * h;
+              const _isPortraitSafe = h > w * 1.05;
+              const _padL = _isPortraitSafe ? w * 0.08 : w * 0.04;
+              const _padR = _isPortraitSafe ? w * 0.14 : w * 0.04;
+              const _padT = _isPortraitSafe ? h * 0.12 : h * 0.04;
+              const _padB = _isPortraitSafe ? h * 0.24 : h * 0.04;
+              const _maxSafeWFrac = _isPortraitSafe ? 0.78 : 0.92;
+              const _maxSafeHFrac = _isPortraitSafe ? 0.64 : 0.92;
+              let lw = (isBackdrop ? _rawW : Math.min(_maxSafeWFrac, Math.max(0.04, _rawW))) * w;
+              let lh = (isBackdrop ? _rawH : Math.min(_maxSafeHFrac, Math.max(0.04, _rawH))) * h;
               let x = (L.x != null ? Number(L.x) : 0.5) * w;
               let y = (L.y != null ? Number(L.y) : 0.5) * h;
               if (!isBackdrop && type !== "connector" && type !== "callout") {
-                const _padX = w * 0.04;
-                const _padY = h * 0.04;
-                const _halfW = Math.min(lw * 0.5, (w - _padX * 2) * 0.5);
-                const _halfH = Math.min(lh * 0.5, (h - _padY * 2) * 0.5);
-                x = Math.max(_padX + _halfW, Math.min(w - _padX - _halfW, x));
-                y = Math.max(_padY + _halfH, Math.min(h - _padY - _halfH, y));
+                const _halfW = Math.min(lw * 0.5, (w - _padL - _padR) * 0.5);
+                const _halfH = Math.min(lh * 0.5, (h - _padT - _padB) * 0.5);
+                x = Math.max(_padL + _halfW, Math.min(w - _padR - _halfW, x));
+                y = Math.max(_padT + _halfH, Math.min(h - _padB - _halfH, y));
               }
               const lScale = L.scale != null ? Number(L.scale) : 1;
               const lRot = L.rot != null ? (Number(L.rot) * Math.PI / 180) : 0;
@@ -1390,6 +1427,7 @@
                 showSel: Boolean(!window.__isExporting && window.__execLayerEditorOpen),
                 recordHits: Boolean(!window.__isExporting),
               };
+              window.__execTransparentSceneText = !isFullFrameItem(item);
               const _hasAdded = Boolean(ov && Array.isArray(ov.addedLayers) && ov.addedLayers.length);
               if ((_layers && _layers.length) || _hasAdded) {
                 if (_layers && _layers.length) {
@@ -1413,6 +1451,7 @@
               console.warn("DynamicEngine render error:", item.id, err);
               renderFallback(ctx, vw, vh, effParams);
             } finally {
+              window.__execTransparentSceneText = false;
               ctx.fillText = origFillText;
               ctx.fillRect = origFillRect;
               ctx.stroke = origStroke;
