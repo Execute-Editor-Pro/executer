@@ -800,11 +800,225 @@
           }
 
           // 2D Editorial Collage primitives: gridbg (graph paper), highlighter (marker sweep), sketcharc (curved arc/underline/circle)
+          function _hexLum255(hx) {
+            const s = String(hx || "").trim().replace(/^#/, "");
+            const full = s.length === 3 ? s[0]+s[0]+s[1]+s[1]+s[2]+s[2] : s;
+            if (!/^[0-9a-f]{6}$/i.test(full)) return 40;
+            const r = parseInt(full.slice(0,2), 16), g = parseInt(full.slice(2,4), 16), b = parseInt(full.slice(4,6), 16);
+            return 0.299 * r + 0.587 * g + 0.114 * b;
+          }
+          function _wrapArticleLines(ctx, text, maxW) {
+            const words = String(text || "").split(/\s+/).filter(Boolean);
+            const lines = [];
+            let cur = "";
+            for (let i = 0; i < words.length; i++) {
+              const cand = cur ? (cur + " " + words[i]) : words[i];
+              if (cur && ctx.measureText(cand).width > maxW) {
+                lines.push(cur);
+                cur = words[i];
+              } else {
+                cur = cand;
+              }
+            }
+            if (cur) lines.push(cur);
+            return lines;
+          }
+          function _drawArticleCard(ctx, x, y, lw, lh, t, p, opts, pal) {
+            opts = opts || {};
+            const _ep = ease.outCubic(clamp01(p));
+            if (_ep <= 0.005) return;
+            const _pages = Array.isArray(opts.pages) && opts.pages.length >= 2 ? opts.pages : null;
+            const _paper = opts.paperColor || opts.bgColor || "#fbfaf7";
+            const _isDarkPaper = _hexLum255(_paper) < 135;
+            const _ink = opts.color || opts.textColor || (_isDarkPaper ? "#f8fafc" : "#111827");
+            const _muted = _isDarkPaper ? "rgba(248,250,252,0.52)" : "rgba(17,24,39,0.55)";
+            const _rule = _isDarkPaper ? "rgba(248,250,252,0.16)" : "rgba(17,24,39,0.15)";
+            const _hlCol = opts.highlightColor || opts.markerColor || "#fde047";
+            const _hlInk = _hexLum255(_hlCol) > 140 ? "#0f172a" : "#f8fafc";
+            const _hlText = String(opts.highlight || opts.highlightText || "").trim();
+            const _pad = Math.max(18, Math.min(lw, lh) * 0.085);
+            const _rad = Math.min(14, Math.min(lw, lh) * 0.04);
+            const _cw = Math.max(160, lw);
+            const _ch = Math.max(110, lh);
+
+            if (_pages) {
+              // Mode 2: Multi-paper match-cut flip with ONE locked highlighted keyword dead-center
+              const _flipDur = Math.max(0.22, Number(opts.flipDur || 0.55));
+              const _localT = Math.max(0, t - Number(opts.delay != null ? opts.delay : (opts.tIn || 0)));
+              const _pageIdx = Math.floor(_localT / _flipDur) % _pages.length;
+              const _pageLocal = (_localT % _flipDur) / _flipDur;
+              const _pg = _pages[_pageIdx] || {};
+              const _tilts = [-0.056, 0.046, -0.036, 0.060, -0.044, 0.038];
+              const _tilt = _tilts[_pageIdx % _tilts.length];
+              const _snap = 0.965 + 0.035 * ease.outCubic(Math.min(1, _pageLocal * 3.8));
+              const _kw = String(_pg.highlight || _hlText || _pg.title || "KEY FACT").trim();
+
+              ctx.save();
+              ctx.translate(x, y);
+              ctx.globalAlpha *= _ep;
+
+              // Flipping paper card behind locked focal word
+              ctx.save();
+              ctx.rotate(_tilt);
+              ctx.scale(_snap, _snap);
+              ctx.shadowColor = "rgba(0,0,0,0.28)";
+              ctx.shadowBlur = 14;
+              ctx.shadowOffsetY = 8;
+              rr(ctx, -_cw * 0.5, -_ch * 0.5, _cw, _ch, _rad);
+              ctx.fillStyle = _paper;
+              ctx.fill();
+              ctx.shadowBlur = 0;
+              ctx.shadowOffsetY = 0;
+              ctx.strokeStyle = _rule;
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+
+              // Masthead & divider
+              const _src = String(_pg.source || opts.source || "RESEARCH PAPER").toUpperCase();
+              const _mSize = Math.max(10, Math.min(15, _ch * 0.048));
+              ctx.font = `700 ${_mSize}px "Inter", sans-serif`;
+              ctx.fillStyle = _muted;
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText(_src, -_cw * 0.5 + _pad, -_ch * 0.5 + _pad * 0.78);
+              const _ruleY = -_ch * 0.5 + _pad * 0.78 + _mSize + 8;
+              ctx.beginPath();
+              ctx.moveTo(-_cw * 0.5 + _pad, _ruleY);
+              ctx.lineTo(_cw * 0.5 - _pad, _ruleY);
+              ctx.strokeStyle = _rule;
+              ctx.lineWidth = 1;
+              ctx.stroke();
+
+              // Subtle context lines above & below locked focal word
+              const _bSize = Math.max(12, Math.min(19, _ch * 0.062));
+              ctx.font = `500 ${_bSize}px "Lora", Georgia, serif`;
+              ctx.fillStyle = _muted;
+              const _above = _wrapArticleLines(ctx, _pg.title || _pg.above || "", _cw - _pad * 2).slice(0, 2);
+              const _below = _wrapArticleLines(ctx, _pg.body || _pg.below || "", _cw - _pad * 2).slice(0, 2);
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              _above.forEach((ln, idx) => ctx.fillText(ln, 0, -_bSize * (2.6 - idx * 1.25)));
+              _below.forEach((ln, idx) => ctx.fillText(ln, 0, _bSize * (1.85 + idx * 1.25)));
+              ctx.restore();
+
+              // Pixel-locked focal highlighted keyword (never tilts or jumps across page flips!)
+              const _kwSize = Math.max(18, Math.min(42, _ch * 0.145));
+              ctx.font = `800 ${_kwSize}px "Playfair Display", Georgia, serif`;
+              const _kwW = Math.min(_cw * 0.84, Math.max(60, ctx.measureText(_kw).width));
+              const _kwPadX = Math.max(12, _kwSize * 0.36);
+              const _kwPadY = Math.max(7, _kwSize * 0.20);
+              ctx.save();
+              ctx.fillStyle = _hlCol;
+              ctx.globalAlpha = Math.min(1, 0.94);
+              rr(ctx, -(_kwW * 0.5 + _kwPadX), -(_kwSize * 0.5 + _kwPadY), _kwW + _kwPadX * 2, _kwSize + _kwPadY * 2, 6);
+              ctx.fill();
+              ctx.restore();
+              ctx.fillStyle = _hlInk;
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(_kw, 0, 1);
+
+              ctx.restore();
+              return;
+            }
+
+            // Mode 1: Single editorial article / book page with pixel-exact animated highlighter sweep
+            const _src = String(opts.source || opts.publication || "RESEARCH JOURNAL").toUpperCase();
+            const _date = String(opts.date || opts.tag || "").trim();
+            const _title = String(opts.title || opts.headline || "").trim();
+            const _body = String(opts.body || opts.text || "").trim();
+            const _hlProg = ease.outCubic(clamp01((p - 0.22) / 0.55));
+
+            ctx.save();
+            ctx.translate(x, y + (1 - _ep) * 20);
+            ctx.globalAlpha *= _ep;
+            ctx.shadowColor = "rgba(0,0,0,0.24)";
+            ctx.shadowBlur = 14;
+            ctx.shadowOffsetY = 8;
+            rr(ctx, -_cw * 0.5, -_ch * 0.5, _cw, _ch, _rad);
+            ctx.fillStyle = _paper;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+            ctx.strokeStyle = _rule;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            const _left = -_cw * 0.5 + _pad;
+            const _right = _cw * 0.5 - _pad;
+            const _innerW = Math.max(80, _right - _left);
+            let _cy = -_ch * 0.5 + _pad * 0.85;
+
+            // Source masthead
+            const _mSize = Math.max(10, Math.min(14, _ch * 0.044));
+            ctx.font = `700 ${_mSize}px "Inter", sans-serif`;
+            ctx.fillStyle = _muted;
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+            ctx.fillText(_src, _left, _cy);
+            if (_date) {
+              ctx.textAlign = "right";
+              ctx.fillText(_date, _right, _cy);
+            }
+            _cy += _mSize + 8;
+            ctx.beginPath();
+            ctx.moveTo(_left, _cy);
+            ctx.lineTo(_right, _cy);
+            ctx.strokeStyle = _rule;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            _cy += Math.max(10, _ch * 0.045);
+
+            // Serif headline
+            if (_title) {
+              const _tSize = Math.max(16, Math.min(30, _ch * 0.095));
+              ctx.font = `800 ${_tSize}px "Playfair Display", Georgia, serif`;
+              ctx.fillStyle = _ink;
+              ctx.textAlign = "left";
+              const _tLines = _wrapArticleLines(ctx, _title, _innerW).slice(0, 2);
+              _tLines.forEach((ln) => {
+                ctx.fillText(ln, _left, _cy);
+                _cy += _tSize * 1.22;
+              });
+              _cy += Math.max(8, _ch * 0.032);
+            }
+
+            // Body lines + pixel-exact animated highlighter sweep on matching phrase
+            if (_body) {
+              const _bSize = Math.max(13, Math.min(20, _ch * 0.062));
+              const _lh = _bSize * 1.48;
+              ctx.font = `400 ${_bSize}px "Lora", Georgia, serif`;
+              const _bLines = _wrapArticleLines(ctx, _body, _innerW);
+              const _maxLines = Math.max(1, Math.floor((_ch * 0.5 - _pad * 0.65 - _cy) / _lh));
+              const _hlLow = _hlText.toLowerCase();
+              _bLines.slice(0, _maxLines).forEach((ln) => {
+                if (_hlLow && _hlProg > 0.01) {
+                  const _idx = ln.toLowerCase().indexOf(_hlLow);
+                  if (_idx !== -1) {
+                    const _preW = ctx.measureText(ln.slice(0, _idx)).width;
+                    const _matchW = ctx.measureText(ln.slice(_idx, _idx + _hlLow.length)).width;
+                    ctx.save();
+                    ctx.fillStyle = _hlCol;
+                    ctx.globalAlpha *= 0.56;
+                    rr(ctx, _left + _preW - 4, _cy - 2, Math.max(4, (_matchW + 8) * _hlProg), _bSize + 5, 4);
+                    ctx.fill();
+                    ctx.restore();
+                  }
+                }
+                ctx.fillStyle = _ink;
+                ctx.textAlign = "left";
+                ctx.textBaseline = "top";
+                ctx.fillText(ln, _left, _cy);
+                _cy += _lh;
+              });
+            }
+            ctx.restore();
+          }
           function _drawGridBg(ctx, w, h, opts, pal) {
             opts = opts || {};
-            const _bg = opts.bgColor || opts.color || opts.colorA || "#f4f2ee";
-            const _isDark = /^#([0-5]|0[0-9a-f])/i.test(String(_bg).trim());
-            const _lineCol = opts.gridColor || (_isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.075)");
+            const _bg = opts.bgColor || opts.color || opts.colorA || (pal && (pal.bg || pal.bgColor)) || "#14213d";
+            const _isDark = _hexLum255(_bg) < 145;
+            const _lineCol = opts.gridColor || (_isDark ? "rgba(255,255,255,0.085)" : "rgba(15,23,42,0.09)");
             const _step = Math.max(18, Math.round((opts.gridSize != null ? Number(opts.gridSize) : 0.048) * Math.min(w, h)));
             ctx.save();
             ctx.fillStyle = _bg;
@@ -846,7 +1060,7 @@
             const _ep = ease.outCubic(clamp01(p));
             if (_ep <= 0.005) return;
             const _col = opts.color || "#ef4444";
-            const _style = String(opts.style || opts.shape || "arc").toLowerCase();
+            const _style = String(opts.style || opts.variant || opts.shape || "arc").toLowerCase();
             const _sw = Math.max(2, (opts.strokeWidth != null ? Number(opts.strokeWidth) : 0.0055) * Math.max(lw, lh * 2.2));
             ctx.save();
             ctx.strokeStyle = _col;
@@ -899,14 +1113,23 @@
               return tp === "card" || tp === "glass";
             });
             let _eqCardW = null, _eqCardH = null;
+            const _siblingCardSet = new Set();
             if (_cardEntries.length >= 2) {
-              const _areas = _cardEntries.map((e) => ({
+              const _metaCards = _cardEntries.map((e) => ({
                 e,
+                nx: e.data.x != null ? Number(e.data.x) : 0.5,
+                ny: e.data.y != null ? Number(e.data.y) : 0.5,
                 nw: e.data.w != null ? Number(e.data.w) : 0.4,
                 nh: e.data.h != null ? Number(e.data.h) : 0.28,
               })).map((o) => Object.assign(o, { area: o.nw * o.nh }));
-              const _minArea = Math.min(..._areas.map((o) => o.area));
-              const _siblings = _areas.filter((o) => !(o.area > _minArea * 2.2 && o.nw >= 0.72 && o.nh >= 0.42));
+              const _minArea = Math.min(..._metaCards.map((o) => o.area));
+              const _cands = _metaCards.filter((o) => !(o.area > _minArea * 2.2 && o.nw >= 0.72 && o.nh >= 0.42));
+              const _siblings = _cands.filter((a) => _cands.some((b) => {
+                if (a === b) return false;
+                const sameRow = Math.abs(a.ny - b.ny) < 0.08 && Math.abs(a.nh - b.nh) < 0.14;
+                const sameCol = Math.abs(a.nx - b.nx) < 0.08 && Math.abs(a.nw - b.nw) < 0.14;
+                return sameRow || sameCol;
+              }));
               if (_siblings.length >= 2) {
                 const _med = (arr) => {
                   const s = arr.slice().sort((a, b) => a - b);
@@ -914,18 +1137,8 @@
                 };
                 _eqCardW = Math.min(0.92, Math.max(0.12, _med(_siblings.map((o) => o.nw))));
                 _eqCardH = Math.min(0.92, Math.max(0.08, _med(_siblings.map((o) => o.nh))));
+                _siblings.forEach((o) => _siblingCardSet.add(o.e.idx));
               }
-            }
-            const _siblingCardSet = new Set();
-            if (_eqCardW != null && _eqCardH != null) {
-              const _minArea = Math.min(..._cardEntries.map((e) => (e.data.w != null ? Number(e.data.w) : 0.4) * (e.data.h != null ? Number(e.data.h) : 0.28)));
-              _cardEntries.forEach((e) => {
-                const nw = e.data.w != null ? Number(e.data.w) : 0.4;
-                const nh = e.data.h != null ? Number(e.data.h) : 0.28;
-                if (!(nw * nh > _minArea * 2.2 && nw >= 0.72 && nh >= 0.42)) {
-                  _siblingCardSet.add(e.idx);
-                }
-              });
             }
             const _TEXT_SLOT_TYPES = new Set(["callout", "kicker", "headline", "title", "subtitle", "sub", "kinetic", "badge", "counter"]);
             // Auto same-slot exit timing: prevent delayed text/callout layers from stacking on top of each other
@@ -938,15 +1151,17 @@
                 const sx = (tp0 === "callout" && L0.x2 != null) ? Number(L0.x2) : (L0.x != null ? Number(L0.x) : 0.5);
                 const sy = (tp0 === "callout" && L0.y2 != null) ? Number(L0.y2) : (L0.y != null ? Number(L0.y) : 0.5);
                 const d0 = Number(L0.delay != null ? L0.delay : (L0.tIn != null ? L0.tIn : 0));
-                return { idx: e.idx, tp: tp0, sx, sy, d: d0 };
+                const persist = Boolean(L0.persist === true || L0.keepVisible === true);
+                return { idx: e.idx, tp: tp0, sx, sy, d: d0, persist };
               });
             for (let i = 0; i < _slotMeta.length; i++) {
               const a = _slotMeta[i];
+              if (a.persist) continue;
               let nextAt = Infinity;
               for (let j = 0; j < _slotMeta.length; j++) {
                 if (i === j) continue;
                 const b = _slotMeta[j];
-                if (b.d - a.d >= 0.45 && Math.abs(b.sx - a.sx) < 0.16 && Math.abs(b.sy - a.sy) < 0.09) {
+                if (b.d - a.d >= 0.45 && Math.abs(b.sx - a.sx) < 0.10 && Math.abs(b.sy - a.sy) < 0.032) {
                   if (b.d < nextAt) nextAt = b.d;
                 }
               }
@@ -955,19 +1170,27 @@
 
             // Auto center 1 OR 2+ text layers horizontally & vertically inside enclosing glass/card with zero overlap (even same timing)
             const _cardCenterMap = new Map();
+            const _ccPort = h > w * 1.05;
+            const _ccPadL = _ccPort ? 0.08 : 0.04, _ccPadR = _ccPort ? 0.14 : 0.04;
+            const _ccPadT = _ccPort ? 0.12 : 0.04, _ccPadB = _ccPort ? 0.24 : 0.04;
+            const _ccMaxW = _ccPort ? 0.78 : 0.92, _ccMaxH = _ccPort ? 0.64 : 0.92;
             const _validCards = _cardEntries.map((ce) => {
-              const cwNorm = (ce.data.type && _siblingCardSet.has(ce.idx) && !(ce.ov && ce.ov.w != null)) ? _eqCardW : (ce.data.w != null ? Number(ce.data.w) : 0.4);
-              const chNorm = (ce.data.type && _siblingCardSet.has(ce.idx) && !(ce.ov && ce.ov.h != null)) ? _eqCardH : (ce.data.h != null ? Number(ce.data.h) : 0.28);
-              const cxNorm = ce.data.x != null ? Number(ce.data.x) : 0.5;
-              const cyNorm = ce.data.y != null ? Number(ce.data.y) : 0.5;
+              const _rawCw = (ce.data.type && _siblingCardSet.has(ce.idx) && !(ce.ov && ce.ov.w != null)) ? _eqCardW : (ce.data.w != null ? Number(ce.data.w) : 0.4);
+              const _rawCh = (ce.data.type && _siblingCardSet.has(ce.idx) && !(ce.ov && ce.ov.h != null)) ? _eqCardH : (ce.data.h != null ? Number(ce.data.h) : 0.28);
+              const cwNorm = Math.min(_ccMaxW, Math.max(0.04, _rawCw));
+              const chNorm = Math.min(_ccMaxH, Math.max(0.04, _rawCh));
+              const _hw = Math.min(cwNorm * 0.5, (1 - _ccPadL - _ccPadR) * 0.5);
+              const _hh = Math.min(chNorm * 0.5, (1 - _ccPadT - _ccPadB) * 0.5);
+              const cxNorm = Math.max(_ccPadL + _hw, Math.min(1 - _ccPadR - _hw, ce.data.x != null ? Number(ce.data.x) : 0.5));
+              const cyNorm = Math.max(_ccPadT + _hh, Math.min(1 - _ccPadB - _hh, ce.data.y != null ? Number(ce.data.y) : 0.5));
               return { ce, cx: cxNorm, cy: cyNorm, cw: cwNorm, ch: chNorm, area: cwNorm * chNorm };
             }).sort((a, b) => a.area - b.area);
             const _CARD_TXT_TYPES = new Set(["counter", "headline", "title", "subtitle", "sub", "kinetic", "kicker", "badge"]);
             const _estSlotH = (e, cardCh) => {
               const tp = String((e.data && e.data.type) || "").toLowerCase();
-              const _base = (tp === "counter" || tp === "headline" || tp === "title" || tp === "kinetic") ? 0.085
-                : (tp === "badge" ? 0.068 : (tp === "kicker" ? 0.052 : 0.056));
-              return Math.min(_base, cardCh * 0.36);
+              const _base = (tp === "counter" || tp === "headline" || tp === "title" || tp === "kinetic") ? 0.088
+                : (tp === "badge" ? 0.092 : (tp === "kicker" ? 0.054 : 0.060));
+              return Math.min(_base, cardCh * 0.38);
             };
             const _claimedByCard = new Set();
             _validCards.forEach((cardObj) => {
@@ -1025,18 +1248,23 @@
                   });
                 } else {
                   const _heights = _sorted.map((e) => _estSlotH(e, cardObj.ch));
-                  const _rawGap = Math.max(0.018, cardObj.ch * 0.065);
-                  const _maxStackH = cardObj.ch * 0.80;
+                  const _baseGap = Math.max(0.026, cardObj.ch * 0.095);
+                  const _rawGaps = _sorted.slice(0, -1).map((e, i) => {
+                    const tpA = String((e.data && e.data.type) || "").toLowerCase();
+                    const tpB = String((_sorted[i + 1].data && _sorted[i + 1].data.type) || "").toLowerCase();
+                    return _baseGap + ((tpA === "badge" || tpB === "badge") ? 0.022 : 0);
+                  });
+                  const _maxStackH = cardObj.ch * 0.86;
                   const _sumH = _heights.reduce((s, v) => s + v, 0);
-                  const _rawTotal = _sumH + _rawGap * (_sorted.length - 1);
+                  const _sumGaps = _rawGaps.reduce((s, v) => s + v, 0);
+                  const _rawTotal = _sumH + _sumGaps;
                   const _fit = _rawTotal > _maxStackH ? (_maxStackH / _rawTotal) : 1;
-                  const _gap = _rawGap * _fit;
-                  const _totalH = _sumH * _fit + _gap * (_sorted.length - 1);
+                  const _totalH = _sumH * _fit + _sumGaps * _fit;
                   let _curY = cardObj.cy - _totalH * 0.5;
                   _sorted.forEach((e, i) => {
                     const _eh = _heights[i] * _fit;
                     _cardCenterMap.set(e.idx, { cx: cardObj.cx, cy: _curY + _eh * 0.5, maxW: cardObj.cw * 0.88 });
-                    _curY += _eh + _gap;
+                    _curY += _eh + (i < _rawGaps.length ? _rawGaps[i] * _fit : 0);
                   });
                 }
               }
@@ -1107,12 +1335,18 @@
                 const _fZ = _camCfg.fromZ != null ? Number(_camCfg.fromZ) : 1;
                 const _tZ = _camCfg.toZ != null ? Number(_camCfg.toZ) : _fZ;
                 const _cz = _fZ + (_tZ - _fZ) * _camP;
-                const _fX = _camCfg.fromX != null ? Number(_camCfg.fromX) : 0.5;
-                const _tX = _camCfg.toX != null ? Number(_camCfg.toX) : _fX;
-                const _cxN = _fX + (_tX - _fX) * _camP;
-                const _fY = _camCfg.fromY != null ? Number(_camCfg.fromY) : 0.5;
-                const _tY = _camCfg.toY != null ? Number(_camCfg.toY) : _fY;
-                const _cyN = _fY + (_tY - _fY) * _camP;
+                const _rawFX = _camCfg.fromX != null ? Number(_camCfg.fromX) : 0.5;
+                const _rawTX = _camCfg.toX != null ? Number(_camCfg.toX) : _rawFX;
+                const _rawFY = _camCfg.fromY != null ? Number(_camCfg.fromY) : 0.5;
+                const _rawTY = _camCfg.toY != null ? Number(_camCfg.toY) : _rawFY;
+                const _isDeltaX = Number.isFinite(_rawFX) && Number.isFinite(_rawTX) && Math.abs(_rawFX) < 0.25 && Math.abs(_rawTX) < 0.25;
+                const _isDeltaY = Number.isFinite(_rawFY) && Number.isFinite(_rawTY) && Math.abs(_rawFY) < 0.25 && Math.abs(_rawTY) < 0.25;
+                const _fX = _isDeltaX ? (0.5 + _rawFX) : _rawFX;
+                const _tX = _isDeltaX ? (0.5 + _rawTX) : _rawTX;
+                const _fY = _isDeltaY ? (0.5 + _rawFY) : _rawFY;
+                const _tY = _isDeltaY ? (0.5 + _rawTY) : _rawTY;
+                const _cxN = Math.max(0.32, Math.min(0.68, _fX + (_tX - _fX) * _camP));
+                const _cyN = Math.max(0.32, Math.min(0.68, _fY + (_tY - _fY) * _camP));
                 ctx.translate(w * 0.5, h * 0.5);
                 if (Number.isFinite(_cz) && _cz > 0.2 && _cz < 4) ctx.scale(_cz, _cz);
                 ctx.translate(-_cxN * w, -_cyN * h);
@@ -1148,6 +1382,7 @@
               else if (type === "gridbg") _drawGridBg(ctx, w, h, L, pal);
               else if (type === "highlighter") _drawHighlighter(ctx, x, y, lw, lh, p, L);
               else if (type === "sketcharc" || type === "markerarc" || type === "underline") _drawSketchArc(ctx, x, y, lw, lh, p, Object.assign({}, L, type === "underline" ? { style: "underline" } : {}), pal);
+              else if (type === "article" || type === "newscard" || type === "bookpage") _drawArticleCard(ctx, x, y, lw, lh, t, p, L, pal);
               else if (type === "kinetic") cine.kineticText(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, lw || w * 0.88, p, Object.assign({ size: Math.min(w, h) * 0.088 }, L), pal);
               else if (type === "media" || type === "image" || type === "png") {
                 const _img = L.brollIndex != null ? _assetsApi.get(L.brollIndex) : null;
@@ -1361,19 +1596,24 @@
                 const sc = isCutout ? (0.94 + 0.06 * ep) : (1.06 - 0.06 * ep);
                 ctx.drawImage(img, -dw * 0.5 * sc, -dh * 0.5 * sc, dw * sc, dh * sc);
               } else {
-                // Clean placeholder when user hasn't uploaded the requested PNG yet
+                // Clean high-contrast placeholder when user hasn't uploaded the requested PNG yet
+                const _phLightBg = _hexLum255(c.bg) > 145;
                 rr(ctx, -mw * 0.5, -mh * 0.5, mw, mh, rad);
-                ctx.fillStyle = rgba(c.bg, 0.72);
+                ctx.fillStyle = _phLightBg ? "rgba(15,23,42,0.08)" : rgba(c.bg, 0.76);
                 ctx.fill();
-                ctx.strokeStyle = rgba(opts.accent || c.anim, 0.65);
+                ctx.save();
+                ctx.setLineDash([Math.max(5, Math.min(mw, mh) * 0.03), Math.max(4, Math.min(mw, mh) * 0.022)]);
+                ctx.strokeStyle = _phLightBg ? "rgba(15,23,42,0.48)" : rgba(opts.accent || c.anim, 0.75);
                 ctx.lineWidth = 2;
                 ctx.stroke();
+                ctx.restore();
                 const _arTag = opts.aspectRatio ? String(opts.aspectRatio).trim() : "";
                 const _fmtTag = isCutout ? "PNG" : (opts.mediaType ? String(opts.mediaType).toUpperCase() : "");
                 const _metaTag = [_arTag, _fmtTag].filter(Boolean).join(" ");
                 const _baseLbl = opts.brollIndex ? `#${opts.brollIndex}` : (opts.label || "MEDIA");
                 const lbl = _metaTag ? `${_baseLbl} · ${_metaTag}` : (opts.brollIndex ? `ASSET #${opts.brollIndex}` : (opts.label || "MEDIA"));
-                drawTextLine(ctx, lbl, 0, 0, mw * 0.84, Math.max(13, Math.min(mw, mh) * 0.11), 800, opts.accent || c.anim, "center");
+                const _phTextCol = _phLightBg ? "#0f172a" : (_hexLum255(opts.accent || c.anim) < 95 ? "#f8fafc" : (opts.accent || c.anim));
+                drawTextLine(ctx, lbl, 0, 0, mw * 0.84, Math.max(13, Math.min(mw, mh) * 0.11), 800, _phTextCol, "center");
               }
 
               // Specular sheen sweep
