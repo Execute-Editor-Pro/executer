@@ -460,9 +460,9 @@
 - **STORY-MATCHED B-ROLL EXAMPLE (FOLLOW THIS DEPTH):**
   - BAD (banned): \`"pregnant woman resting on sofa"\`
   - GOOD (required): \`"Close-up of a young Indian pregnant woman in her second trimester wearing a soft sage cotton kurta, gently resting one hand on her belly on a warm linen sofa in a sunlit Delhi bedroom, 50mm f/1.8 shallow depth of field, soft golden morning window light, warm cream & teal styleLock palette, clean negative space on top third, photorealistic editorial photography, no baked-in text, no watermarks, no black borders, no rounded frame corners"\`
-- **STRICT JSON LAYER & LOTTIE SLOT RULES (ZERO OVERLAP / ZERO LOCKED ANIM):** (1) **NO \`callout\` inside cards:** \`callout\` is ONLY a pointer-line widget with explicit \`x2\`/\`y2\`; inside cards/glass always use \`subtitle\`. (2) **\`timeline\` & \`bars\`:** prefer structured \`items[]\` (\`label\`, \`value\`, \`enterAt\`, \`color\`) or clean \`"A:B|C:D"\` (NO trailing \`:100/:65/:30\` numbers), and match \`dur\` to the spoken span (never \`dur: 0.6\` on a 20–26s scene). (3) **Compact \`badge\`:** keep side-by-side card \`badge\` text <= 14–16 chars (e.g. \`"SUBSCRIBE"\`). (4) **Sequential \`brollIndex\`:** never skip numbers across chunks. (5) **Optional \`lottieAssets[]\` (2–4 crisp icons/video):** do NOT write raw Lottie keyframe JSON — emit top-level \`"lottieAssets": [{ "id": "lottie_1", "name": "Heartbeat Pulse", "searchQuery": "minimal medical heartbeat line", "purpose": "...", "color": "#2dd4bf" }]\` and link via \`{ "type": "lottie", "lottieId": "lottie_1", "x": 0.82, "y": 0.30, "w": 0.14, "h": 0.14, "speed": 1, "loop": true, "color": "#2dd4bf" }\` so the app creates named per-slot upload buttons. (6) **Thought-complete sync & zero invented labels:** \`gfx.start\` = exact spoken trigger word (NOT leading filler like "Generally"), \`gfx.end\` = end of the ENTIRE spoken thought, and NEVER invent unmentioned milestones (e.g. do NOT add "40" if only 20s/30s/35+ are spoken). Always prefer real Offline Whisper \`[SS.SS]\` timestamps over estimated video timing.
-- **5TH ARCHETYPE — 2D EDITORIAL COLLAGE (GRID PAPER + HIGHLIGHTER + CAMERA PAN — NO 3D NEEDED!):** In addition to all 4 existing archetypes, actively create **2–3 ultra-clean 2D Editorial Collage scenes per video** (ideal for myths, research/studies, newspaper/paper proof, or comparisons!). New additive primitives (**22 total**): **\`gridbg\`** (square graph-paper background — e.g. warm cream \`#f4f2ee\` or dark subtle grid), **\`highlighter\`** (animated translucent yellow/amber marker wipe across text/study lines, \`alpha: 0.52\`), **\`sketcharc\`** (animated hand-drawn red/accent curved arc, \`style: "arc"|"underline"|"circle"\`), plus optional scene-level **\`params.camera: { fromX: 0.42, toX: 0.56, fromY: 0.5, toY: 0.5, fromZ: 1.0, toZ: 1.14 }\`** to smoothly pan & zoom the entire collage together. Combine tilted \`media\` PNG cutouts (\`rot: -6\` / \`+6\` in **DEGREES**, opposing slide-in), \`gridbg\`, \`highlighter\`, and \`sketcharc\`! **COLLAGE ASSET SLOT & EXACT RATIO CONTRACT:** For EVERY \`media\` layer in a collage/layered scene, declare a matching sequential \`broll[]\` upload slot with exact \`aspectRatio\` (**may EXCEED 16:9 or 9:16** when panning/tilting — e.g. \`21:9\` wide pan strip, \`4:3\` study screenshot, \`3:4\` tall cutout, \`1:1\` icon/object cutout), \`mediaType: "png"\`, \`cutout: true\`, and a clean **isolated transparent PNG cutout prompt** (\`"isolated flat editorial vector/photo cutout on transparent background, crisp edges, zero clutter, no baked-in text"\`). On the \`media\` layer itself, copy \`aspectRatio\`, \`cutout: true\`, \`fit: "contain"\`, \`rot\` in degrees (\`-8\`..\`+8\`), and \`rimGlow: false\` on light \`gridbg\` paper (overscan coords like \`w: 1.25–1.5\`, \`overscan: true\` are allowed for \`params.camera\` pan/zoom — images never stretch or clip!).
-- **HYBRID AI GFX MODE + HARD ANTI-CLONE CHOREOGRAPHY:** You are a senior **Creative Director & Motion Designer** — never recycle boring templates! Use **\`layers[]\`** for editable scenes (where the user may tap/drag/resize/recolor elements), **AND** upgrade **2–4 hero showstopper scenes per video** to deterministic **\`customCanvasJs\`** (\`(ctx, t, dur, w, h, params, MGKit, assets)\` — 2.5D camera pan, Bezier area curves, Liquid Glass Bento, morphing diagrams, kinetic split-mask ribbons, zero \`Math.random()\`). The classic centered \`bg + card + kicker + headline + ring\` layout is allowed **MAX 1 TIME per video**. Rotate across **4 distinct archetypes** with ZERO back-to-back repeats: **(A) Split A vs B Compare**, **(B) Transparent Over-Speaker Callout + Counter + Lottie**, **(C) Visual Proof Flow (\`media\` cutout + \`connector\` + \`timeline\`/\`bars\`)**, **(D) Kinetic Pattern-Interrupt Hook (\`kinetic\` + \`bokeh\` + \`grain\` + \`lightsweep\`)**. Keep sibling card \`w\`/\`h\` equal, keep \`kicker\` → \`headline\` gap **>= \`0.09\`**, use **max 2 simultaneous B-Roll tracks** (\`track 0\`/\`1\`), and enforce **bright-wall high contrast** (dark ink or frosted dark pill behind transparent text).
+- **STRICT JSON LAYER & LOTTIE SLOT RULES (ZERO OVERLAP / ZERO LOCKED ANIM):** (1) **NO \`callout\` inside cards:** \`callout\` is ONLY a pointer-line widget with explicit \`x2\`/\`y2\`; inside cards/glass always use \`subtitle\`. (2) **\`timeline\` & \`bars\`:** prefer structured \`items[]\` (\`label\`, \`value\`, \`enterAt\`, \`color\`) or clean \`"A:B|C:D"\` (NO trailing \`:100/:65/:30\` numbers), and match \`dur\` to the spoken span (never \`dur: 0.6\` on a 20–26s scene). (3) **Compact \`badge\`:** keep side-by-side card \`badge\` text <= 14–16 chars (e.g. \`"SUBSCRIBE"\`). (4) **Sequential \`brollIndex\`:** never skip numbers across chunks. (5) **Optional \`lottieAssets[]\` (2–4 crisp icons/video):** do NOT write raw Lottie keyframe JSON — emit top-level \`"lottieAssets": [{ "id": "lottie_1", "name": "Heartbeat Pulse", "searchQuery": "minimal medical heartbeat line", "searchUrl": "https://lottiefiles.com/free-animations/heartbeat", "downloadUrl": "", "purpose": "...", "color": "#2dd4bf" }]\` (use real searchUrl pages; only set downloadUrl when verified, never guess CDN .json URLs) and link via \`{ "type": "lottie", "lottieId": "lottie_1", "x": 0.82, "y": 0.30, "w": 0.14, "h": 0.14, "speed": 1, "loop": true, "color": "#2dd4bf" }\` so the app creates named per-slot upload buttons. (6) **Thought-complete sync & zero invented labels:** \`gfx.start\` = exact spoken trigger word (NOT leading filler like "Generally"), \`gfx.end\` = end of the ENTIRE spoken thought, and NEVER invent unmentioned milestones (e.g. do NOT add "40" if only 20s/30s/35+ are spoken). Always prefer real Offline Whisper \`[SS.SS]\` timestamps over estimated video timing.
+- **5TH ARCHETYPE — 2D EDITORIAL COLLAGE (GRID PAPER + HIGHLIGHTER + CAMERA PAN — NO 3D NEEDED!):** In addition to all 4 existing archetypes, actively create **2–3 ultra-clean 2D Editorial Collage scenes per video** (ideal for myths, research/studies, newspaper/paper proof, or comparisons!). New additive primitives (**23 total**): **\`gridbg\`** (palette-matched square graph-paper background — **DO NOT default to white/cream every time!** Follow the chapter's HSL color palette via \`params.bgColor\` / \`bgColor\` — e.g. deep slate navy, dark teal, muted sage, warm terracotta, dusty plum, charcoal, or soft cream when it fits), **\`highlighter\`** (animated translucent yellow/amber marker wipe across text/study lines, \`alpha: 0.52\`), **\`sketcharc\`** (animated hand-drawn red/accent curved arc, \`style: "arc"|"underline"|"circle"\`), **\`article\`** (aliases: \`newscard\`/\`bookpage\` — **zero-upload code-drawn news/study/book page** with **pixel-exact animated highlighter sweep** on \`highlight\`! Supports **single page**: \`{ "type": "article", "source": "MEDICAL STUDY", "title": "...", "body": "...", "highlight": "exact phrase" }\`, **AND multi-paper match-cut flip**: add \`"pages": [{ "source": "...", "title": "...", "body": "..." }, ...]\`, \`"highlight": "fertility"\`, \`"flipDur": 0.55\` — papers flip rapidly while the single focal word stays locked dead-center!), plus optional scene-level **\`params.camera: { fromX: 0.42, toX: 0.56, fromY: 0.5, toY: 0.5, fromZ: 1.0, toZ: 1.14 }\`** to smoothly pan & zoom the entire collage together. Combine tilted \`media\` PNG cutouts (\`rot: -6\` / \`+6\` in **DEGREES**, opposing slide-in), \`gridbg\`, \`highlighter\`, and \`sketcharc\`! **COLLAGE ASSET SLOT & EXACT RATIO CONTRACT:** For EVERY \`media\` layer in a collage/layered scene, declare a matching sequential \`broll[]\` upload slot with exact \`aspectRatio\` (**may EXCEED 16:9 or 9:16** when panning/tilting — e.g. \`21:9\` wide pan strip, \`4:3\` study screenshot, \`3:4\` tall cutout, \`1:1\` icon/object cutout), \`mediaType: "png"\`, \`cutout: true\`, and a clean **isolated transparent PNG cutout prompt** (\`"isolated flat editorial vector/photo cutout on transparent background, crisp edges, zero clutter, no baked-in text"\`). On the \`media\` layer itself, copy \`aspectRatio\`, \`cutout: true\`, \`fit: "contain"\`, \`rot\` in degrees (\`-8\`..\`+8\`), and \`rimGlow: false\` on light \`gridbg\` paper (overscan coords like \`w: 1.25–1.5\`, \`overscan: true\` are allowed for \`params.camera\` pan/zoom — images never stretch or clip!).
+- **HYBRID AI GFX MODE + HARD ANTI-CLONE CHOREOGRAPHY:** You are a senior **Creative Director & Motion Designer** — never recycle boring templates! Use **\`layers[]\`** for editable scenes (where the user may tap/drag/resize/recolor elements), **AND** upgrade **2–4 hero showstopper scenes per video** to deterministic **\`customCanvasJs\`** (\`(ctx, t, dur, w, h, params, MGKit, assets)\` — 2.5D camera pan, Bezier area curves, Liquid Glass Bento, morphing diagrams, kinetic split-mask ribbons, zero \`Math.random()\`). **WHOLE-VIDEO MASTER PALETTE + 12 UNIQUE DESIGN ARCHETYPES (ZERO REPEATS!):** Lock **ONE master \`videoPalette\`** for the ENTIRE video (\`bg\`, \`surface\`, \`accent\`, \`secondary\`, \`title\`, \`subtitle\`) so every scene feels like one cohesive studio brand — **EXCEPT semantic emphasis colors on story-critical words ONLY**: \`danger\` (\`#ef4444\` — risk/nuksaan/avoid/warning/myth/smoking/alcohol), \`positive\` (\`#22c55e\` — safe/healthy/benefit/possible), \`highlight\` (\`#facc15\` — hero stat/turning point/\`highlighter\` sweep). The classic centered \`bg + card + kicker + headline + ring\` layout is allowed **MAX 1 TIME per video**. Every \`dynamicGfx[]\` scene MUST have a **UNIQUE structural \`layoutId\`** chosen from **12 distinct archetypes** (ZERO repeated \`layoutId\` across the entire video!): **(1) Kinetic Split-Mask Hook**, **(2) Liquid Glass Hero Bento (\`customCanvasJs\`)**, **(3) Split A vs B Compare**, **(4) 2D Editorial Collage (\`gridbg\` + PNG cutouts + \`highlighter\` + \`sketcharc\` + \`params.camera\`)**, **(5) Transparent Over-Speaker Floating Counter + Lottie**, **(6) Node Flow Diagram (\`customCanvasJs\`)**, **(7) Milestone Timeline Rail**, **(8) Reactive Bezier Area Curve + Tracking Pill (\`customCanvasJs\`)**, **(9) Proportional Bars Breakdown**, **(10) Radial Ring Spotlight**, **(11) Pointer-Line Callout Anatomy (\`media\` + \`callout\` with \`x2\`/\`y2\`)**, **(12) Bento Stat Trio Stack (\`customCanvasJs\`)**. In every non-final chunk's \`"nextPartCue"\`, carry forward **\`"videoPalette"\`**, **\`"semanticColors"\`**, and **\`"usedLayouts": [...]\`** so the next chunk keeps the exact same palette while banning every already-used design! Keep sibling card \`w\`/\`h\` equal, keep \`kicker\` → \`headline\` gap **>= \`0.09\`**, use **max 2 simultaneous B-Roll tracks** (\`track 0\`/\`1\`), and enforce **bright-wall high contrast** (dark ink or frosted dark pill behind transparent text).
 - **STRICT SAFE AREAS (\`16:9\` & \`9:16\` SHORTS-SAFE):** On **\`16:9\`**, keep all elements inside **\`4%–96%\`** (\`x: 0.04..0.96\`, \`y: 0.04..0.96\`). On **\`9:16\` YouTube Shorts / Reels** (phones zoom-crop edges + UI buttons cover bottom/right!), keep ALL text, cards, and hero elements strictly inside **left \`8%\` (\`x >= 0.08\`), right \`14%\` (\`x <= 0.86\`), top \`12%\` (\`y >= 0.12\`), bottom \`24%\` (\`y <= 0.76\`)**, max width **\`0.78\`**, vertical stack only.
 - **ADVANCED 3-LAYER SOUND DESIGN (\`sfx[]\` + \`musicEffects[]\`):** Design cinematic audio like a pro film editor — never slap random single whooshes! **(1) Beat Stacking:** pair major reveals with a **lead-in** (\`riser-short\`/\`swoosh-up\`, \`-0.3s\` before cut) + **impact** (\`subdrop\`/\`bass-drop\`/\`trailer-boom\` on the hit) + **micro-texture** (\`click-ui\`/\`snap\`/\`sparkle\`/\`paper-flip\` as text/cards land). **(2) Stereo & Pitch Depth:** vary \`pan\` (\`-0.6\` left → \`0.0\` center → \`+0.6\` right matching visual movement) and \`pitch\` (\`0.84–1.20\`) so repeated SFX never sound robotic. **(3) Dynamic Music Arc (\`musicEffects[]\`):** use **ONLY** supported types: \`silence_drop\` (\`0.25–0.5s\` right before a shocking hook or twist), \`duck_deep\` (during critical numbers/proofs), and \`lowpass_muffle\` (during flashbacks, warnings, or mood shifts).
 - **OPTIONAL BUILT-IN FALLBACKS (\`"technique": "<id>"\`):** Use only when a quick standard visual truly fits best: \`2d_bar_chart\` (flat 2D editorial charts — NO fake-3D boxes!), \`camera_table_pan\` (keyframe tabletop camera pan with staggered wipe/dissolve reveals + asset cutouts), \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_card_flip\`, \`3d_sphere_globe\` (ONLY for geography/global/world topics), \`3d_floating_card\`. Set \`"isFullScreen": true\` for full-frame scenes. Declare any needed image cutouts/illustrations in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` and link via \`items[].assetKey\`.
@@ -6009,7 +6009,8 @@ ${styleCnt > 1 ? `{
               const active = window._matActiveTab === id;
               return `<button type="button" data-mat-tab="${id}" style="flex:1;min-width:0;height:32px;border-radius:7px;border:1px solid ${active ? "rgba(124,92,255,0.65)" : "transparent"};background:${active ? "rgba(124,92,255,0.22)" : "transparent"};color:${active ? "#fff" : "rgba(255,255,255,0.72)"};font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;">${label} (${cnt})</button>`;
             };
-            tabBar.innerHTML = mkTab("visuals", "🎬 Visuals", visCount) + mkTab("music", "🎵 Music", musicList.length) + mkTab("sfx", "🔊 SFX", sSlots.length);
+            const _lottieSlotList = (window.LottieEngine && typeof window.LottieEngine.getSlots === "function") ? window.LottieEngine.getSlots() : [];
+            tabBar.innerHTML = mkTab("visuals", "🎬 Visuals", visCount) + mkTab("music", "🎵 Music", musicList.length) + mkTab("sfx", "🔊 SFX", sSlots.length) + mkTab("lottie", "✨ Lottie", _lottieSlotList.length);
             tabBar.querySelectorAll("[data-mat-tab]").forEach((btn) => {
               btn.onclick = () => {
                 window._matActiveTab = btn.getAttribute("data-mat-tab") || "visuals";
@@ -6020,6 +6021,123 @@ ${styleCnt > 1 ? `{
 
           rowsEl.replaceChildren();
           const activeTab = window._matActiveTab;
+
+          // ── TAB 4: LOTTIE (.json) 1-by-1 SLOTS + DIRECT LINK ──
+          if (activeTab === "lottie") {
+            const _safeHttpUrl = (u) => {
+              const s = String(u || "").trim();
+              return /^https?:\/\//i.test(s) ? s : "";
+            };
+            const lHdr = document.createElement("div");
+            lHdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px;";
+            const lTitle = document.createElement("div");
+            lTitle.style.cssText = "font-size:11px;font-weight:800;color:var(--accent);";
+            lTitle.textContent = "✨ Lottie (.json) Animation Slots";
+            const lAddBtn = document.createElement("button");
+            lAddBtn.type = "button";
+            lAddBtn.className = "btn";
+            lAddBtn.style.cssText = "font-size:10px;padding:4px 8px;height:26px;";
+            lAddBtn.textContent = "+ Add Custom .json";
+            const lAddInp = document.createElement("input");
+            lAddInp.type = "file";
+            lAddInp.accept = ".json,application/json";
+            lAddInp.hidden = true;
+            lAddBtn.onclick = () => lAddInp.click();
+            lAddInp.onchange = async (e) => {
+              const f = e.target && e.target.files && e.target.files[0];
+              if (!f) return;
+              try {
+                const parsed = JSON.parse(await f.text());
+                const customId = f.name.replace(/\.json$/i, "").replace(/[^a-z0-9_-]/gi, "_").slice(0, 28) || ("lottie_" + Date.now());
+                if (window.LottieEngine && typeof window.LottieEngine.addJson === "function") {
+                  window.LottieEngine.addJson(customId, parsed);
+                  if (typeof window.LottieEngine.ingestSlots === "function") {
+                    window.LottieEngine.ingestSlots([{ id: customId, name: f.name.replace(/\.json$/i, ""), purpose: "Custom uploaded Lottie", color: "#2dd4bf" }], true);
+                  }
+                }
+                showToast(`Added Lottie "${customId}" ✓`);
+                if (typeof renderOverlayAt === "function" && mainVideo) renderOverlayAt(mainVideo.currentTime || 0);
+                openMaterialUploadCard();
+              } catch {
+                showToast("Invalid Lottie .json file");
+              }
+              lAddInp.value = "";
+            };
+            lHdr.append(lTitle, lAddBtn, lAddInp);
+            rowsEl.appendChild(lHdr);
+
+            if (!_lottieSlotList.length) {
+              const empty = document.createElement("div");
+              empty.className = "row-sub";
+              empty.style.cssText = "padding:12px 4px;";
+              empty.textContent = "No Lottie slots in this edit plan yet. Apply a JSON plan with lottieAssets[] or upload a custom .json above.";
+              rowsEl.appendChild(empty);
+              return;
+            }
+            const _loadedIds = new Set((window.LottieEngine && typeof window.LottieEngine.list === "function") ? window.LottieEngine.list().map((x) => (typeof x === "string" ? x : x.id)) : []);
+            _lottieSlotList.forEach((slot) => {
+              const isLoaded = _loadedIds.has(slot.id);
+              const lRow = document.createElement("div");
+              lRow.className = "plan-slot";
+              const top = document.createElement("div");
+              top.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;";
+              const nameEl = document.createElement("span");
+              nameEl.style.cssText = "font-size:11px;font-weight:700;color:#fff;";
+              nameEl.textContent = `${slot.id} · ${slot.name}`;
+              const badge = document.createElement("span");
+              badge.style.cssText = `font-family:var(--mono);font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:${isLoaded ? "rgba(34,197,94,0.18)" : "rgba(250,204,21,0.14)"};color:${isLoaded ? "#4ade80" : "#fde047"};`;
+              badge.textContent = isLoaded ? "✓ Loaded" : "Pending";
+              top.append(nameEl, badge);
+
+              const sub = document.createElement("div");
+              sub.className = "row-sub";
+              sub.style.cssText = "margin:4px 0 6px;font-size:10px;";
+              sub.textContent = [slot.purpose, slot.searchQuery ? `Search: ${slot.searchQuery}` : ""].filter(Boolean).join(" • ") || "Download Lottie JSON (.json) & upload here";
+
+              const actions = document.createElement("div");
+              actions.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;";
+              const _slug = encodeURIComponent(String(slot.searchQuery || slot.name || "icon").trim().replace(/\s+/g, "-").toLowerCase());
+              const _targetUrl = _safeHttpUrl(slot.downloadUrl) || _safeHttpUrl(slot.searchUrl) || `https://lottiefiles.com/free-animations/${_slug}`;
+              const linkBtn = document.createElement("a");
+              linkBtn.className = "btn";
+              linkBtn.href = _targetUrl;
+              linkBtn.target = "_blank";
+              linkBtn.rel = "noopener noreferrer";
+              linkBtn.style.cssText = "font-size:11px;height:28px;padding:0 10px;display:inline-flex;align-items:center;text-decoration:none;";
+              linkBtn.textContent = _safeHttpUrl(slot.downloadUrl) ? "⬇ Download" : "🔗 Get Link";
+
+              const upBtn = document.createElement("button");
+              upBtn.type = "button";
+              upBtn.className = "btn btn-accent";
+              upBtn.style.cssText = "font-size:11px;height:28px;padding:0 10px;";
+              upBtn.textContent = isLoaded ? "↻ Replace .json" : "⬆ Upload .json";
+              const upInp = document.createElement("input");
+              upInp.type = "file";
+              upInp.accept = ".json,application/json";
+              upInp.hidden = true;
+              upBtn.onclick = () => upInp.click();
+              upInp.onchange = async (e) => {
+                const f = e.target && e.target.files && e.target.files[0];
+                if (!f) return;
+                try {
+                  const parsed = JSON.parse(await f.text());
+                  if (window.LottieEngine && typeof window.LottieEngine.addJson === "function") {
+                    window.LottieEngine.addJson(slot.id, parsed);
+                  }
+                  showToast(`${slot.id} uploaded ✓`);
+                  if (typeof renderOverlayAt === "function" && mainVideo) renderOverlayAt(mainVideo.currentTime || 0);
+                  openMaterialUploadCard();
+                } catch {
+                  showToast("Invalid Lottie .json file");
+                }
+                upInp.value = "";
+              };
+              actions.append(linkBtn, upBtn, upInp);
+              lRow.append(top, sub, actions);
+              rowsEl.appendChild(lRow);
+            });
+            return;
+          }
 
           // ── TAB 2: MUSIC ONLY (Zero-Copy Native Picker + Crash Fix) ──
           if (activeTab === "music") {

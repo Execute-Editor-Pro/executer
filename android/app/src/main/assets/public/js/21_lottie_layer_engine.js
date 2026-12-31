@@ -327,6 +327,8 @@
         searchQuery: String(s.searchQuery || s.query || s.prompt || "").trim(),
         purpose: String(s.purpose || "").trim(),
         color: String(s.color || "#2dd4bf").trim(),
+        searchUrl: String(s.searchUrl || "").trim(),
+        downloadUrl: String(s.downloadUrl || "").trim(),
       }));
     if (!append) _slots = norm;
     else {
