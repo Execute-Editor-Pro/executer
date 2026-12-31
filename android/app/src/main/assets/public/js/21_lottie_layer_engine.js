@@ -301,11 +301,102 @@
     } catch {}
   }
 
+  const _SLOTS_KEY = "executor_lottie_slots_v1";
+  let _slots = [];
+  let _slotBoxEl = null;
+
+  function _saveSlots() {
+    try { localStorage.setItem(_SLOTS_KEY, JSON.stringify(_slots)); } catch {}
+  }
+  function _loadSlots() {
+    try {
+      const raw = localStorage.getItem(_SLOTS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) _slots = arr;
+      }
+    } catch {}
+  }
+  function ingestSlots(list, append) {
+    const arr = Array.isArray(list) ? list : [];
+    const norm = arr
+      .filter((s) => s && typeof s === "object" && (s.id || s.lottieId || s.name))
+      .map((s, i) => ({
+        id: String(s.id || s.lottieId || ("lottie_" + (i + 1))).trim(),
+        name: String(s.name || s.label || s.purpose || s.id || ("Lottie " + (i + 1))).trim(),
+        searchQuery: String(s.searchQuery || s.query || s.prompt || "").trim(),
+        purpose: String(s.purpose || "").trim(),
+        color: String(s.color || "#2dd4bf").trim(),
+      }));
+    if (!append) _slots = norm;
+    else {
+      norm.forEach((ns) => {
+        const idx = _slots.findIndex((x) => x.id === ns.id);
+        if (idx >= 0) _slots[idx] = ns;
+        else _slots.push(ns);
+      });
+    }
+    _saveSlots();
+    _renderSlotButtons();
+    return _slots.slice();
+  }
+  function getSlots() {
+    return _slots.slice();
+  }
+  function _renderSlotButtons() {
+    try {
+      const anchor = document.getElementById("openGfxFromMediaBtn");
+      if (!anchor || !anchor.parentNode) return;
+      if (!_slotBoxEl) {
+        _slotBoxEl = document.getElementById("lottieSlotList");
+        if (!_slotBoxEl) {
+          _slotBoxEl = document.createElement("div");
+          _slotBoxEl.id = "lottieSlotList";
+          _slotBoxEl.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;width:100%;";
+          anchor.parentNode.appendChild(_slotBoxEl);
+        }
+      }
+      _slotBoxEl.innerHTML = "";
+      if (!_slots.length) return;
+      _slots.forEach((slot) => {
+        const filled = _library.has(slot.id);
+        const sBtn = document.createElement("button");
+        sBtn.type = "button";
+        sBtn.className = "btn";
+        sBtn.style.cssText = "font-size:11px;padding:4px 8px;border-radius:8px;" + (filled ? "border-color:#2dd4bf;color:#2dd4bf;" : "");
+        sBtn.textContent = filled ? `✓ ${slot.id}: ${slot.name}` : `⬆ ${slot.id}: ${slot.name}`;
+        sBtn.title = slot.searchQuery ? `LottieFiles search: ${slot.searchQuery}` : (slot.purpose || "Upload Lottie .json");
+        const sInp = document.createElement("input");
+        sInp.type = "file";
+        sInp.accept = ".json,application/json";
+        sInp.hidden = true;
+        sBtn.addEventListener("click", () => sInp.click());
+        sInp.addEventListener("change", async (e) => {
+          const f = e.target && e.target.files && e.target.files[0];
+          if (!f) return;
+          try {
+            const parsed = JSON.parse(await f.text());
+            addJson(slot.name || f.name.replace(/\.json$/i, ""), parsed, slot.id);
+            if (typeof window.showToast === "function") window.showToast(`${slot.id} uploaded ✓`);
+            _renderSlotButtons();
+          } catch (err) {
+            if (typeof window.showToast === "function") window.showToast("Invalid Lottie .json file");
+          }
+          sInp.value = "";
+        });
+        _slotBoxEl.appendChild(sBtn);
+        _slotBoxEl.appendChild(sInp);
+      });
+    } catch {}
+  }
+
   _loadLibrary();
+  _loadSlots();
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", _mountMaterialUploadBtn);
+    document.addEventListener("DOMContentLoaded", () => { _mountMaterialUploadBtn(); _renderSlotButtons(); });
   } else {
     _mountMaterialUploadBtn();
+    _renderSlotButtons();
   }
 
   window.LottieEngine = {
@@ -313,6 +404,8 @@
     remove,
     list,
     get,
+    ingestSlots,
+    getSlots,
     drawLayer,
     recolorLottieData,
     clearPool,
