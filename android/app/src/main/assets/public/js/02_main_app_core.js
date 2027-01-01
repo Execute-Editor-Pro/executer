@@ -996,15 +996,43 @@ ${styleCnt > 1 ? `{
             bgColor: "#141824",
             bgColor2: "#2a2040",
           };
+          const _SBG_KEY = "exec_studio_bg_matte_v1";
+          const _saveCfg = () => {
+            try { localStorage.setItem(_SBG_KEY, JSON.stringify(cfg)); } catch {}
+          };
+          const _loadCfg = () => {
+            try {
+              const raw = localStorage.getItem(_SBG_KEY);
+              if (!raw) return;
+              const s = JSON.parse(raw);
+              if (!s || typeof s !== "object") return;
+              if (typeof s.enabled === "boolean") cfg.enabled = s.enabled;
+              if (typeof s.path === "string") cfg.path = s.path;
+              if (typeof s.uri === "string") cfg.uri = s.uri;
+              if (Number(s.width) > 0) cfg.width = Number(s.width);
+              if (Number(s.height) > 0) cfg.height = Number(s.height);
+              if (Array.isArray(s.wallRgb) && s.wallRgb.length === 3) cfg.wallRgb = s.wallRgb;
+              if (s.bgMode === "color" || s.bgMode === "gradient" || s.bgMode === "image") cfg.bgMode = s.bgMode;
+              if (typeof s.bgColor === "string" && s.bgColor) cfg.bgColor = s.bgColor;
+              if (typeof s.bgColor2 === "string" && s.bgColor2) cfg.bgColor2 = s.bgColor2;
+            } catch {}
+          };
+          _loadCfg();
           let _progSub = null;
           return {
             getState: () => ({ ...cfg }),
-            setEnabled: (flag) => { cfg.enabled = Boolean(flag); return cfg.enabled; },
+            setEnabled: (flag) => {
+              cfg.enabled = Boolean(flag);
+              _saveCfg();
+              try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
+              return cfg.enabled;
+            },
             setBackdrop: (opts) => {
               if (!opts || typeof opts !== "object") return { ...cfg };
               if (opts.bgMode) cfg.bgMode = String(opts.bgMode);
               if (opts.bgColor) cfg.bgColor = String(opts.bgColor);
               if (opts.bgColor2) cfg.bgColor2 = String(opts.bgColor2);
+              _saveCfg();
               try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
               return { ...cfg };
             },
@@ -1012,6 +1040,7 @@ ${styleCnt > 1 ? `{
               cfg.enabled = false;
               cfg.path = "";
               cfg.uri = "";
+              _saveCfg();
               try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
               return { ...cfg };
             },
@@ -1053,6 +1082,7 @@ ${styleCnt > 1 ? `{
                 cfg.width = Number((res && res.width) || 0);
                 cfg.height = Number((res && res.height) || 0);
                 if (res && Array.isArray(res.wallRgb) && res.wallRgb.length === 3) cfg.wallRgb = res.wallRgb;
+                _saveCfg();
                 return { ...cfg };
               } finally {
                 if (_progSub && _progSub.remove) { try { await _progSub.remove(); } catch {} _progSub = null; }
@@ -1127,7 +1157,9 @@ ${styleCnt > 1 ? `{
             document.getElementById("sbgCloseBtn").onclick = () => { wrap.style.display = "none"; };
             document.getElementById("sbgToggleBtn").onclick = () => {
               const cur = window.StudioBgMatte.getState();
-              window.StudioBgMatte.setEnabled(!cur.enabled);
+              const nextOn = !cur.enabled;
+              window.StudioBgMatte.setEnabled(nextOn);
+              if (nextOn && window.StudioBgMatte.syncPreview) window.StudioBgMatte.syncPreview();
               syncUi();
             };
             document.getElementById("sbgModeSel").onchange = (e) => { window.StudioBgMatte.setBackdrop({ bgMode: e.target.value }); syncUi(); };
@@ -1158,7 +1190,7 @@ ${styleCnt > 1 ? `{
               const cBtn = document.getElementById("sbgCancelBtn");
               pw.style.display = "block";
               pb.style.width = "2%";
-              stTxt.textContent = "Starting ML Kit (100% offline, 30fps)...";
+              stTxt.textContent = "Starting RVM ONNX (Hair-Strand Alpha, 30fps)...";
               gBtn.disabled = true;
               cBtn.style.display = "block";
               cBtn.disabled = false;
@@ -1166,7 +1198,7 @@ ${styleCnt > 1 ? `{
                 await window.StudioBgMatte.generate((ev) => {
                   const pct = Math.max(1, Math.min(100, Number((ev && ev.pct) || 0)));
                   pb.style.width = pct + "%";
-                  stTxt.textContent = `Generating Matte: ${pct}% (${ev.done || 0}/${ev.total || 0})`;
+                  stTxt.textContent = `${ev.engine || "RVM"} Matte: ${pct}% (${ev.done || 0}/${ev.total || 0})`;
                 });
                 pb.style.width = "100%";
                 stTxt.textContent = "Matte Ready ✓ (Live Preview Active)";
@@ -1208,6 +1240,13 @@ ${styleCnt > 1 ? `{
             btn.textContent = "🎭 BG";
             btn.style.cssText = "height:32px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.16);background:rgba(18,21,31,0.88);color:#fff;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;";
             btn.onclick = () => { const m = _ensureModal(); if (m._syncUi) m._syncUi(); m.style.display = "flex"; };
+            try {
+              const _stInit = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
+              if (_stInit && _stInit.enabled) {
+                btn.style.borderColor = "#2dd4bf";
+                btn.textContent = "🎭 BG: ON";
+              }
+            } catch {}
             if (anchor && anchor.parentNode) {
               anchor.parentNode.insertBefore(btn, anchor.nextSibling);
             } else {
@@ -1253,7 +1292,7 @@ ${styleCnt > 1 ? `{
                 gl = canvas.getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: false });
                 if (gl) {
                   const vsSrc = "attribute vec2 aP;varying vec2 vT;void main(){vT=vec2(aP.x*0.5+0.5,0.5-aP.y*0.5);gl_Position=vec4(aP,0.0,1.0);}";
-                  const fsSrc = "precision mediump float;varying vec2 vT;uniform sampler2D uAr,uMt,uBg;uniform vec3 uW,uC1,uC2;uniform int uMode;uniform float uHasBg;void main(){vec4 c=texture2D(uAr,vT);float m=texture2D(uMt,vT).r;float a=smoothstep(0.42,0.76,m);float edge=(1.0-smoothstep(0.18,0.85,m))*a;vec3 fg=clamp(c.rgb-uW*edge*0.25,0.0,1.0);vec3 bg=uC1;if(uMode==1){bg=mix(uC1,uC2,clamp(vT.y*0.85+vT.x*0.15,0.0,1.0));}else if(uMode==2&&uHasBg>0.5){bg=texture2D(uBg,vT).rgb;}gl_FragColor=vec4(mix(bg,fg,a),1.0);}";
+                  const fsSrc = "precision mediump float;varying vec2 vT;uniform sampler2D uAr,uMt,uBg;uniform vec3 uW,uC1,uC2;uniform int uMode;uniform float uHasBg;void main(){vec4 c=texture2D(uAr,vT);float m=texture2D(uMt,vT).r;float a=smoothstep(0.08,0.92,m);float edge=(1.0-smoothstep(0.12,0.88,m))*a;float wl=max(0.001,dot(uW,vec3(0.299,0.587,0.114)));vec3 wT=clamp(uW/wl,0.0,2.0);float cl=dot(c.rgb,vec3(0.299,0.587,0.114));vec3 fg=clamp(mix(c.rgb,vec3(cl),edge*0.22*clamp(length(wT-vec3(1.0)),0.15,1.0)),0.0,1.0);vec3 bg=uC1;if(uMode==1){bg=mix(uC1,uC2,clamp(vT.y*0.85+vT.x*0.15,0.0,1.0));}else if(uMode==2&&uHasBg>0.5){bg=texture2D(uBg,vT).rgb;}gl_FragColor=vec4(mix(bg,fg,a),1.0);}";
                   const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
                   prog = gl.createProgram();
                   gl.attachShader(prog, mk(gl.VERTEX_SHADER, vsSrc));
@@ -1307,7 +1346,7 @@ ${styleCnt > 1 ? `{
                 return;
               }
               if (mv.readyState >= 2 && mVid && mVid.readyState >= 2 && gl && prog) {
-                if (Math.abs((mVid.currentTime || 0) - (mv.currentTime || 0)) > 0.06) {
+                if (Math.abs((mVid.currentTime || 0) - (mv.currentTime || 0)) > 0.025) {
                   try { mVid.currentTime = mv.currentTime; } catch {}
                 }
                 if (!mv.paused && mVid.paused) { try { mVid.play().catch(()=>{}); } catch {} }
@@ -1365,6 +1404,17 @@ ${styleCnt > 1 ? `{
               ensureBgTex();
               if (!rafId) rafId = requestAnimationFrame(renderFrame);
             };
+            const _bindAutoRestore = () => {
+              const mv = document.getElementById("mainVideo");
+              if (mv && !mv._sbgRestoreBound) {
+                mv._sbgRestoreBound = true;
+                mv.addEventListener("loadeddata", () => { try { sync(); } catch {} });
+                mv.addEventListener("canplay", () => { try { sync(); } catch {} });
+              }
+              try { sync(); } catch {}
+            };
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(_bindAutoRestore, 400));
+            else setTimeout(_bindAutoRestore, 400);
             return { sync };
           })();
         })();
