@@ -995,6 +995,7 @@ ${styleCnt > 1 ? `{
             bgMode: "color",
             bgColor: "#141824",
             bgColor2: "#2a2040",
+            bgImgPath: "",
           };
           const _SBG_KEY = "exec_studio_bg_matte_v1";
           const _saveCfg = () => {
@@ -1015,6 +1016,7 @@ ${styleCnt > 1 ? `{
               if (s.bgMode === "color" || s.bgMode === "gradient" || s.bgMode === "image") cfg.bgMode = s.bgMode;
               if (typeof s.bgColor === "string" && s.bgColor) cfg.bgColor = s.bgColor;
               if (typeof s.bgColor2 === "string" && s.bgColor2) cfg.bgColor2 = s.bgColor2;
+              if (typeof s.bgImgPath === "string") cfg.bgImgPath = s.bgImgPath;
             } catch {}
           };
           _loadCfg();
@@ -1032,6 +1034,7 @@ ${styleCnt > 1 ? `{
               if (opts.bgMode) cfg.bgMode = String(opts.bgMode);
               if (opts.bgColor) cfg.bgColor = String(opts.bgColor);
               if (opts.bgColor2) cfg.bgColor2 = String(opts.bgColor2);
+              if (typeof opts.bgImgPath === "string") cfg.bgImgPath = opts.bgImgPath;
               _saveCfg();
               try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
               return { ...cfg };
@@ -1040,6 +1043,7 @@ ${styleCnt > 1 ? `{
               cfg.enabled = false;
               cfg.path = "";
               cfg.uri = "";
+              cfg.bgImgPath = "";
               _saveCfg();
               try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
               return { ...cfg };
@@ -1167,13 +1171,22 @@ ${styleCnt > 1 ? `{
             document.getElementById("sbgClr2").oninput = (e) => { window.StudioBgMatte.setBackdrop({ bgColor2: e.target.value }); };
             const pInp = document.getElementById("sbgPhotoInp");
             document.getElementById("sbgPhotoBtn").onclick = () => pInp.click();
-            pInp.onchange = (e) => {
+            pInp.onchange = async (e) => {
               const f = e.target && e.target.files && e.target.files[0];
               if (!f) return;
               window._studioBgPhotoFile = f;
               window.StudioBgMatte.setBackdrop({ bgMode: "image" });
               document.getElementById("sbgPhotoBtn").textContent = "✓ " + f.name;
               syncUi();
+              try {
+                const _fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+                if (typeof writeNativeDocFile === "function" && _fs && typeof _fs.getUri === "function") {
+                  await writeNativeDocFile("studio_bg_photo.jpg", f, false);
+                  const _u = await _fs.getUri({ path: "studio_bg_photo.jpg", directory: "DATA" });
+                  const _fp = String((_u && _u.uri) || "").replace(/^file:\/\//, "");
+                  if (_fp) window.StudioBgMatte.setBackdrop({ bgImgPath: _fp });
+                }
+              } catch {}
             };
             document.getElementById("sbgCancelBtn").onclick = async () => {
               const cBtn = document.getElementById("sbgCancelBtn");
@@ -1292,7 +1305,7 @@ ${styleCnt > 1 ? `{
                 gl = canvas.getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: false });
                 if (gl) {
                   const vsSrc = "attribute vec2 aP;varying vec2 vT;void main(){vT=vec2(aP.x*0.5+0.5,0.5-aP.y*0.5);gl_Position=vec4(aP,0.0,1.0);}";
-                  const fsSrc = "precision mediump float;varying vec2 vT;uniform sampler2D uAr,uMt,uBg;uniform vec3 uW,uC1,uC2;uniform int uMode;uniform float uHasBg;void main(){vec4 c=texture2D(uAr,vT);float m=texture2D(uMt,vT).r;float a=smoothstep(0.08,0.92,m);float edge=(1.0-smoothstep(0.12,0.88,m))*a;float wl=max(0.001,dot(uW,vec3(0.299,0.587,0.114)));vec3 wT=clamp(uW/wl,0.0,2.0);float cl=dot(c.rgb,vec3(0.299,0.587,0.114));vec3 fg=clamp(mix(c.rgb,vec3(cl),edge*0.22*clamp(length(wT-vec3(1.0)),0.15,1.0)),0.0,1.0);vec3 bg=uC1;if(uMode==1){bg=mix(uC1,uC2,clamp(vT.y*0.85+vT.x*0.15,0.0,1.0));}else if(uMode==2&&uHasBg>0.5){bg=texture2D(uBg,vT).rgb;}gl_FragColor=vec4(mix(bg,fg,a),1.0);}";
+                  const fsSrc = "precision mediump float;varying vec2 vT;uniform sampler2D uAr,uMt,uBg;uniform vec3 uW,uC1,uC2;uniform int uMode;uniform float uHasBg;void main(){vec4 c=texture2D(uAr,vT);float m=texture2D(uMt,vT).r;float a=smoothstep(0.24,0.86,m);float edge=(1.0-smoothstep(0.22,0.88,m))*a;float wl=max(0.001,dot(uW,vec3(0.299,0.587,0.114)));vec3 dc=mix(c.rgb,(c.rgb-uW*(1.0-a)*0.55)/max(0.35,a),edge*0.65);float dl=dot(dc,vec3(0.299,0.587,0.114));vec3 wT=clamp(uW/wl,0.0,2.0);vec3 fg=clamp(mix(dc,vec3(dl),edge*0.28*clamp(length(wT-vec3(1.0)),0.20,1.0)),0.0,1.0);vec3 bg=uC1;if(uMode==1){bg=mix(uC1,uC2,clamp(vT.y*0.85+vT.x*0.15,0.0,1.0));}else if(uMode==2&&uHasBg>0.5){bg=texture2D(uBg,vT).rgb;}gl_FragColor=vec4(mix(bg,fg,a),1.0);}";
                   const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
                   prog = gl.createProgram();
                   gl.attachShader(prog, mk(gl.VERTEX_SHADER, vsSrc));
@@ -1320,20 +1333,31 @@ ${styleCnt > 1 ? `{
               return Boolean(gl && prog && canvas && mVid);
             };
             const ensureBgTex = () => {
+              const st = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
               const f = window._studioBgPhotoFile || null;
-              if (f === loadedBgFile) return;
-              loadedBgFile = f; bgImgReady = false;
-              if (!f || !gl || !texBg) return;
+              const savedP = (st && st.bgImgPath) ? String(st.bgImgPath) : "";
+              const key = f || savedP || null;
+              if (key === loadedBgFile) return;
+              loadedBgFile = key; bgImgReady = false;
+              if (!key || !gl || !texBg) return;
               const img = new Image();
+              img.crossOrigin = "anonymous";
               img.onload = () => {
                 try {
                   gl.bindTexture(gl.TEXTURE_2D, texBg);
                   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
                   bgImgReady = true;
                 } catch {}
-                URL.revokeObjectURL(img.src);
+                if (f) { try { URL.revokeObjectURL(img.src); } catch {} }
               };
-              img.src = URL.createObjectURL(f);
+              if (f) {
+                img.src = URL.createObjectURL(f);
+              } else {
+                const rawUri = savedP.startsWith("file://") || savedP.startsWith("content://") ? savedP : ("file://" + savedP);
+                img.src = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
+                  ? window.Capacitor.convertFileSrc(rawUri)
+                  : rawUri;
+              }
             };
             const renderFrame = () => {
               const st = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
@@ -1346,11 +1370,27 @@ ${styleCnt > 1 ? `{
                 return;
               }
               if (mv.readyState >= 2 && mVid && mVid.readyState >= 2 && gl && prog) {
-                if (Math.abs((mVid.currentTime || 0) - (mv.currentTime || 0)) > 0.025) {
-                  try { mVid.currentTime = mv.currentTime; } catch {}
+                const _drift = (mVid.currentTime || 0) - (mv.currentTime || 0);
+                const _absD = Math.abs(_drift);
+                if (mv.paused) {
+                  if (!mVid.paused) { try { mVid.pause(); } catch {} }
+                  if (_absD > 0.015) { try { mVid.currentTime = mv.currentTime; } catch {} }
+                  if (mVid.playbackRate !== 1.0) mVid.playbackRate = 1.0;
+                } else {
+                  if (mVid.paused) {
+                    try { mVid.currentTime = mv.currentTime; } catch {}
+                    try { mVid.play().catch(()=>{}); } catch {}
+                  }
+                  if (_absD > 0.25) {
+                    try { mVid.currentTime = mv.currentTime; } catch {}
+                    mVid.playbackRate = mv.playbackRate || 1.0;
+                  } else if (_absD > 0.02) {
+                    const _base = mv.playbackRate || 1.0;
+                    mVid.playbackRate = _drift > 0 ? _base * 0.94 : _base * 1.06;
+                  } else {
+                    mVid.playbackRate = mv.playbackRate || 1.0;
+                  }
                 }
-                if (!mv.paused && mVid.paused) { try { mVid.play().catch(()=>{}); } catch {} }
-                if (mv.paused && !mVid.paused) { try { mVid.pause(); } catch {} }
                 const dw = Math.min(720, mv.videoWidth || 720);
                 const dh = Math.min(1280, mv.videoHeight || 1280);
                 if (canvas.width !== dw || canvas.height !== dh) { canvas.width = dw; canvas.height = dh; }
@@ -13963,13 +14003,21 @@ ${styleCnt > 1 ? `{
               const _sbgState = (window.StudioBgMatte && typeof window.StudioBgMatte.getState === "function") ? window.StudioBgMatte.getState() : null;
               const _sbgActive = Boolean(_sbgState && _sbgState.enabled && _sbgState.path);
               let _sbgImgPath = "";
-              if (_sbgActive && _sbgState.bgMode === "image" && window._studioBgPhotoFile) {
+              if (_sbgActive && _sbgState.bgMode === "image") {
                 try {
                   const _fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
-                  if (typeof writeNativeDocFile === "function" && _fs && typeof _fs.getUri === "function") {
-                    const _bgRel = "studio_bg_photo.jpg";
-                    await writeNativeDocFile(_bgRel, window._studioBgPhotoFile, false, "CACHE");
-                    const _bgUri = await _fs.getUri({ path: _bgRel, directory: "CACHE" });
+                  const _bgRel = "studio_bg_photo.jpg";
+                  if (window._studioBgPhotoFile && typeof writeNativeDocFile === "function" && _fs && typeof _fs.getUri === "function") {
+                    await writeNativeDocFile(_bgRel, window._studioBgPhotoFile, false);
+                    const _bgUri = await _fs.getUri({ path: _bgRel, directory: "DATA" });
+                    _sbgImgPath = String((_bgUri && _bgUri.uri) || "").replace(/^file:\/\//, "");
+                    if (_sbgImgPath && window.StudioBgMatte && window.StudioBgMatte.setBackdrop) {
+                      window.StudioBgMatte.setBackdrop({ bgImgPath: _sbgImgPath });
+                    }
+                  } else if (_sbgState.bgImgPath) {
+                    _sbgImgPath = String(_sbgState.bgImgPath).replace(/^file:\/\//, "");
+                  } else if (_fs && typeof _fs.getUri === "function") {
+                    const _bgUri = await _fs.getUri({ path: _bgRel, directory: "DATA" });
                     _sbgImgPath = String((_bgUri && _bgUri.uri) || "").replace(/^file:\/\//, "");
                   }
                 } catch {}
