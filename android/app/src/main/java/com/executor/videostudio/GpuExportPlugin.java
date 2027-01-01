@@ -4042,7 +4042,11 @@ public class GpuExportPlugin extends Plugin {
             if (outFile.exists()) { try { outFile.delete(); } catch (Exception ignored) {} }
 
             try {
-                mmr.setDataSource(videoPath);
+                if (videoPath.startsWith("content://")) {
+                    mmr.setDataSource(getContext(), Uri.parse(videoPath));
+                } else {
+                    mmr.setDataSource(videoPath.replaceFirst("^file://", ""));
+                }
                 long durMs = 0L;
                 try { durMs = Long.parseLong(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)); } catch (Exception ignored) {}
                 int srcW = 1280, srcH = 720;
