@@ -60,3 +60,7 @@ dependencies {
     implementation project(':capacitor-filesystem')
     implementation project(':capacitor-cordova-android-plugins')
 }
+dependencies {
+    // ... आपकी बाकी डिपेंडेंसीज़
+    implementation "com.google.mediapipe:tasks-vision:latest.release"
+}
