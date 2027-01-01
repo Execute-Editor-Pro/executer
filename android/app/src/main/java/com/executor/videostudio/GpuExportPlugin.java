@@ -4350,6 +4350,7 @@ public class GpuExportPlugin extends Plugin {
                 outFmt.setInteger(MediaFormat.KEY_BIT_RATE, Math.max(600_000, mw * mh * 3));
                 outFmt.setInteger(MediaFormat.KEY_FRAME_RATE, targetFps);
                 outFmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { try { outFmt.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0); } catch (Exception ignored) {} }
 
                 enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
                 enc.configure(outFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -4372,7 +4373,7 @@ public class GpuExportPlugin extends Plugin {
                 // RVM recurrent states (initialized to [1,1,1,1] zeros)
                 float[][] rState = new float[][]{new float[]{0f}, new float[]{0f}, new float[]{0f}, new float[]{0f}};
                 long[][] rShape = new long[][]{new long[]{1,1,1,1}, new long[]{1,1,1,1}, new long[]{1,1,1,1}, new long[]{1,1,1,1}};
-                float dsRatio = (maxSide >= 700) ? 0.375f : 0.5f;
+                float dsRatio = 0.25f;
 
                 double wallR = 0, wallG = 0, wallB = 0;
                 long wallCount = 0;
@@ -4380,6 +4381,9 @@ public class GpuExportPlugin extends Plugin {
                 boolean sawOutEos = false;
                 long nextTargetUs = 0L;
                 int writtenFrames = 0;
+                long firstPtsUs = -1L;
+                long lastMuxPtsUs = -1L;
+                java.util.ArrayDeque<Long> ptsQueue = new java.util.ArrayDeque<>();
 
                 while (!sawOutEos && !cancelled && activeRunId.get() == myRunId) {
                     if (!sawInEos) {
@@ -4517,9 +4521,12 @@ public class GpuExportPlugin extends Plugin {
 
                     matteBmp.setPixels(outPx, 0, mw, 0, 0, mw, mh);
                     Canvas cv = inputSurface.lockCanvas(null);
+                    if (firstPtsUs < 0L) firstPtsUs = fPtsUs;
+                    long normPtsUs = Math.max(0L, fPtsUs - firstPtsUs);
                     if (cv != null) {
                         cv.drawBitmap(matteBmp, null, dstRect, null);
                         inputSurface.unlockCanvasAndPost(cv);
+                        ptsQueue.addLast(normPtsUs);
                     }
                     writtenFrames++;
 
@@ -4538,6 +4545,11 @@ public class GpuExportPlugin extends Plugin {
                             if (encBi.size > 0 && muxStarted && ob != null) {
                                 ob.position(encBi.offset);
                                 ob.limit(encBi.offset + encBi.size);
+                                Long _qp = ptsQueue.pollFirst();
+                                long _mp = (_qp != null) ? _qp : (lastMuxPtsUs >= 0L ? lastMuxPtsUs + stepUs : 0L);
+                                if (_mp <= lastMuxPtsUs) _mp = lastMuxPtsUs + 1L;
+                                lastMuxPtsUs = _mp;
+                                encBi.presentationTimeUs = _mp;
                                 muxer.writeSampleData(trackIdx, ob, encBi);
                             }
                             enc.releaseOutputBuffer(eo, false);
@@ -4574,6 +4586,11 @@ public class GpuExportPlugin extends Plugin {
                             if (encBi.size > 0 && muxStarted && ob != null) {
                                 ob.position(encBi.offset);
                                 ob.limit(encBi.offset + encBi.size);
+                                Long _qp = ptsQueue.pollFirst();
+                                long _mp = (_qp != null) ? _qp : (lastMuxPtsUs >= 0L ? lastMuxPtsUs + stepUs : 0L);
+                                if (_mp <= lastMuxPtsUs) _mp = lastMuxPtsUs + 1L;
+                                lastMuxPtsUs = _mp;
+                                encBi.presentationTimeUs = _mp;
                                 muxer.writeSampleData(trackIdx, ob, encBi);
                             }
                             enc.releaseOutputBuffer(eo, false);
