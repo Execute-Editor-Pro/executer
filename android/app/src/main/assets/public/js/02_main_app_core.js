@@ -462,9 +462,12 @@
   - GOOD (required): \`"Close-up of a young Indian pregnant woman in her second trimester wearing a soft sage cotton kurta, gently resting one hand on her belly on a warm linen sofa in a sunlit Delhi bedroom, 50mm f/1.8 shallow depth of field, soft golden morning window light, warm cream & teal styleLock palette, clean negative space on top third, photorealistic editorial photography, no baked-in text, no watermarks, no black borders, no rounded frame corners"\`
 - **STRICT JSON LAYER & LOTTIE SLOT RULES (ZERO OVERLAP / ZERO LOCKED ANIM):** (1) **NO \`callout\` inside cards:** \`callout\` is ONLY a pointer-line widget with explicit \`x2\`/\`y2\`; inside cards/glass always use \`subtitle\`. (2) **\`timeline\` & \`bars\`:** prefer structured \`items[]\` (\`label\`, \`value\`, \`enterAt\`, \`color\`) or clean \`"A:B|C:D"\` (NO trailing \`:100/:65/:30\` numbers), and match \`dur\` to the spoken span (never \`dur: 0.6\` on a 20–26s scene). (3) **Compact \`badge\`:** keep side-by-side card \`badge\` text <= 14–16 chars (e.g. \`"SUBSCRIBE"\`). (4) **Sequential \`brollIndex\`:** never skip numbers across chunks. (5) **Optional \`lottieAssets[]\` (2–4 crisp icons/video):** do NOT write raw Lottie keyframe JSON — emit top-level \`"lottieAssets": [{ "id": "lottie_1", "name": "Heartbeat Pulse", "searchQuery": "minimal medical heartbeat line", "searchUrl": "https://lottiefiles.com/free-animations/heartbeat", "downloadUrl": "", "purpose": "...", "color": "#2dd4bf" }]\` (use real searchUrl pages; only set downloadUrl when verified, never guess CDN .json URLs) and link via \`{ "type": "lottie", "lottieId": "lottie_1", "x": 0.82, "y": 0.30, "w": 0.14, "h": 0.14, "speed": 1, "loop": true, "color": "#2dd4bf" }\` so the app creates named per-slot upload buttons. (6) **Thought-complete sync & zero invented labels:** \`gfx.start\` = exact spoken trigger word (NOT leading filler like "Generally"), \`gfx.end\` = end of the ENTIRE spoken thought, and NEVER invent unmentioned milestones (e.g. do NOT add "40" if only 20s/30s/35+ are spoken). Always prefer real Offline Whisper \`[SS.SS]\` timestamps over estimated video timing.
 - **5TH ARCHETYPE — 2D EDITORIAL COLLAGE (GRID PAPER + HIGHLIGHTER + CAMERA PAN — NO 3D NEEDED!):** In addition to all 4 existing archetypes, actively create **2–3 ultra-clean 2D Editorial Collage scenes per video** (ideal for myths, research/studies, newspaper/paper proof, or comparisons!). New additive primitives (**23 total**): **\`gridbg\`** (palette-matched square graph-paper background — **DO NOT default to white/cream every time!** Follow the chapter's HSL color palette via \`params.bgColor\` / \`bgColor\` — e.g. deep slate navy, dark teal, muted sage, warm terracotta, dusty plum, charcoal, or soft cream when it fits), **\`highlighter\`** (animated translucent yellow/amber marker wipe across text/study lines, \`alpha: 0.52\`), **\`sketcharc\`** (animated hand-drawn red/accent curved arc, \`style: "arc"|"underline"|"circle"\`), **\`article\`** (aliases: \`newscard\`/\`bookpage\` — **zero-upload code-drawn news/study/book page** with **pixel-exact animated highlighter sweep** on \`highlight\`! Supports **single page**: \`{ "type": "article", "source": "MEDICAL STUDY", "title": "...", "body": "...", "highlight": "exact phrase" }\`, **AND multi-paper match-cut flip**: add \`"pages": [{ "source": "...", "title": "...", "body": "..." }, ...]\`, \`"highlight": "fertility"\`, \`"flipDur": 0.55\` — papers flip rapidly while the single focal word stays locked dead-center!), plus optional scene-level **\`params.camera: { fromX: 0.42, toX: 0.56, fromY: 0.5, toY: 0.5, fromZ: 1.0, toZ: 1.14 }\`** to smoothly pan & zoom the entire collage together. Combine tilted \`media\` PNG cutouts (\`rot: -6\` / \`+6\` in **DEGREES**, opposing slide-in), \`gridbg\`, \`highlighter\`, and \`sketcharc\`! **COLLAGE ASSET SLOT & EXACT RATIO CONTRACT:** For EVERY \`media\` layer in a collage/layered scene, declare a matching sequential \`broll[]\` upload slot with exact \`aspectRatio\` (**may EXCEED 16:9 or 9:16** when panning/tilting — e.g. \`21:9\` wide pan strip, \`4:3\` study screenshot, \`3:4\` tall cutout, \`1:1\` icon/object cutout), \`mediaType: "png"\`, \`cutout: true\`, and a clean **isolated transparent PNG cutout prompt** (\`"isolated flat editorial vector/photo cutout on transparent background, crisp edges, zero clutter, no baked-in text"\`). On the \`media\` layer itself, copy \`aspectRatio\`, \`cutout: true\`, \`fit: "contain"\`, \`rot\` in degrees (\`-8\`..\`+8\`), and \`rimGlow: false\` on light \`gridbg\` paper (overscan coords like \`w: 1.25–1.5\`, \`overscan: true\` are allowed for \`params.camera\` pan/zoom — images never stretch or clip!).
+- **PHASE A EDITORIAL WALL-MATCHED PRIMITIVES (0 PNGs, AUTO WALL COLOR):** Set "matchWall": true (default) so cards/bars/ink automatically match the speaker room wall brightness & tone! Extra primitives: glowreveal (text, accentIndex/accentLast, strike, italic, serif), arctext (text, radius, startDeg, spanDeg), ovaldraw (hand-drawn oval highlight around punchline), searchbar (text, initial, matchWall), commentbar (text, handle), commentbubbles (items:[{name,time,text,dx,dy}]), orbitring (r, nodes:["1","2","3"], spin), donutcounter (r, value, max, label, suffix).
+- **PHASE B RHYTHM & KINETIC PACK (0 PNGs, AUTO WALL COLOR):** waveform (bars, progress), ecg (heartbeat line), steptrack (steps:["0s","2s","4s","6s"]), pausebars, minitimeline, clipswap (fromLabel, toLabel), focusbrackets, ctamorph (label, doneLabel), hexbadge (icon:eye/shield/user/star/check, text), pillgrid (items[], layout:grid/stack), tallherotext (text, colorTop, colorBottom, focusBox), spotcone, focuscardgrid (items[]), lightsweeplogo (text, tagline, darkBg).
+- **MOVEMENT = WAJAH CAMERA RULE & EXPLAINERS:** Only move camera when story gives a reason! params.camera.mode supports: pushIn (important moment), pullOut (full context), pan (show space), tilt (height/scale), truck (follow sideways), handheld (subtle organic shake/real feel). Extra explainer layers: dotstepper (label, total, active), checkgrid (title, items:[{label,sub}], cols, takeaway).
 - **HYBRID AI GFX MODE + HARD ANTI-CLONE CHOREOGRAPHY:** You are a senior **Creative Director & Motion Designer** — never recycle boring templates! Use **\`layers[]\`** for editable scenes (where the user may tap/drag/resize/recolor elements), **AND** upgrade **2–4 hero showstopper scenes per video** to deterministic **\`customCanvasJs\`** (\`(ctx, t, dur, w, h, params, MGKit, assets)\` — 2.5D camera pan, Bezier area curves, Liquid Glass Bento, morphing diagrams, kinetic split-mask ribbons, zero \`Math.random()\`). **WHOLE-VIDEO MASTER PALETTE + 12 UNIQUE DESIGN ARCHETYPES (ZERO REPEATS!):** Lock **ONE master \`videoPalette\`** for the ENTIRE video (\`bg\`, \`surface\`, \`accent\`, \`secondary\`, \`title\`, \`subtitle\`) so every scene feels like one cohesive studio brand — **EXCEPT semantic emphasis colors on story-critical words ONLY**: \`danger\` (\`#ef4444\` — risk/nuksaan/avoid/warning/myth/smoking/alcohol), \`positive\` (\`#22c55e\` — safe/healthy/benefit/possible), \`highlight\` (\`#facc15\` — hero stat/turning point/\`highlighter\` sweep). The classic centered \`bg + card + kicker + headline + ring\` layout is allowed **MAX 1 TIME per video**. Every \`dynamicGfx[]\` scene MUST have a **UNIQUE structural \`layoutId\`** chosen from **12 distinct archetypes** (ZERO repeated \`layoutId\` across the entire video!): **(1) Kinetic Split-Mask Hook**, **(2) Liquid Glass Hero Bento (\`customCanvasJs\`)**, **(3) Split A vs B Compare**, **(4) 2D Editorial Collage (\`gridbg\` + PNG cutouts + \`highlighter\` + \`sketcharc\` + \`params.camera\`)**, **(5) Transparent Over-Speaker Floating Counter + Lottie**, **(6) Node Flow Diagram (\`customCanvasJs\`)**, **(7) Milestone Timeline Rail**, **(8) Reactive Bezier Area Curve + Tracking Pill (\`customCanvasJs\`)**, **(9) Proportional Bars Breakdown**, **(10) Radial Ring Spotlight**, **(11) Pointer-Line Callout Anatomy (\`media\` + \`callout\` with \`x2\`/\`y2\`)**, **(12) Bento Stat Trio Stack (\`customCanvasJs\`)**. In every non-final chunk's \`"nextPartCue"\`, carry forward **\`"videoPalette"\`**, **\`"semanticColors"\`**, and **\`"usedLayouts": [...]\`** so the next chunk keeps the exact same palette while banning every already-used design! Keep sibling card \`w\`/\`h\` equal, keep \`kicker\` → \`headline\` gap **>= \`0.09\`**, use **max 2 simultaneous B-Roll tracks** (\`track 0\`/\`1\`), and enforce **bright-wall high contrast** (dark ink or frosted dark pill behind transparent text).
 - **STRICT SAFE AREAS (\`16:9\` & \`9:16\` SHORTS-SAFE):** On **\`16:9\`**, keep all elements inside **\`4%–96%\`** (\`x: 0.04..0.96\`, \`y: 0.04..0.96\`). On **\`9:16\` YouTube Shorts / Reels** (phones zoom-crop edges + UI buttons cover bottom/right!), keep ALL text, cards, and hero elements strictly inside **left \`8%\` (\`x >= 0.08\`), right \`14%\` (\`x <= 0.86\`), top \`12%\` (\`y >= 0.12\`), bottom \`24%\` (\`y <= 0.76\`)**, max width **\`0.78\`**, vertical stack only.
-- **ADVANCED 3-LAYER SOUND DESIGN (\`sfx[]\` + \`musicEffects[]\`):** Design cinematic audio like a pro film editor — never slap random single whooshes! **(1) Beat Stacking:** pair major reveals with a **lead-in** (\`riser-short\`/\`swoosh-up\`, \`-0.3s\` before cut) + **impact** (\`subdrop\`/\`bass-drop\`/\`trailer-boom\` on the hit) + **micro-texture** (\`click-ui\`/\`snap\`/\`sparkle\`/\`paper-flip\` as text/cards land). **(2) Stereo & Pitch Depth:** vary \`pan\` (\`-0.6\` left → \`0.0\` center → \`+0.6\` right matching visual movement) and \`pitch\` (\`0.84–1.20\`) so repeated SFX never sound robotic. **(3) Dynamic Music Arc (\`musicEffects[]\`):** use **ONLY** supported types: \`silence_drop\` (\`0.25–0.5s\` right before a shocking hook or twist), \`duck_deep\` (during critical numbers/proofs), and \`lowpass_muffle\` (during flashbacks, warnings, or mood shifts).
+- **PRO 3-LAYER SOUND DESIGN (\`sfx[]\` + \`musicEffects[]\`):** Design broadcast-grade audio like a senior film sound designer — never slap random single whooshes! **(1) Beat Stacking & Exact Offsets:** lead-in (\`riser-short\`/\`swoosh-up\`, **-0.3s to -0.8s** before cut) + transition whoosh (peak **-0.12s** at cut) + impact (\`subdrop\`/\`bass-drop\`/\`trailer-boom\` at **0.0s** exact \`anchorWord\`) + micro-detail (\`click-ui\`/\`snap\`/\`paper-flip\`/\`sparkle\` at **+0.04s** on settle). **(2) Primitive-to-SFX Sync:** \`searchbar\`/\`commentbar\`/\`commentbubbles\` = soft tap/UI pop; \`glowreveal\`/\`lightsweeplogo\` = warm shimmer+whoosh; \`ecg\`/\`waveform\` = subtle pulse blip; \`focusbrackets\`/\`spotcone\` = camera shutter/lens click; \`clipswap\`/\`minitimeline\` = tight swipe whoosh; \`dotstepper\`/\`checkgrid\` = light tick per step; \`camera.mode: pushIn\` = subtle low-pass bass swell, \`pullOut\` = airy reverse swell. **(3) Beat Formulas & Genre Palettes:** Hook (0-3s whoosh -> clean hit), Myth/Twist (\`silence_drop\` 0.25-0.5s -> impact), Proof/Numbers (\`duck_deep\` + subtle click/paper-flip), Outro/CTA (light riser -> gentle chime). Match topic mood (Medical/Doc = warm soft ticks/organic whooshes; Tech = crisp UI/swipes; High-Energy Reel = punchy risers/bass drops; Emotional = airy swells/breath pauses >=0.8s). **(4) Stereo, Pitch & Anti-Spam:** vary \`pan\` (-0.6 left -> 0.0 center -> +0.6 right matching visual motion) and \`pitch\` (0.84-1.20); keep voice loudest (Voice > Impacts > Whooshes > Micro-UI > Music); max **1 heavy impact every 4-8s**, zero double-stacked loud risers, micro-SFX on key beats only. **(5) Dynamic Music Arc (\`musicEffects[]\`):** use **ONLY** supported types: \`silence_drop\`, \`duck_deep\`, and \`lowpass_muffle\`.
 - **OPTIONAL BUILT-IN FALLBACKS (\`"technique": "<id>"\`):** Use only when a quick standard visual truly fits best: \`2d_bar_chart\` (flat 2D editorial charts — NO fake-3D boxes!), \`camera_table_pan\` (keyframe tabletop camera pan with staggered wipe/dissolve reveals + asset cutouts), \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_card_flip\`, \`3d_sphere_globe\` (ONLY for geography/global/world topics), \`3d_floating_card\`. Set \`"isFullScreen": true\` for full-frame scenes. Declare any needed image cutouts/illustrations in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` and link via \`items[].assetKey\`.
 - **WORD-SYNCED ANIMATION REVEAL (NO DUMP-AT-START — MANDATORY):** Do NOT reveal all elements, bars, cards, or cutouts at \`0.0s\`! Inside every \`dynamicGfx[]\` item (\`camera_table_pan\`, \`2d_bar_chart\`, multi-step diagrams), set an explicit \`"enterAt"\` timestamp (seconds **relative to \`gfx.start\`**, e.g. \`0.0\`, \`2.3\`, \`5.1\`) plus optional \`"word": "<trigger word>"\` on **every** \`items[]\` / \`values[]\` object (or pass \`"enterTimes": [0.0, 2.3, 5.1]\`). Each bar/card/cutout MUST stay hidden until that exact spoken word arrives, and in \`camera_table_pan\` the camera will hold on the current station and smoothly pan to the next station right as its \`enterAt\` spoken word hits. Put all graphic content fields (\`title\`, \`subtitle\`, \`labels\`, \`values\`, \`items\`, \`unit\`, \`yPct\`, \`transparentBg\`) cleanly inside \`"params": { ... }\` on each \`dynamicGfx[]\` object.
 - **FACE-SAFE OVERLAYS & ANTI-MICRO-SLICE PACING:** Never place \`hero_brush_word\`, banners, or underlines at \`yPct: 0.50\` over a talking head's mouth/face — use \`yPct: 0.78–0.84\` (lower-third). Keep A-Roll clips **>= 1.2s** (no rapid micro-slices!) and max **2 simultaneous B-Roll slots** at the same timestamp (never stack 3–4 B-Rolls at once).
@@ -983,201 +986,375 @@ ${styleCnt > 1 ? `{
             return null;
           }
         };
-        // Phase 1: Opt-In A-Roll Alpha Matte API (default STRICTLY OFF — never runs automatically!)
+        // Pro Real-Time YCbCr Green Screen / Chroma Key (default STRICTLY OFF)
         window.StudioBgMatte = (function () {
-          const cfg = {
+          const STORAGE_KEY = "exec_chroma_key_v1";
+          const DEFAULTS = {
             enabled: false,
-            path: "",
-            uri: "",
-            width: 0,
-            height: 0,
-            wallRgb: [0.9, 0.9, 0.9],
+            keyColor: "#00b140",
+            similarity: 0.34,
+            smoothness: 0.08,
+            spill: 0.85,
+            shadow: 0.25,
+            choke: 0.0,
+            maskView: false,
             bgMode: "color",
             bgColor: "#141824",
             bgColor2: "#2a2040",
             bgImgPath: "",
           };
-          const _SBG_KEY = "exec_studio_bg_matte_v1";
-          const _saveCfg = () => {
-            try { localStorage.setItem(_SBG_KEY, JSON.stringify(cfg)); } catch {}
-          };
-          const _loadCfg = () => {
-            try {
-              const raw = localStorage.getItem(_SBG_KEY);
-              if (!raw) return;
-              const s = JSON.parse(raw);
-              if (!s || typeof s !== "object") return;
-              if (typeof s.enabled === "boolean") cfg.enabled = s.enabled;
-              if (typeof s.path === "string") cfg.path = s.path;
-              if (typeof s.uri === "string") cfg.uri = s.uri;
-              if (Number(s.width) > 0) cfg.width = Number(s.width);
-              if (Number(s.height) > 0) cfg.height = Number(s.height);
-              if (Array.isArray(s.wallRgb) && s.wallRgb.length === 3) cfg.wallRgb = s.wallRgb;
-              if (s.bgMode === "color" || s.bgMode === "gradient" || s.bgMode === "image") cfg.bgMode = s.bgMode;
-              if (typeof s.bgColor === "string" && s.bgColor) cfg.bgColor = s.bgColor;
-              if (typeof s.bgColor2 === "string" && s.bgColor2) cfg.bgColor2 = s.bgColor2;
-              if (typeof s.bgImgPath === "string") cfg.bgImgPath = s.bgImgPath;
-            } catch {}
-          };
-          _loadCfg();
-          let _progSub = null;
-          return {
-            getState: () => ({ ...cfg }),
-            setEnabled: (flag) => {
-              cfg.enabled = Boolean(flag);
-              _saveCfg();
-              try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
-              return cfg.enabled;
-            },
-            setBackdrop: (opts) => {
-              if (!opts || typeof opts !== "object") return { ...cfg };
-              if (opts.bgMode) cfg.bgMode = String(opts.bgMode);
-              if (opts.bgColor) cfg.bgColor = String(opts.bgColor);
-              if (opts.bgColor2) cfg.bgColor2 = String(opts.bgColor2);
-              if (typeof opts.bgImgPath === "string") cfg.bgImgPath = opts.bgImgPath;
-              _saveCfg();
-              try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
-              return { ...cfg };
-            },
-            revert: () => {
-              cfg.enabled = false;
-              cfg.path = "";
-              cfg.uri = "";
-              cfg.bgImgPath = "";
-              _saveCfg();
-              try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
-              return { ...cfg };
-            },
-            async cancel() {
-              const plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
-              if (plug && typeof plug.cancel === "function") {
-                try { await plug.cancel(); } catch {}
-              }
-              if (_progSub && _progSub.remove) { try { await _progSub.remove(); } catch {} _progSub = null; }
-            },
-            syncPreview() {
-              try { if (window._studioBgPreviewCtl) window._studioBgPreviewCtl.sync(); } catch {}
-            },
-            async generate(onProgress) {
-              const plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
-              if (!plug || typeof plug.generateArollMatte !== "function") {
-                throw new Error("Native GpuExport.generateArollMatte not available in this build");
-              }
-              let arPath = "";
-              try {
-                if (window.__whisperStateBridge && typeof window.__whisperStateBridge.resolveArollPath === "function") {
-                  arPath = String(await window.__whisperStateBridge.resolveArollPath() || "").trim();
+          const SLIDERS = [
+            { key: "similarity", label: "Similarity (Range)", min: 0.0, max: 1.0, step: 0.005, def: 0.34, digits: 3 },
+            { key: "smoothness", label: "Smoothness (Feather)", min: 0.0, max: 0.6, step: 0.005, def: 0.08, digits: 3 },
+            { key: "spill", label: "Spill Suppression", min: 0.0, max: 1.5, step: 0.01, def: 0.85, digits: 2 },
+            { key: "shadow", label: "Shadow Tolerance", min: 0.0, max: 1.0, step: 0.005, def: 0.25, digits: 3 },
+            { key: "choke", label: "Edge Choke (-/+)", min: -0.5, max: 0.5, step: 0.005, def: 0.0, digits: 3 },
+          ];
+          const cfg = Object.assign({}, DEFAULTS);
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+              const saved = JSON.parse(raw);
+              if (saved && typeof saved === "object") {
+                if (typeof saved.enabled === "boolean") cfg.enabled = saved.enabled;
+                if (typeof saved.keyColor === "string" && /^#[0-9a-fA-F]{6}$/.test(saved.keyColor)) cfg.keyColor = saved.keyColor;
+                for (const s of SLIDERS) {
+                  if (Number.isFinite(Number(saved[s.key]))) {
+                    cfg[s.key] = Math.max(s.min, Math.min(s.max, Number(saved[s.key])));
+                  }
                 }
-              } catch {}
-              if (!arPath) {
-                const rawAr = String(state.arollNativeUri || state.arollPath || "").trim();
-                arPath = rawAr.startsWith("content://") ? rawAr : rawAr.replace(/^file:\/\//, "");
+                if (typeof saved.maskView === "boolean") cfg.maskView = saved.maskView;
+                if (saved.bgMode === "color" || saved.bgMode === "gradient" || saved.bgMode === "image") cfg.bgMode = saved.bgMode;
+                if (typeof saved.bgColor === "string" && saved.bgColor) cfg.bgColor = saved.bgColor;
+                if (typeof saved.bgColor2 === "string" && saved.bgColor2) cfg.bgColor2 = saved.bgColor2;
+                if (typeof saved.bgImgPath === "string") cfg.bgImgPath = saved.bgImgPath;
               }
-              if (!arPath) throw new Error("Upload/save an A-Roll video first");
-              if (_progSub && _progSub.remove) { try { await _progSub.remove(); } catch {} _progSub = null; }
-              if (typeof onProgress === "function" && typeof plug.addListener === "function") {
-                try { _progSub = await plug.addListener("matteProgress", onProgress); } catch {}
+            }
+          } catch {}
+
+          function saveCfg() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch {}
+          }
+
+          function hexToRgb01(hex) {
+            const h = String(hex || "#00b140").replace("#", "");
+            if (h.length !== 6) return [0.0, 0.694, 0.251];
+            return [
+              parseInt(h.slice(0, 2), 16) / 255,
+              parseInt(h.slice(2, 4), 16) / 255,
+              parseInt(h.slice(4, 6), 16) / 255,
+            ];
+          }
+
+          function syncPreview() {
+            try {
+              if (window.StudioBgPreview && typeof window.StudioBgPreview.sync === "function") {
+                window.StudioBgPreview.sync();
               }
-              try {
-                const res = await plug.generateArollMatte({ videoPath: arPath, fps: 30, maxSide: 512 });
-                cfg.enabled = true;
-                cfg.path = (res && res.path) || "";
-                cfg.uri = (res && res.uri) || "";
-                cfg.width = Number((res && res.width) || 0);
-                cfg.height = Number((res && res.height) || 0);
-                if (res && Array.isArray(res.wallRgb) && res.wallRgb.length === 3) cfg.wallRgb = res.wallRgb;
-                _saveCfg();
-                return { ...cfg };
-              } finally {
-                if (_progSub && _progSub.remove) { try { await _progSub.remove(); } catch {} _progSub = null; }
-              }
-            },
+            } catch {}
+          }
+
+          function getState() {
+            return Object.assign({}, cfg);
+          }
+
+          function setEnabled(flag) {
+            cfg.enabled = Boolean(flag);
+            saveCfg();
+            syncPreview();
+            return getState();
+          }
+
+          function setParam(key, value) {
+            const def = SLIDERS.find((s) => s.key === key);
+            if (!def) return getState();
+            const n = Number(value);
+            if (Number.isFinite(n)) {
+              cfg[key] = Math.max(def.min, Math.min(def.max, n));
+              saveCfg();
+              syncPreview();
+            }
+            return getState();
+          }
+
+          function resetParam(key) {
+            const def = SLIDERS.find((s) => s.key === key);
+            if (!def) return getState();
+            cfg[key] = def.def;
+            saveCfg();
+            syncPreview();
+            return getState();
+          }
+
+          function resetAllParams() {
+            cfg.keyColor = DEFAULTS.keyColor;
+            cfg.maskView = false;
+            for (const s of SLIDERS) cfg[s.key] = s.def;
+            saveCfg();
+            syncPreview();
+            return getState();
+          }
+
+          function setBackdrop(opts) {
+            const o = opts || {};
+            if (typeof o.keyColor === "string" && /^#[0-9a-fA-F]{6}$/.test(o.keyColor)) cfg.keyColor = o.keyColor;
+            if (typeof o.maskView === "boolean") cfg.maskView = o.maskView;
+            if (o.bgMode === "color" || o.bgMode === "gradient" || o.bgMode === "image") cfg.bgMode = o.bgMode;
+            if (typeof o.bgColor === "string" && o.bgColor) cfg.bgColor = o.bgColor;
+            if (typeof o.bgColor2 === "string" && o.bgColor2) cfg.bgColor2 = o.bgColor2;
+            if (typeof o.bgImgPath === "string") cfg.bgImgPath = o.bgImgPath;
+            saveCfg();
+            syncPreview();
+            return getState();
+          }
+
+          function revert() {
+            cfg.enabled = false;
+            saveCfg();
+            syncPreview();
+            return getState();
+          }
+
+          return {
+            SLIDERS,
+            getState,
+            hexToRgb01,
+            setEnabled,
+            setParam,
+            resetParam,
+            resetAllParams,
+            setBackdrop,
+            revert,
+            syncPreview,
           };
         })();
 
-        // Phase 2: Visible "🎭 Studio BG" button + compact modal (strictly OFF by default!)
-        (function _mountStudioBgUi() {
-          function _ensureModal() {
-            if (document.getElementById("studioBgModal")) return document.getElementById("studioBgModal");
-            const wrap = document.createElement("div");
-            wrap.id = "studioBgModal";
-            wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.68);display:none;align-items:center;justify-content:center;padding:16px;";
-            wrap.innerHTML = `
-              <div style="width:100%;max-width:340px;background:#12151f;border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:14px;color:#fff;font-family:Inter,system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                  <div style="font-size:13px;font-weight:800;">🎭 Studio BG (A-Roll Matte)</div>
-                  <button type="button" id="sbgCloseBtn" style="background:rgba(255,255,255,0.08);border:none;color:#fff;width:28px;height:28px;border-radius:8px;font-size:14px;cursor:pointer;">✕</button>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:10px;">
-                  <span style="font-size:12px;font-weight:700;">Enable Studio BG</span>
-                  <button type="button" id="sbgToggleBtn" style="padding:5px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font-size:11px;font-weight:800;cursor:pointer;">OFF</button>
-                </div>
-                <div style="font-size:10px;opacity:0.72;margin-bottom:6px;">Backdrop Mode (auto wall-color despill)</div>
-                <select id="sbgModeSel" style="width:100%;height:34px;border-radius:8px;background:#1c2130;color:#fff;border:1px solid rgba(255,255,255,0.16);padding:0 8px;font-size:12px;margin-bottom:8px;">
-                  <option value="color">Solid Color</option>
-                  <option value="gradient">Smooth Gradient</option>
-                  <option value="image">Custom Studio Photo</option>
-                </select>
-                <div style="display:flex;gap:8px;margin-bottom:10px;">
-                  <label style="flex:1;font-size:10px;opacity:0.8;">Color 1<input id="sbgClr1" type="color" value="#141824" style="display:block;width:100%;height:30px;border:none;border-radius:6px;background:none;margin-top:3px;"></label>
-                  <label style="flex:1;font-size:10px;opacity:0.8;">Color 2<input id="sbgClr2" type="color" value="#2a2040" style="display:block;width:100%;height:30px;border:none;border-radius:6px;background:none;margin-top:3px;"></label>
-                </div>
-                <div style="margin-bottom:10px;">
-                  <input id="sbgPhotoInp" type="file" accept="image/*" hidden>
-                  <button type="button" id="sbgPhotoBtn" style="width:100%;height:32px;border-radius:8px;border:1px dashed rgba(255,255,255,0.28);background:rgba(255,255,255,0.04);color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;">+ Upload Studio Photo (Optional)</button>
-                </div>
-                <button type="button" id="sbgGenBtn" style="width:100%;height:36px;border-radius:9px;border:none;background:linear-gradient(135deg,#7c5cff,#2dd4bf);color:#fff;font-size:12px;font-weight:800;cursor:pointer;margin-bottom:6px;">Generate Matte (aroll_matte.mp4)</button>
-                <div id="sbgProgWrap" style="display:none;margin-bottom:8px;">
-                  <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.1);overflow:hidden;">
-                    <div id="sbgProgBar" style="height:100%;width:0%;background:#2dd4bf;transition:width 120ms linear;"></div>
+        // Visible Dock Button + Pro Green Screen (Chroma Key) Controls Modal
+        (function initProChromaKeyUI() {
+          function ensureBtn() {
+            if (document.getElementById("sbgDockBtn")) return;
+            const host = document.getElementById("openStyleBtn")?.parentElement || document.getElementById("openToolsBtn")?.parentElement;
+            if (!host) return;
+            const b = document.createElement("button");
+            b.id = "sbgDockBtn";
+            b.type = "button";
+            b.className = "px-2 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap";
+            b.innerHTML = "<span>🎭</span><span>BG</span>";
+            b.title = "Pro Green Screen (Chroma Key)";
+            b.onclick = openModal;
+            host.appendChild(b);
+          }
+
+          function buildSliderRowsHtml() {
+            const sliders = window.StudioBgMatte.SLIDERS || [];
+            return sliders.map((s) => `
+              <div style="margin-bottom:10px;background:#0d1322;border:1px solid #1f2a44;border-radius:10px;padding:8px 10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+                  <span style="font-size:11px;color:#cbd5e1;font-weight:600;">${s.label}</span>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span id="ckVal_${s.key}" style="font-size:11px;color:#34d399;font-variant-numeric:tabular-nums;min-width:44px;text-align:right;">${s.def.toFixed(s.digits)}</span>
+                    <button type="button" data-ck-rst="${s.key}" title="Reset ${s.label}" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:6px;padding:2px 6px;font-size:11px;line-height:1.2;">↺</button>
                   </div>
-                  <div id="sbgStatusTxt" style="font-size:10px;opacity:0.82;margin-top:4px;text-align:center;">Preparing...</div>
-                  <button type="button" id="sbgCancelBtn" style="display:none;width:100%;height:28px;margin-top:6px;border-radius:8px;border:1px solid rgba(245,158,11,0.55);background:rgba(245,158,11,0.14);color:#fde68a;font-size:11px;font-weight:800;cursor:pointer;">Cancel Matte</button>
                 </div>
-                <button type="button" id="sbgRevertBtn" style="width:100%;height:30px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;font-size:11px;font-weight:700;cursor:pointer;">Revert Original A-Roll</button>
-              </div>`;
-            document.body.appendChild(wrap);
-            const syncUi = () => {
-              const st = window.StudioBgMatte.getState();
-              const tBtn = document.getElementById("sbgToggleBtn");
-              const mSel = document.getElementById("sbgModeSel");
-              const c1 = document.getElementById("sbgClr1");
-              const c2 = document.getElementById("sbgClr2");
-              const dockBtn = document.getElementById("dockStudioBgBtn");
-              if (tBtn) {
-                tBtn.textContent = st.enabled ? (st.path ? "ON ✓" : "ON (No Matte)") : "OFF";
-                tBtn.style.background = st.enabled ? "rgba(34,197,94,0.28)" : "rgba(255,255,255,0.08)";
-                tBtn.style.borderColor = st.enabled ? "rgba(74,222,128,0.7)" : "rgba(255,255,255,0.18)";
-              }
-              if (mSel) mSel.value = st.bgMode || "color";
-              if (c1) c1.value = st.bgColor || "#141824";
-              if (c2) c2.value = st.bgColor2 || "#2a2040";
-              if (dockBtn) {
-                dockBtn.style.borderColor = st.enabled ? "#2dd4bf" : "rgba(255,255,255,0.16)";
-                dockBtn.textContent = st.enabled ? "🎭 BG: ON" : "🎭 BG";
-              }
-            };
-            wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.style.display = "none"; });
-            document.getElementById("sbgCloseBtn").onclick = () => { wrap.style.display = "none"; };
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button type="button" data-ck-dec="${s.key}" style="width:28px;height:26px;border-radius:6px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;font-size:14px;font-weight:700;line-height:1;flex-shrink:0;">−</button>
+                  <input id="ckRng_${s.key}" data-ck-rng="${s.key}" type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.def}" style="flex:1;accent-color:#10b981;height:6px;"/>
+                  <button type="button" data-ck-inc="${s.key}" style="width:28px;height:26px;border-radius:6px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;font-size:14px;font-weight:700;line-height:1;flex-shrink:0;">+</button>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:9px;color:#64748b;margin-top:3px;">
+                  <span>${s.min.toFixed(s.digits)}</span>
+                  <span>def ${s.def.toFixed(s.digits)}</span>
+                  <span>${s.max.toFixed(s.digits)}</span>
+                </div>
+              </div>
+            `).join("");
+          }
+
+          function openModal() {
+            let m = document.getElementById("sbgModal");
+            if (!m) {
+              m = document.createElement("div");
+              m.id = "sbgModal";
+              m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(5,8,16,0.78);display:flex;align-items:flex-end;justify-content:center;padding:12px;";
+              m.innerHTML = `
+                <div style="width:100%;max-width:440px;max-height:88vh;overflow-y:auto;background:#111827;border:1px solid #334155;border-radius:16px;padding:14px;color:#f1f5f9;font-family:system-ui,sans-serif;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <div style="font-size:14px;font-weight:700;">🎭 Pro Green Screen (Chroma Key)</div>
+                    <button id="sbgCloseBtn" type="button" style="background:transparent;color:#94a3b8;border:none;font-size:18px;cursor:pointer;">✕</button>
+                  </div>
+
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+                    <button id="sbgToggleBtn" type="button" style="padding:8px;border-radius:8px;font-size:12px;font-weight:700;background:#1f2937;color:#cbd5e1;border:1px solid #334155;">OFF</button>
+                    <button id="ckMaskViewBtn" type="button" style="padding:8px;border-radius:8px;font-size:12px;font-weight:600;background:#1f2937;color:#cbd5e1;border:1px solid #334155;">View: Final</button>
+                  </div>
+
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;background:#0d1322;border:1px solid #1f2a44;border-radius:10px;padding:8px 10px;">
+                    <span style="font-size:11px;color:#cbd5e1;font-weight:600;">Key Color</span>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <button type="button" data-ck-swatch="#00b140" title="Studio Green" style="width:22px;height:22px;border-radius:50%;background:#00b140;border:2px solid #e2e8f0;"></button>
+                      <button type="button" data-ck-swatch="#00ff00" title="Pure Green" style="width:22px;height:22px;border-radius:50%;background:#00ff00;border:1px solid #475569;"></button>
+                      <button type="button" data-ck-swatch="#0047ab" title="Blue Screen" style="width:22px;height:22px;border-radius:50%;background:#0047ab;border:1px solid #475569;"></button>
+                      <input id="ckKeyColor" type="color" value="#00b140" style="width:36px;height:24px;border:none;background:transparent;padding:0;"/>
+                    </div>
+                  </div>
+
+                  <div style="margin-bottom:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                      <span style="font-size:11px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.04em;">Pro Controls (Extreme Range)</span>
+                      <button id="ckResetAllBtn" type="button" style="background:#1e293b;color:#fca5a5;border:1px solid #7f1d1d;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;">↺ Reset All</button>
+                    </div>
+                    ${buildSliderRowsHtml()}
+                  </div>
+
+                  <div style="font-size:11px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px;">Studio Backdrop</div>
+                  <div style="display:flex;gap:6px;margin-bottom:8px;">
+                    <select id="sbgModeSel" style="flex:1;background:#1f2937;color:#f1f5f9;border:1px solid #334155;border-radius:8px;padding:6px;font-size:12px;">
+                      <option value="color">Solid Color</option>
+                      <option value="gradient">Smooth Gradient</option>
+                      <option value="image">Custom Studio Photo</option>
+                    </select>
+                    <input id="sbgClr1" type="color" value="#141824" style="width:38px;height:32px;border:none;background:transparent;"/>
+                    <input id="sbgClr2" type="color" value="#2a2040" style="width:38px;height:32px;border:none;background:transparent;"/>
+                  </div>
+                  <input id="sbgPhotoInp" type="file" accept="image/*" style="display:none;"/>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <button id="sbgPhotoBtn" type="button" style="padding:8px;border-radius:8px;font-size:12px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;">Upload BG Photo</button>
+                    <button id="sbgRevertBtn" type="button" style="padding:8px;border-radius:8px;font-size:12px;background:#3f1d1d;color:#fca5a5;border:1px solid #7f1d1d;">Turn Off BG</button>
+                  </div>
+                  <div id="sbgStatusTxt" style="margin-top:8px;font-size:11px;color:#94a3b8;">Real-time YCbCr GPU shader — 0 sec wait, full 1080p export.</div>
+                </div>
+              `;
+              document.body.appendChild(m);
+              bindModalEvents(m);
+            }
+            refreshUI();
+            m.style.display = "flex";
+          }
+
+          function refreshUI() {
+            const st = window.StudioBgMatte.getState();
+            const tBtn = document.getElementById("sbgToggleBtn");
+            if (tBtn) {
+              tBtn.textContent = st.enabled ? "ON (Active)" : "OFF";
+              tBtn.style.background = st.enabled ? "#065f46" : "#1f2937";
+              tBtn.style.color = st.enabled ? "#a7f3d0" : "#cbd5e1";
+              tBtn.style.borderColor = st.enabled ? "#10b981" : "#334155";
+            }
+            const mvBtn = document.getElementById("ckMaskViewBtn");
+            if (mvBtn) {
+              mvBtn.textContent = st.maskView ? "View: Alpha Mask" : "View: Final";
+              mvBtn.style.background = st.maskView ? "#1e3a8a" : "#1f2937";
+              mvBtn.style.color = st.maskView ? "#bfdbfe" : "#cbd5e1";
+              mvBtn.style.borderColor = st.maskView ? "#3b82f6" : "#334155";
+            }
+            const kc = document.getElementById("ckKeyColor");
+            if (kc) kc.value = st.keyColor || "#00b140";
+            for (const s of (window.StudioBgMatte.SLIDERS || [])) {
+              const rng = document.getElementById("ckRng_" + s.key);
+              const val = document.getElementById("ckVal_" + s.key);
+              const cur = Number.isFinite(Number(st[s.key])) ? Number(st[s.key]) : s.def;
+              if (rng) rng.value = String(cur);
+              if (val) val.textContent = cur.toFixed(s.digits);
+            }
+            const sel = document.getElementById("sbgModeSel");
+            if (sel) sel.value = st.bgMode || "color";
+            const c1 = document.getElementById("sbgClr1");
+            if (c1) c1.value = st.bgColor || "#141824";
+            const c2 = document.getElementById("sbgClr2");
+            if (c2) c2.value = st.bgColor2 || "#2a2040";
+          }
+
+          function bindModalEvents(m) {
+            document.getElementById("sbgCloseBtn").onclick = () => { m.style.display = "none"; };
+            m.onclick = (e) => { if (e.target === m) m.style.display = "none"; };
+
             document.getElementById("sbgToggleBtn").onclick = () => {
               const cur = window.StudioBgMatte.getState();
-              const nextOn = !cur.enabled;
-              window.StudioBgMatte.setEnabled(nextOn);
-              if (nextOn && window.StudioBgMatte.syncPreview) window.StudioBgMatte.syncPreview();
-              syncUi();
+              window.StudioBgMatte.setEnabled(!cur.enabled);
+              refreshUI();
             };
-            document.getElementById("sbgModeSel").onchange = (e) => { window.StudioBgMatte.setBackdrop({ bgMode: e.target.value }); syncUi(); };
-            document.getElementById("sbgClr1").oninput = (e) => { window.StudioBgMatte.setBackdrop({ bgColor: e.target.value }); };
-            document.getElementById("sbgClr2").oninput = (e) => { window.StudioBgMatte.setBackdrop({ bgColor2: e.target.value }); };
-            const pInp = document.getElementById("sbgPhotoInp");
-            document.getElementById("sbgPhotoBtn").onclick = () => pInp.click();
-            pInp.onchange = async (e) => {
-              const f = e.target && e.target.files && e.target.files[0];
+
+            document.getElementById("ckMaskViewBtn").onclick = () => {
+              const cur = window.StudioBgMatte.getState();
+              window.StudioBgMatte.setBackdrop({ maskView: !cur.maskView });
+              refreshUI();
+            };
+
+            document.getElementById("ckKeyColor").oninput = (e) => {
+              window.StudioBgMatte.setBackdrop({ keyColor: e.target.value });
+            };
+
+            m.querySelectorAll("[data-ck-swatch]").forEach((btn) => {
+              btn.onclick = () => {
+                window.StudioBgMatte.setBackdrop({ keyColor: btn.getAttribute("data-ck-swatch") });
+                refreshUI();
+              };
+            });
+
+            m.querySelectorAll("[data-ck-rng]").forEach((inp) => {
+              inp.oninput = (e) => {
+                const key = inp.getAttribute("data-ck-rng");
+                const st = window.StudioBgMatte.setParam(key, e.target.value);
+                const s = window.StudioBgMatte.SLIDERS.find((x) => x.key === key);
+                const val = document.getElementById("ckVal_" + key);
+                if (val && s) val.textContent = Number(st[key]).toFixed(s.digits);
+              };
+            });
+
+            m.querySelectorAll("[data-ck-dec]").forEach((btn) => {
+              btn.onclick = () => {
+                const key = btn.getAttribute("data-ck-dec");
+                const s = window.StudioBgMatte.SLIDERS.find((x) => x.key === key);
+                if (!s) return;
+                const cur = Number(window.StudioBgMatte.getState()[key]);
+                const next = Math.round((cur - s.step) / s.step) * s.step;
+                window.StudioBgMatte.setParam(key, next);
+                refreshUI();
+              };
+            });
+
+            m.querySelectorAll("[data-ck-inc]").forEach((btn) => {
+              btn.onclick = () => {
+                const key = btn.getAttribute("data-ck-inc");
+                const s = window.StudioBgMatte.SLIDERS.find((x) => x.key === key);
+                if (!s) return;
+                const cur = Number(window.StudioBgMatte.getState()[key]);
+                const next = Math.round((cur + s.step) / s.step) * s.step;
+                window.StudioBgMatte.setParam(key, next);
+                refreshUI();
+              };
+            });
+
+            m.querySelectorAll("[data-ck-rst]").forEach((btn) => {
+              btn.onclick = () => {
+                window.StudioBgMatte.resetParam(btn.getAttribute("data-ck-rst"));
+                refreshUI();
+              };
+            });
+
+            document.getElementById("ckResetAllBtn").onclick = () => {
+              window.StudioBgMatte.resetAllParams();
+              refreshUI();
+            };
+
+            document.getElementById("sbgModeSel").onchange = (e) => {
+              window.StudioBgMatte.setBackdrop({ bgMode: e.target.value });
+            };
+            document.getElementById("sbgClr1").oninput = (e) => {
+              window.StudioBgMatte.setBackdrop({ bgColor: e.target.value });
+            };
+            document.getElementById("sbgClr2").oninput = (e) => {
+              window.StudioBgMatte.setBackdrop({ bgColor2: e.target.value });
+            };
+
+            document.getElementById("sbgPhotoBtn").onclick = () => document.getElementById("sbgPhotoInp").click();
+            document.getElementById("sbgPhotoInp").onchange = async (e) => {
+              const f = e.target.files && e.target.files[0];
               if (!f) return;
               window._studioBgPhotoFile = f;
+              try { if (window._studioBgPhotoUrl) URL.revokeObjectURL(window._studioBgPhotoUrl); } catch {}
+              window._studioBgPhotoUrl = URL.createObjectURL(f);
               window.StudioBgMatte.setBackdrop({ bgMode: "image" });
-              document.getElementById("sbgPhotoBtn").textContent = "✓ " + f.name;
-              syncUi();
               try {
                 const _fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
                 if (typeof writeNativeDocFile === "function" && _fs && typeof _fs.getUri === "function") {
@@ -1185,278 +1362,248 @@ ${styleCnt > 1 ? `{
                   const _u = await _fs.getUri({ path: "studio_bg_photo.jpg", directory: "DATA" });
                   const _fp = String((_u && _u.uri) || "").replace(/^file:\/\//, "");
                   if (_fp) window.StudioBgMatte.setBackdrop({ bgImgPath: _fp });
+                  const stTxt = document.getElementById("sbgStatusTxt");
+                  if (stTxt) stTxt.textContent = "Studio BG photo saved (ready for preview & export).";
                 }
               } catch {}
+              refreshUI();
             };
-            document.getElementById("sbgCancelBtn").onclick = async () => {
-              const cBtn = document.getElementById("sbgCancelBtn");
-              const stTxt = document.getElementById("sbgStatusTxt");
-              cBtn.disabled = true;
-              stTxt.textContent = "Cancelling...";
-              await window.StudioBgMatte.cancel();
-            };
-            document.getElementById("sbgGenBtn").onclick = async () => {
-              const pw = document.getElementById("sbgProgWrap");
-              const pb = document.getElementById("sbgProgBar");
-              const stTxt = document.getElementById("sbgStatusTxt");
-              const gBtn = document.getElementById("sbgGenBtn");
-              const cBtn = document.getElementById("sbgCancelBtn");
-              pw.style.display = "block";
-              pb.style.width = "2%";
-              stTxt.textContent = "Starting RVM ONNX (Hair-Strand Alpha, 30fps)...";
-              gBtn.disabled = true;
-              cBtn.style.display = "block";
-              cBtn.disabled = false;
-              try {
-                await window.StudioBgMatte.generate((ev) => {
-                  const pct = Math.max(1, Math.min(100, Number((ev && ev.pct) || 0)));
-                  pb.style.width = pct + "%";
-                  stTxt.textContent = `${ev.engine || "RVM"} Matte: ${pct}% (${ev.done || 0}/${ev.total || 0})`;
-                });
-                pb.style.width = "100%";
-                stTxt.textContent = "Matte Ready ✓ (Live Preview Active)";
-                if (window.StudioBgMatte.syncPreview) window.StudioBgMatte.syncPreview();
-                if (typeof showToast === "function") showToast("Studio BG Matte ready ✓");
-              } catch (err) {
-                const msg = (err && err.message) ? err.message : String(err);
-                if (/cancel/i.test(msg)) {
-                  stTxt.textContent = "Matte generation cancelled.";
-                  pb.style.width = "0%";
-                } else {
-                  stTxt.textContent = "Error: " + msg;
-                }
-              } finally {
-                gBtn.disabled = false;
-                cBtn.style.display = "none";
-                cBtn.disabled = false;
-                syncUi();
-              }
-            };
+
             document.getElementById("sbgRevertBtn").onclick = () => {
               window.StudioBgMatte.revert();
-              window._studioBgPhotoFile = null;
-              document.getElementById("sbgPhotoBtn").textContent = "+ Upload Studio Photo (Optional)";
-              document.getElementById("sbgProgWrap").style.display = "none";
-              syncUi();
-              if (typeof showToast === "function") showToast("Reverted to original A-Roll");
+              refreshUI();
             };
-            wrap._syncUi = syncUi;
-            syncUi();
-            return wrap;
           }
-          function _mountBtn() {
-            if (document.getElementById("dockStudioBgBtn")) return;
-            const anchor = document.getElementById("dockGfxBtn") || document.getElementById("exportBtn");
-            const btn = document.createElement("button");
-            btn.id = "dockStudioBgBtn";
-            btn.type = "button";
-            btn.textContent = "🎭 BG";
-            btn.style.cssText = "height:32px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.16);background:rgba(18,21,31,0.88);color:#fff;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;";
-            btn.onclick = () => { const m = _ensureModal(); if (m._syncUi) m._syncUi(); m.style.display = "flex"; };
-            try {
-              const _stInit = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
-              if (_stInit && _stInit.enabled) {
-                btn.style.borderColor = "#2dd4bf";
-                btn.textContent = "🎭 BG: ON";
+
+          if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ensureBtn);
+          else ensureBtn();
+          setTimeout(ensureBtn, 800);
+        })();
+
+        // Single-Video 60fps Live WebGL1 Chroma Key Preview (exact match to FS_OES_CHROMA)
+        window.StudioBgPreview = (function () {
+          let gl = null, prog = null, texMain = null, texBg = null, bgUrlLoaded = "", rafId = 0, running = false;
+          let bgImgEl = null;
+
+          function ensureCanvas() {
+            const mv = document.getElementById("mainVideo");
+            if (!mv || !mv.parentElement) return null;
+            let cv = document.getElementById("sbgPreviewCanvas");
+            if (!cv) {
+              cv = document.createElement("canvas");
+              cv.id = "sbgPreviewCanvas";
+              cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:2;display:none;";
+              mv.parentElement.appendChild(cv);
+            }
+            return cv;
+          }
+
+          function initGl(cv) {
+            if (gl) return true;
+            gl = cv.getContext("webgl", { alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+            if (!gl) return false;
+            const vsSrc = "attribute vec2 aPos; attribute vec2 aTex; varying vec2 vTex; void main(){ vTex=aTex; gl_Position=vec4(aPos,0.0,1.0); }";
+            const fsSrc = `
+              precision mediump float;
+              varying vec2 vTex;
+              uniform sampler2D uMain;
+              uniform sampler2D uBg;
+              uniform int uHasBgTex;
+              uniform int uBgMode;
+              uniform vec3 uBgColor;
+              uniform vec3 uBgColor2;
+              uniform vec3 uKeyRgb;
+              uniform float uSim;
+              uniform float uSmooth;
+              uniform float uSpill;
+              uniform float uShadow;
+              uniform float uChoke;
+              uniform int uMaskView;
+              vec2 rgbToCbCr(vec3 c) {
+                float cb = 0.5 - 0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b;
+                float cr = 0.5 + 0.5 * c.r - 0.418688 * c.g - 0.081312 * c.b;
+                return vec2(cb, cr);
               }
-            } catch {}
-            if (anchor && anchor.parentNode) {
-              anchor.parentNode.insertBefore(btn, anchor.nextSibling);
-            } else {
-              btn.style.position = "fixed";
-              btn.style.top = "62px";
-              btn.style.right = "12px";
-              btn.style.zIndex = "998";
-              document.body.appendChild(btn);
+              void main() {
+                vec4 c = texture2D(uMain, vTex);
+                float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+                vec2 keyCC = rgbToCbCr(uKeyRgb);
+                vec2 pixCC = rgbToCbCr(c.rgb);
+                float d = distance(pixCC, keyCC);
+                float gDom = clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0);
+                float bDom = clamp((c.b - max(c.r, c.g)) * 3.0, 0.0, 1.0);
+                float dom = max(gDom, bDom);
+                float shBoost = (1.0 - smoothstep(0.05, 0.45, luma)) * uShadow * dom * 0.22;
+                float lo = max(0.0, uSim - uChoke * 0.18 + shBoost);
+                float hi = max(lo + 0.002, lo + max(0.002, uSmooth));
+                float a = smoothstep(lo, hi, d);
+                if (uMaskView == 1) {
+                  gl_FragColor = vec4(vec3(a), 1.0);
+                  return;
+                }
+                vec3 fg = c.rgb;
+                if (uKeyRgb.g >= uKeyRgb.b && uKeyRgb.g >= uKeyRgb.r) {
+                  float rbMax = max(fg.r, fg.b);
+                  float spAmt = max(0.0, fg.g - rbMax) * clamp(uSpill, 0.0, 1.5);
+                  fg.g = max(0.0, fg.g - spAmt);
+                } else if (uKeyRgb.b >= uKeyRgb.r) {
+                  float rgMax = max(fg.r, fg.g);
+                  float spAmt = max(0.0, fg.b - rgMax) * clamp(uSpill, 0.0, 1.5);
+                  fg.b = max(0.0, fg.b - spAmt);
+                }
+                vec3 bg = uBgColor;
+                if (uBgMode == 1) {
+                  bg = mix(uBgColor, uBgColor2, clamp(vTex.y, 0.0, 1.0));
+                } else if (uBgMode == 2 && uHasBgTex == 1) {
+                  bg = texture2D(uBg, vTex).rgb;
+                }
+                gl_FragColor = vec4(mix(bg, fg, a), 1.0);
+              }
+            `;
+            const mk = (t, s) => {
+              const sh = gl.createShader(t);
+              gl.shaderSource(sh, s);
+              gl.compileShader(sh);
+              return sh;
+            };
+            const p = gl.createProgram();
+            gl.attachShader(p, mk(gl.VERTEX_SHADER, vsSrc));
+            gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fsSrc));
+            gl.linkProgram(p);
+            if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return false;
+            prog = p;
+            gl.useProgram(prog);
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,0,1, 1,-1,1,1, -1,1,0,0, 1,1,1,0]), gl.STATIC_DRAW);
+            const ap = gl.getAttribLocation(prog, "aPos");
+            const at = gl.getAttribLocation(prog, "aTex");
+            gl.enableVertexAttribArray(ap);
+            gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 16, 0);
+            gl.enableVertexAttribArray(at);
+            gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 16, 8);
+            const mkTex = () => {
+              const tx = gl.createTexture();
+              gl.bindTexture(gl.TEXTURE_2D, tx);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+              return tx;
+            };
+            texMain = mkTex();
+            texBg = mkTex();
+            return true;
+          }
+
+          function ensureBgImg() {
+            let url = window._studioBgPhotoUrl || "";
+            if (!url) {
+              try {
+                const st = window.StudioBgMatte.getState();
+                if (st.bgImgPath && window.Capacitor && window.Capacitor.convertFileSrc) {
+                  const full = st.bgImgPath.startsWith("file://") ? st.bgImgPath : ("file://" + st.bgImgPath);
+                  url = window.Capacitor.convertFileSrc(full);
+                }
+              } catch {}
+            }
+            if (!url || url === bgUrlLoaded) return;
+            bgUrlLoaded = url;
+            const im = new Image();
+            im.crossOrigin = "anonymous";
+            im.onload = () => { bgImgEl = im; };
+            im.src = url;
+          }
+
+          function renderFrame() {
+            if (!running) return;
+            const mv = document.getElementById("mainVideo");
+            const cv = ensureCanvas();
+            const st = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
+            if (!mv || !cv || !st || !st.enabled) {
+              running = false;
+              if (cv) cv.style.display = "none";
+              if (mv) mv.style.opacity = "";
+              return;
+            }
+            if (mv.readyState >= 2 && mv.videoWidth > 0 && mv.videoHeight > 0 && initGl(cv)) {
+              const dw = Math.min(720, mv.videoWidth);
+              const dh = Math.round(dw * (mv.videoHeight / mv.videoWidth));
+              if (cv.width !== dw || cv.height !== dh) {
+                cv.width = dw;
+                cv.height = dh;
+                gl.viewport(0, 0, dw, dh);
+              }
+              gl.useProgram(prog);
+              gl.activeTexture(gl.TEXTURE0);
+              gl.bindTexture(gl.TEXTURE_2D, texMain);
+              try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mv); } catch {}
+              gl.uniform1i(gl.getUniformLocation(prog, "uMain"), 0);
+
+              let hasBg = 0;
+              if (st.bgMode === "image") {
+                ensureBgImg();
+                if (bgImgEl && bgImgEl.complete && bgImgEl.naturalWidth > 0) {
+                  gl.activeTexture(gl.TEXTURE1);
+                  gl.bindTexture(gl.TEXTURE_2D, texBg);
+                  try {
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgImgEl);
+                    hasBg = 1;
+                  } catch {}
+                }
+              }
+              gl.uniform1i(gl.getUniformLocation(prog, "uBg"), 1);
+              gl.uniform1i(gl.getUniformLocation(prog, "uHasBgTex"), hasBg);
+              const modeInt = st.bgMode === "gradient" ? 1 : (st.bgMode === "image" ? 2 : 0);
+              gl.uniform1i(gl.getUniformLocation(prog, "uBgMode"), modeInt);
+              const c1 = window.StudioBgMatte.hexToRgb01(st.bgColor || "#141824");
+              const c2 = window.StudioBgMatte.hexToRgb01(st.bgColor2 || "#2a2040");
+              const kr = window.StudioBgMatte.hexToRgb01(st.keyColor || "#00b140");
+              gl.uniform3f(gl.getUniformLocation(prog, "uBgColor"), c1[0], c1[1], c1[2]);
+              gl.uniform3f(gl.getUniformLocation(prog, "uBgColor2"), c2[0], c2[1], c2[2]);
+              gl.uniform3f(gl.getUniformLocation(prog, "uKeyRgb"), kr[0], kr[1], kr[2]);
+              gl.uniform1f(gl.getUniformLocation(prog, "uSim"), Number(st.similarity));
+              gl.uniform1f(gl.getUniformLocation(prog, "uSmooth"), Number(st.smoothness));
+              gl.uniform1f(gl.getUniformLocation(prog, "uSpill"), Number(st.spill));
+              gl.uniform1f(gl.getUniformLocation(prog, "uShadow"), Number(st.shadow));
+              gl.uniform1f(gl.getUniformLocation(prog, "uChoke"), Number(st.choke));
+              gl.uniform1i(gl.getUniformLocation(prog, "uMaskView"), st.maskView ? 1 : 0);
+              gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+              cv.style.display = "block";
+              mv.style.opacity = "0";
+            }
+            rafId = requestAnimationFrame(renderFrame);
+          }
+
+          function sync() {
+            const st = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
+            const mv = document.getElementById("mainVideo");
+            const cv = ensureCanvas();
+            if (!st || !st.enabled) {
+              running = false;
+              if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+              if (cv) cv.style.display = "none";
+              if (mv) mv.style.opacity = "";
+              return;
+            }
+            if (!running) {
+              running = true;
+              rafId = requestAnimationFrame(renderFrame);
             }
           }
-          if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", _mountBtn);
-          else setTimeout(_mountBtn, 250);
 
-          // Phase 3: Live Synced WebGL Matte Preview (strictly idle/hidden when OFF!)
-          window._studioBgPreviewCtl = (function () {
-            let rafId = 0, gl = null, prog = 0, canvas = null, mVid = null;
-            let texAr = null, texMt = null, texBg = null;
-            let loadedMatteSrc = "", loadedBgFile = null, bgImgReady = false;
-            const hexToRgb = (hex, fb) => {
-              const s = String(hex || "").replace("#", "");
-              if (s.length !== 6) return fb;
-              return [parseInt(s.slice(0,2),16)/255, parseInt(s.slice(2,4),16)/255, parseInt(s.slice(4,6),16)/255];
-            };
-            const ensureEls = (mv) => {
-              if (!mv || !mv.parentNode) return false;
-              const parent = mv.parentNode;
-              if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
-              if (!mVid) {
-                mVid = document.createElement("video");
-                mVid.id = "sbgMatteVid";
-                mVid.muted = true;
-                mVid.playsInline = true;
-                mVid.preload = "auto";
-                mVid.crossOrigin = "anonymous";
-                mVid.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;top:-9999px;";
-                document.body.appendChild(mVid);
-              }
-              if (!canvas) {
-                canvas = document.createElement("canvas");
-                canvas.id = "sbgPreviewCanvas";
-                canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;object-fit:contain;display:none;";
-                mv.parentNode.insertBefore(canvas, mv.nextSibling);
-                gl = canvas.getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: false });
-                if (gl) {
-                  const vsSrc = "attribute vec2 aP;varying vec2 vT;void main(){vT=vec2(aP.x*0.5+0.5,0.5-aP.y*0.5);gl_Position=vec4(aP,0.0,1.0);}";
-                  const fsSrc = "precision mediump float;varying vec2 vT;uniform sampler2D uAr,uMt,uBg;uniform vec3 uW,uC1,uC2;uniform int uMode;uniform float uHasBg;void main(){vec4 c=texture2D(uAr,vT);float m=texture2D(uMt,vT).r;float a=smoothstep(0.24,0.86,m);float edge=(1.0-smoothstep(0.22,0.88,m))*a;float wl=max(0.001,dot(uW,vec3(0.299,0.587,0.114)));vec3 dc=mix(c.rgb,(c.rgb-uW*(1.0-a)*0.55)/max(0.35,a),edge*0.65);float dl=dot(dc,vec3(0.299,0.587,0.114));vec3 wT=clamp(uW/wl,0.0,2.0);vec3 fg=clamp(mix(dc,vec3(dl),edge*0.28*clamp(length(wT-vec3(1.0)),0.20,1.0)),0.0,1.0);vec3 bg=uC1;if(uMode==1){bg=mix(uC1,uC2,clamp(vT.y*0.85+vT.x*0.15,0.0,1.0));}else if(uMode==2&&uHasBg>0.5){bg=texture2D(uBg,vT).rgb;}gl_FragColor=vec4(mix(bg,fg,a),1.0);}";
-                  const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
-                  prog = gl.createProgram();
-                  gl.attachShader(prog, mk(gl.VERTEX_SHADER, vsSrc));
-                  gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, fsSrc));
-                  gl.linkProgram(prog);
-                  gl.useProgram(prog);
-                  const buf = gl.createBuffer();
-                  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-                  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
-                  const loc = gl.getAttribLocation(prog, "aP");
-                  gl.enableVertexAttribArray(loc);
-                  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-                  const mkTex = () => {
-                    const tx = gl.createTexture();
-                    gl.bindTexture(gl.TEXTURE_2D, tx);
-                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-                    return tx;
-                  };
-                  texAr = mkTex(); texMt = mkTex(); texBg = mkTex();
-                }
-              }
-              return Boolean(gl && prog && canvas && mVid);
-            };
-            const ensureBgTex = () => {
-              const st = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
-              const f = window._studioBgPhotoFile || null;
-              const savedP = (st && st.bgImgPath) ? String(st.bgImgPath) : "";
-              const key = f || savedP || null;
-              if (key === loadedBgFile) return;
-              loadedBgFile = key; bgImgReady = false;
-              if (!key || !gl || !texBg) return;
-              const img = new Image();
-              img.crossOrigin = "anonymous";
-              img.onload = () => {
-                try {
-                  gl.bindTexture(gl.TEXTURE_2D, texBg);
-                  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-                  bgImgReady = true;
-                } catch {}
-                if (f) { try { URL.revokeObjectURL(img.src); } catch {} }
-              };
-              if (f) {
-                img.src = URL.createObjectURL(f);
-              } else {
-                const rawUri = savedP.startsWith("file://") || savedP.startsWith("content://") ? savedP : ("file://" + savedP);
-                img.src = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
-                  ? window.Capacitor.convertFileSrc(rawUri)
-                  : rawUri;
-              }
-            };
-            const renderFrame = () => {
-              const st = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
-              const mv = document.getElementById("mainVideo");
-              if (!st || !st.enabled || (!st.uri && !st.path) || !mv) {
-                if (canvas) canvas.style.display = "none";
-                if (mv) mv.style.opacity = "";
-                if (mVid && !mVid.paused) { try { mVid.pause(); } catch {} }
-                rafId = 0;
-                return;
-              }
-              if (mv.readyState >= 2 && mVid && mVid.readyState >= 2 && gl && prog) {
-                const _drift = (mVid.currentTime || 0) - (mv.currentTime || 0);
-                const _absD = Math.abs(_drift);
-                if (mv.paused) {
-                  if (!mVid.paused) { try { mVid.pause(); } catch {} }
-                  if (_absD > 0.015) { try { mVid.currentTime = mv.currentTime; } catch {} }
-                  if (mVid.playbackRate !== 1.0) mVid.playbackRate = 1.0;
-                } else {
-                  if (mVid.paused) {
-                    try { mVid.currentTime = mv.currentTime; } catch {}
-                    try { mVid.play().catch(()=>{}); } catch {}
-                  }
-                  if (_absD > 0.25) {
-                    try { mVid.currentTime = mv.currentTime; } catch {}
-                    mVid.playbackRate = mv.playbackRate || 1.0;
-                  } else if (_absD > 0.02) {
-                    const _base = mv.playbackRate || 1.0;
-                    mVid.playbackRate = _drift > 0 ? _base * 0.94 : _base * 1.06;
-                  } else {
-                    mVid.playbackRate = mv.playbackRate || 1.0;
-                  }
-                }
-                const dw = Math.min(720, mv.videoWidth || 720);
-                const dh = Math.min(1280, mv.videoHeight || 1280);
-                if (canvas.width !== dw || canvas.height !== dh) { canvas.width = dw; canvas.height = dh; }
-                canvas.style.display = "block";
-                mv.style.opacity = "0";
-                ensureBgTex();
-                gl.viewport(0, 0, canvas.width, canvas.height);
-                gl.useProgram(prog);
-                gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texAr);
-                try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mv); } catch {}
-                gl.uniform1i(gl.getUniformLocation(prog, "uAr"), 0);
-                gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texMt);
-                try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mVid); } catch {}
-                gl.uniform1i(gl.getUniformLocation(prog, "uMt"), 1);
-                gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texBg);
-                gl.uniform1i(gl.getUniformLocation(prog, "uBg"), 2);
-                const wRgb = Array.isArray(st.wallRgb) && st.wallRgb.length === 3 ? st.wallRgb : [0.9, 0.9, 0.9];
-                const c1 = hexToRgb(st.bgColor, [0.08, 0.09, 0.14]);
-                const c2 = hexToRgb(st.bgColor2, [0.16, 0.12, 0.25]);
-                const mode = st.bgMode === "image" ? 2 : (st.bgMode === "gradient" ? 1 : 0);
-                gl.uniform3f(gl.getUniformLocation(prog, "uW"), wRgb[0], wRgb[1], wRgb[2]);
-                gl.uniform3f(gl.getUniformLocation(prog, "uC1"), c1[0], c1[1], c1[2]);
-                gl.uniform3f(gl.getUniformLocation(prog, "uC2"), c2[0], c2[1], c2[2]);
-                gl.uniform1i(gl.getUniformLocation(prog, "uMode"), mode);
-                gl.uniform1f(gl.getUniformLocation(prog, "uHasBg"), bgImgReady ? 1.0 : 0.0);
-                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-              }
-              rafId = requestAnimationFrame(renderFrame);
-            };
-            const sync = () => {
-              const st = window.StudioBgMatte && window.StudioBgMatte.getState ? window.StudioBgMatte.getState() : null;
-              const mv = document.getElementById("mainVideo");
-              if (!st || !st.enabled || (!st.uri && !st.path) || !mv) {
-                if (canvas) canvas.style.display = "none";
-                if (mv) mv.style.opacity = "";
-                if (mVid && !mVid.paused) { try { mVid.pause(); } catch {} }
-                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-                return;
-              }
-              if (!ensureEls(mv)) return;
-              const rawUri = st.uri || ("file://" + st.path);
-              const webUrl = (window.Capacitor && typeof window.Capacitor.convertFileSrc === "function")
-                ? window.Capacitor.convertFileSrc(rawUri)
-                : rawUri;
-              const finalUrl = webUrl + (webUrl.includes("?") ? "&" : "?") + "mv=" + encodeURIComponent(st.path || "");
-              if (loadedMatteSrc !== finalUrl) {
-                loadedMatteSrc = finalUrl;
-                mVid.src = finalUrl;
-                try { mVid.load(); } catch {}
-              }
-              ensureBgTex();
-              if (!rafId) rafId = requestAnimationFrame(renderFrame);
-            };
-            const _bindAutoRestore = () => {
-              const mv = document.getElementById("mainVideo");
-              if (mv && !mv._sbgRestoreBound) {
-                mv._sbgRestoreBound = true;
-                mv.addEventListener("loadeddata", () => { try { sync(); } catch {} });
-                mv.addEventListener("canplay", () => { try { sync(); } catch {} });
-              }
-              try { sync(); } catch {}
-            };
-            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(_bindAutoRestore, 400));
-            else setTimeout(_bindAutoRestore, 400);
-            return { sync };
-          })();
+          const _bindAutoRestore = () => {
+            const mv = document.getElementById("mainVideo");
+            if (mv && !mv._sbgRestoreBound) {
+              mv._sbgRestoreBound = true;
+              mv.addEventListener("loadeddata", () => { try { sync(); } catch {} });
+              mv.addEventListener("canplay", () => { try { sync(); } catch {} });
+            }
+            try { sync(); } catch {}
+          };
+          if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(_bindAutoRestore, 400));
+          else setTimeout(_bindAutoRestore, 400);
+          return { sync };
         })();
         window.__execGetBrollAssetCount = function () {
           return Array.isArray(state.brollFiles) ? state.brollFiles.length : 0;
@@ -12398,7 +12545,7 @@ ${styleCnt > 1 ? `{
               n.duckMult = 1.0;
             }
             const tgt = n.isDucked
-              ? (curBase > 0.005 ? Math.max(0.032, curBase * dynNorm * duckRatio) : 0)
+              ? (curBase > 0.0001 ? Math.max(0, curBase * dynNorm * duckRatio) : 0)
               : Math.max(0, curBase * dynNorm);
             if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
             else n.duckGain.gain.setTargetAtTime(tgt, nowT, n.isDucked ? 0.06 : 0.14);
@@ -12533,8 +12680,41 @@ ${styleCnt > 1 ? `{
           state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
         });
         
-        musicVolSlider.addEventListener("input", () => { if ($("musicVolLbl")) $("musicVolLbl").textContent = `${Math.round((parseFloat(musicVolSlider.value) || 0.1) * 100)}%`;
-          const mv0 = parseFloat(musicVolSlider.value); const effMv = Number.isFinite(mv0) ? mv0 : 0.10; if (Array.isArray(state.musicClips)) state.musicClips.forEach((mc) => { mc.volume = effMv; }); if (previewMusicNodes.length) previewMusicNodes.forEach((n) => { n.baseVol = effMv; if (n.mc) n.mc.volume = effMv; if (n.duckGain) n.duckGain.gain.value = effMv * (n.norm || 1) * (n.duckMult != null ? n.duckMult : 1); }); else if (previewMusicGain) previewMusicGain.gain.value = effMv; scheduleAutosave();
+        musicVolSlider.addEventListener("input", () => {
+          const mv0 = parseFloat(musicVolSlider.value);
+          const effMv = Number.isFinite(mv0) ? Math.max(0, mv0) : 0.10;
+          state.musicVol = effMv;
+          if ($("musicVolLbl")) $("musicVolLbl").textContent = `${Math.round(effMv * 100)}%`;
+          if (Array.isArray(state.musicClips)) {
+            state.musicClips.forEach((mc) => {
+              if (!mc) return;
+              if (mc._baseVol == null || !Number.isFinite(Number(mc._baseVol))) {
+                const initBase = (mc.volume != null && Number.isFinite(Number(mc.volume)) && Number(mc.volume) > 0.0001) ? Number(mc.volume) : (effMv > 0.0001 ? effMv : 0.10);
+                mc._baseVol = initBase;
+              }
+              const _scale = mc._baseVol > 0.0001 ? (effMv / mc._baseVol) : 1.0;
+              mc.volume = effMv;
+              if (Array.isArray(mc.keyframes)) {
+                mc.keyframes.forEach((kf) => {
+                  if (!kf) return;
+                  if (kf._baseVol == null || !Number.isFinite(Number(kf._baseVol))) {
+                    kf._baseVol = (kf.volume != null && Number.isFinite(Number(kf.volume))) ? Number(kf.volume) : mc._baseVol;
+                  }
+                  kf.volume = Math.max(0, kf._baseVol * _scale);
+                });
+              }
+            });
+          }
+          if (previewMusicNodes.length) {
+            previewMusicNodes.forEach((n) => {
+              n.baseVol = effMv;
+              if (n.mc) n.mc.volume = effMv;
+              if (n.duckGain) n.duckGain.gain.value = effMv * (n.norm || 1) * (n.duckMult != null ? n.duckMult : 1);
+            });
+          } else if (previewMusicGain) {
+            previewMusicGain.gain.value = effMv;
+          }
+          scheduleAutosave();
         });
 
         closeExportBtn.addEventListener("click", () => {
@@ -13118,7 +13298,11 @@ ${styleCnt > 1 ? `{
                 if (state.voiceEq === "crisp") { eqNode.type = "highshelf"; eqNode.frequency.value = 3200; eqNode.gain.value = 4.5; }
                 else if (state.voiceEq === "warm") { eqNode.type = "lowshelf"; eqNode.frequency.value = 220; eqNode.gain.value = 4.0; }
                 else { eqNode.type = "peaking"; eqNode.gain.value = 0; }
-                const vGain = off.createGain(); vGain.gain.value = state.voiceVol != null ? Number(state.voiceVol) : 1.0;
+                const _liveVoiceParsed = (typeof voiceVolSlider !== "undefined" && voiceVolSlider) ? parseFloat(voiceVolSlider.value) : NaN;
+                const _liveVoiceVol = Number.isFinite(_liveVoiceParsed) ? Math.max(0, _liveVoiceParsed) : (state.voiceVol != null && Number.isFinite(Number(state.voiceVol)) ? Math.max(0, Number(state.voiceVol)) : 1.0);
+                state.voiceVol = _liveVoiceVol;
+                const _voiceTrackMuted = Boolean(window.SoundDesignUI && typeof window.SoundDesignUI.getPrefs === "function" && window.SoundDesignUI.getPrefs().voiceMuted);
+                const vGain = off.createGain(); vGain.gain.value = _voiceTrackMuted ? 0 : _liveVoiceVol;
                 hp.connect(eqNode); eqNode.connect(comp); comp.connect(vGain); vGain.connect(off.destination);
                 let outCursor = 0;
                 keptClips.forEach((c) => {
@@ -13184,7 +13368,7 @@ ${styleCnt > 1 ? `{
                     isDucked = false;
                   }
                   const tgt = (isDucked && duckRatio < 0.99)
-                    ? (kfVol > 0.005 ? Math.max(0.032, kfVol * dynNorm * duckRatio) : 0)
+                    ? (kfVol > 0.0001 ? Math.max(0, kfVol * dynNorm * duckRatio) : 0)
                     : Math.max(0, kfVol * dynNorm);
                   mGain.gain.setTargetAtTime(tgt, tAt, isDucked ? 0.06 : 0.14);
                 }
@@ -13200,7 +13384,10 @@ ${styleCnt > 1 ? `{
                 const mOff = Math.max(0, Number(mc.offset != null ? mc.offset : (state.musicOffset || 0))) % Math.max(0.1, mBuf.duration || 1);
                 mSrc.start(mcOutStart, mOff, mcOutDur);
               });
-              const sfxMaster = off.createGain(); sfxMaster.gain.value = sfxTrackMuted ? 0 : (state.sfxVol != null ? Number(state.sfxVol) : 1.0); sfxMaster.connect(off.destination);
+              const _liveSfxParsed = (typeof sfxVolSlider !== "undefined" && sfxVolSlider) ? parseFloat(sfxVolSlider.value) : NaN;
+              const _liveSfxVol = Number.isFinite(_liveSfxParsed) ? Math.max(0, _liveSfxParsed) : (state.sfxVol != null && Number.isFinite(Number(state.sfxVol)) ? Math.max(0, Number(state.sfxVol)) : 1.0);
+              state.sfxVol = _liveSfxVol;
+              const sfxMaster = off.createGain(); sfxMaster.gain.value = sfxTrackMuted ? 0 : _liveSfxVol; sfxMaster.connect(off.destination);
               const expScheduledTimes = [];
               state.sfxCues.forEach((s) => {
                 if (!s.type || s.type === "none" || !isTimeInAroll(s.time)) return;
@@ -13438,7 +13625,7 @@ ${styleCnt > 1 ? `{
                 const _lpAlpha = 1 - Math.exp(-2 * Math.PI * 480 / wavSr);
                 let _lpL = 0, _lpR = 0, _env = 1.0;
                 // When !state.decodedVoice, native GpuExportPlugin runs TRUE stem-isolated DSP only on Music (Voice stays crisp).
-                const _hasDsp = Boolean(state.decodedVoice) && ((_mfx.length > 0) || (_sd.autoDuck && _wWords.length > 0) || _sd.musicMuted);
+                const _hasDsp = false; // Music ducking already runs stem-isolated in OfflineAudioContext; avoid ducking mixed Voice+SFX
                 let _wPtr = 0;
 
                 dv.setUint16(22, 2, true); dv.setUint32(24, wavSr, true);
@@ -14001,7 +14188,7 @@ ${styleCnt > 1 ? `{
               }
               if (state.abortFlag || window._exportRunId !== myRunId) throw new Error("Export cancelled");
               const _sbgState = (window.StudioBgMatte && typeof window.StudioBgMatte.getState === "function") ? window.StudioBgMatte.getState() : null;
-              const _sbgActive = Boolean(_sbgState && _sbgState.enabled && _sbgState.path);
+              const _sbgActive = Boolean(_sbgState && _sbgState.enabled);
               let _sbgImgPath = "";
               if (_sbgActive && _sbgState.bgMode === "image") {
                 try {
@@ -14021,20 +14208,29 @@ ${styleCnt > 1 ? `{
                     _sbgImgPath = String((_bgUri && _bgUri.uri) || "").replace(/^file:\/\//, "");
                   }
                 } catch {}
+                if (!_sbgImgPath && typeof showToast === "function") {
+                  showToast("Studio BG photo path missing — re-upload photo once");
+                }
               }
               const gpuRes = await gpuPlug.exportVideo({
                 liveOvActive: liveOvActive,
-                mattePath: _sbgActive ? _sbgState.path : "",
+                chromaEnabled: _sbgActive,
+                keyColor: _sbgActive ? (_sbgState.keyColor || "#00b140") : "#00b140",
+                similarity: _sbgActive ? Number(_sbgState.similarity) : 0.34,
+                smoothness: _sbgActive ? Number(_sbgState.smoothness) : 0.08,
+                spill: _sbgActive ? Number(_sbgState.spill) : 0.85,
+                shadow: _sbgActive ? Number(_sbgState.shadow) : 0.25,
+                choke: _sbgActive ? Number(_sbgState.choke) : 0.0,
+                maskView: _sbgActive ? Boolean(_sbgState.maskView) : false,
                 bgMode: _sbgActive ? (_sbgState.bgMode || "color") : "off",
                 bgColor: _sbgActive ? (_sbgState.bgColor || "#141824") : "",
                 bgColor2: _sbgActive ? (_sbgState.bgColor2 || "#2a2040") : "",
                 bgImgPath: _sbgImgPath,
-                wallRgbJson: _sbgActive ? JSON.stringify(_sbgState.wallRgb || [0.9, 0.9, 0.9]) : "[0.9,0.9,0.9]",
                 topProgBar: Boolean(state.topProgBar),
                 arollPath: arPath,
                 audioWavPath: audioWavPath,
                 mixArollAudio: !state.decodedVoice,
-                voiceVol: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().voiceMuted) ? 0.0 : (state.voiceVol != null ? Number(state.voiceVol) : 1.0),
+                voiceVol: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().voiceMuted) ? 0.0 : ((typeof voiceVolSlider !== "undefined" && voiceVolSlider && Number.isFinite(parseFloat(voiceVolSlider.value))) ? Math.max(0, parseFloat(voiceVolSlider.value)) : (state.voiceVol != null ? Number(state.voiceVol) : 1.0)),
                 autoDuck: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().musicMuted) ? false : Boolean(window.SoundDesignUI ? window.SoundDesignUI.getPrefs().autoDuck : true),
                 duckDb: Number(window.SoundDesignUI ? window.SoundDesignUI.getPrefs().duckDb : 12),
                 musicEffectsJson: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().musicMuted) ? "[]" : JSON.stringify(state.musicEffects || []),

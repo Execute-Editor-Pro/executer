@@ -807,214 +807,845 @@
             const r = parseInt(full.slice(0,2), 16), g = parseInt(full.slice(2,4), 16), b = parseInt(full.slice(4,6), 16);
             return 0.299 * r + 0.587 * g + 0.114 * b;
           }
-          function _wrapArticleLines(ctx, text, maxW) {
-            const words = String(text || "").split(/\s+/).filter(Boolean);
-            const lines = [];
-            let cur = "";
-            for (let i = 0; i < words.length; i++) {
-              const cand = cur ? (cur + " " + words[i]) : words[i];
-              if (cur && ctx.measureText(cand).width > maxW) {
-                lines.push(cur);
-                cur = words[i];
-              } else {
-                cur = cand;
+          // === Phase A Editorial Light / Wall-Color Adaptive Motion Pack ===
+        window.__execWallColorCache = { src: "", data: null };
+        window.__execSampleWallColor = function (force) {
+          try {
+            const mv = document.getElementById("mainVideo");
+            if (!mv || mv.readyState < 2 || !mv.videoWidth || !mv.videoHeight) return null;
+            const key = (mv.currentSrc || mv.src || "") + "|" + mv.videoWidth + "x" + mv.videoHeight;
+            if (!force && window.__execWallColorCache.src === key && window.__execWallColorCache.data) {
+              return window.__execWallColorCache.data;
+            }
+            const sw = 64, sh = 64;
+            const cv = document.createElement("canvas");
+            cv.width = sw; cv.height = sh;
+            const c = cv.getContext("2d");
+            c.drawImage(mv, 0, 0, sw, sh);
+            const img = c.getImageData(0, 0, sw, sh).data;
+            const rs = [], gs = [], bs = [];
+            // Sample upper wall regions (left, center-top, right) avoiding lower torso/desk
+            for (let y = 2; y < 22; y++) {
+              for (let x = 2; x < sw - 2; x++) {
+                if (x >= 20 && x <= 44 && y >= 10) continue; // skip head center area
+                const i = (y * sw + x) * 4;
+                if (img[i + 3] < 200) continue;
+                rs.push(img[i]); gs.push(img[i + 1]); bs.push(img[i + 2]);
               }
             }
-            if (cur) lines.push(cur);
-            return lines;
+            if (rs.length < 12) return null;
+            const med = (arr) => { const s = arr.slice().sort((a, b) => a - b); return s[Math.floor(s.length * 0.5)]; };
+            const r = med(rs), g = med(gs), b = med(bs);
+            const toHex = (v) => v.toString(16).padStart(2, "0");
+            const hex = "#" + toHex(r) + toHex(g) + toHex(b);
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const isLight = lum > 0.56;
+            const data = {
+              hex, r, g, b, lum, isLight,
+              ink: isLight ? "#111827" : "#f8fafc",
+              subInk: isLight ? "#475569" : "#cbd5e1",
+              cardBg: isLight ? "rgba(255,255,255,0.96)" : "rgba(17,24,39,0.92)",
+              border: isLight ? "rgba(15,23,42,0.12)" : "rgba(248,250,252,0.18)",
+              shadow: isLight ? "rgba(15,23,42,0.14)" : "rgba(0,0,0,0.42)",
+            };
+            window.__execWallColorCache = { src: key, data };
+            return data;
+          } catch { return null; }
+        };
+
+        function _resolveWallPal(L, pal) {
+          const wall = (L && L.matchWall !== false && typeof window.__execSampleWallColor === "function")
+            ? window.__execSampleWallColor(false) : null;
+          const accent = (L && (L.accent || L.color)) || (pal && (pal.anim || pal.accent)) || "#dc0e2e";
+          if (wall) {
+            return {
+              wallHex: wall.hex,
+              isLight: wall.isLight,
+              accent,
+              ink: (L && L.textColor) || wall.ink,
+              subInk: (L && L.subColor) || wall.subInk,
+              cardBg: (L && L.bgColor) || wall.cardBg,
+              border: wall.border,
+              shadow: wall.shadow,
+            };
           }
-          function _drawArticleCard(ctx, x, y, lw, lh, t, p, opts, pal) {
-            opts = opts || {};
-            const _ep = ease.outCubic(clamp01(p));
-            if (_ep <= 0.005) return;
-            const _pages = Array.isArray(opts.pages) && opts.pages.length >= 2 ? opts.pages : null;
-            const _paper = opts.paperColor || opts.bgColor || "#fbfaf7";
-            const _isDarkPaper = _hexLum255(_paper) < 135;
-            const _ink = opts.color || opts.textColor || (_isDarkPaper ? "#f8fafc" : "#111827");
-            const _muted = _isDarkPaper ? "rgba(248,250,252,0.52)" : "rgba(17,24,39,0.55)";
-            const _rule = _isDarkPaper ? "rgba(248,250,252,0.16)" : "rgba(17,24,39,0.15)";
-            const _hlCol = opts.highlightColor || opts.markerColor || "#fde047";
-            const _hlInk = _hexLum255(_hlCol) > 140 ? "#0f172a" : "#f8fafc";
-            const _hlText = String(opts.highlight || opts.highlightText || "").trim();
-            const _pad = Math.max(18, Math.min(lw, lh) * 0.085);
-            const _rad = Math.min(14, Math.min(lw, lh) * 0.04);
-            const _cw = Math.max(160, lw);
-            const _ch = Math.max(110, lh);
+          const titleC = (pal && pal.title) || "#f8fafc";
+          return {
+            wallHex: (pal && pal.bg) || "#0f172a",
+            isLight: false,
+            accent,
+            ink: (L && L.textColor) || titleC,
+            subInk: (L && L.subColor) || (pal && pal.subtitle) || "#94a3b8",
+            cardBg: (L && L.bgColor) || "rgba(17,24,39,0.92)",
+            border: "rgba(255,255,255,0.18)",
+            shadow: "rgba(0,0,0,0.36)",
+          };
+        }
 
-            if (_pages) {
-              // Mode 2: Multi-paper match-cut flip with ONE locked highlighted keyword dead-center
-              const _flipDur = Math.max(0.22, Number(opts.flipDur || 0.55));
-              const _localT = Math.max(0, t - Number(opts.delay != null ? opts.delay : (opts.tIn || 0)));
-              const _pageIdx = Math.floor(_localT / _flipDur) % _pages.length;
-              const _pageLocal = (_localT % _flipDur) / _flipDur;
-              const _pg = _pages[_pageIdx] || {};
-              const _tilts = [-0.056, 0.046, -0.036, 0.060, -0.044, 0.038];
-              const _tilt = _tilts[_pageIdx % _tilts.length];
-              const _snap = 0.965 + 0.035 * ease.outCubic(Math.min(1, _pageLocal * 3.8));
-              const _kw = String(_pg.highlight || _hlText || _pg.title || "KEY FACT").trim();
-
+        function _drawGlowReveal(ctx, txt, x, y, maxW, p, L, pal, refPx) {
+          const wp = _resolveWallPal(L, pal);
+          const s = String(txt || "").trim();
+          if (!s) return;
+          const words = s.split(/\s+/);
+          const fs = Math.max(14, Number(L.size || refPx * 0.068));
+          const isIt = Boolean(L.italic);
+          const isSerif = Boolean(L.serif);
+          const fam = L.font || (isSerif ? '"Playfair Display", "DM Serif Display", Georgia, serif' : '"Inter", "Montserrat", sans-serif');
+          const wt = L.weight || (isSerif ? "600" : "800");
+          ctx.save();
+          ctx.font = `${isIt ? "italic " : ""}${wt} ${Math.round(fs)}px ${fam}`;
+          ctx.textBaseline = "middle";
+          ctx.textAlign = "left";
+          const spaceW = ctx.measureText(" ").width;
+          const ws = words.map((wd) => ctx.measureText(wd).width);
+          const totalW = ws.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, words.length - 1);
+          const sc = (maxW > 40 && totalW > maxW) ? (maxW / totalW) : 1;
+          ctx.translate(x, y);
+          if (sc < 1) ctx.scale(sc, sc);
+          let curX = -totalW * 0.5;
+          const n = words.length;
+          const accentIdx = L.accentIndex != null ? Number(L.accentIndex) : -1;
+          for (let i = 0; i < n; i++) {
+            const wStart = (i / Math.max(1, n)) * 0.65;
+            const wpProg = clamp01((p - wStart) / 0.35);
+            if (wpProg > 0.01) {
+              const sharp = ease.outCubic(wpProg);
+              const isHero = (i === accentIdx) || (L.accentLast && i === n - 1);
               ctx.save();
-              ctx.translate(x, y);
-              ctx.globalAlpha *= _ep;
-
-              // Flipping paper card behind locked focal word
-              ctx.save();
-              ctx.rotate(_tilt);
-              ctx.scale(_snap, _snap);
-              ctx.shadowColor = "rgba(0,0,0,0.28)";
-              ctx.shadowBlur = 14;
-              ctx.shadowOffsetY = 8;
-              rr(ctx, -_cw * 0.5, -_ch * 0.5, _cw, _ch, _rad);
-              ctx.fillStyle = _paper;
-              ctx.fill();
-              ctx.shadowBlur = 0;
-              ctx.shadowOffsetY = 0;
-              ctx.strokeStyle = _rule;
-              ctx.lineWidth = 1.5;
-              ctx.stroke();
-
-              // Masthead & divider
-              const _src = String(_pg.source || opts.source || "RESEARCH PAPER").toUpperCase();
-              const _mSize = Math.max(10, Math.min(15, _ch * 0.048));
-              ctx.font = `700 ${_mSize}px "Inter", sans-serif`;
-              ctx.fillStyle = _muted;
-              ctx.textAlign = "left";
-              ctx.textBaseline = "top";
-              ctx.fillText(_src, -_cw * 0.5 + _pad, -_ch * 0.5 + _pad * 0.78);
-              const _ruleY = -_ch * 0.5 + _pad * 0.78 + _mSize + 8;
-              ctx.beginPath();
-              ctx.moveTo(-_cw * 0.5 + _pad, _ruleY);
-              ctx.lineTo(_cw * 0.5 - _pad, _ruleY);
-              ctx.strokeStyle = _rule;
-              ctx.lineWidth = 1;
-              ctx.stroke();
-
-              // Subtle context lines above & below locked focal word
-              const _bSize = Math.max(12, Math.min(19, _ch * 0.062));
-              ctx.font = `500 ${_bSize}px "Lora", Georgia, serif`;
-              ctx.fillStyle = _muted;
-              const _above = _wrapArticleLines(ctx, _pg.title || _pg.above || "", _cw - _pad * 2).slice(0, 2);
-              const _below = _wrapArticleLines(ctx, _pg.body || _pg.below || "", _cw - _pad * 2).slice(0, 2);
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              _above.forEach((ln, idx) => ctx.fillText(ln, 0, -_bSize * (2.6 - idx * 1.25)));
-              _below.forEach((ln, idx) => ctx.fillText(ln, 0, _bSize * (1.85 + idx * 1.25)));
+              ctx.globalAlpha *= sharp;
+              // Soft glow-bloom on entering active word that snaps sharp
+              const blurGlow = Math.max(0, (1 - sharp) * fs * 0.42);
+              if (blurGlow > 0.6) {
+                ctx.shadowColor = wp.accent;
+                ctx.shadowBlur = blurGlow;
+                ctx.fillStyle = wp.accent;
+              } else {
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = isHero ? wp.accent : wp.ink;
+              }
+              const yOff = (1 - sharp) * fs * 0.14;
+              ctx.fillText(words[i], curX, yOff);
+              // Optional strike-through bar on hero word
+              if (L.strike && sharp > 0.72 && (isHero || accentIdx === -1)) {
+                const stP = clamp01((sharp - 0.72) / 0.28);
+                ctx.fillStyle = L.strikeColor || wp.ink;
+                ctx.fillRect(curX - 2, -fs * 0.05, (ws[i] + 4) * stP, Math.max(3, fs * 0.095));
+              }
               ctx.restore();
-
-              // Pixel-locked focal highlighted keyword (never tilts or jumps across page flips!)
-              const _kwSize = Math.max(18, Math.min(42, _ch * 0.145));
-              ctx.font = `800 ${_kwSize}px "Playfair Display", Georgia, serif`;
-              const _kwW = Math.min(_cw * 0.84, Math.max(60, ctx.measureText(_kw).width));
-              const _kwPadX = Math.max(12, _kwSize * 0.36);
-              const _kwPadY = Math.max(7, _kwSize * 0.20);
-              ctx.save();
-              ctx.fillStyle = _hlCol;
-              ctx.globalAlpha = Math.min(1, 0.94);
-              rr(ctx, -(_kwW * 0.5 + _kwPadX), -(_kwSize * 0.5 + _kwPadY), _kwW + _kwPadX * 2, _kwSize + _kwPadY * 2, 6);
-              ctx.fill();
-              ctx.restore();
-              ctx.fillStyle = _hlInk;
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.fillText(_kw, 0, 1);
-
-              ctx.restore();
-              return;
             }
+            curX += ws[i] + spaceW;
+          }
+          ctx.restore();
+        }
 
-            // Mode 1: Single editorial article / book page with pixel-exact animated highlighter sweep
-            const _src = String(opts.source || opts.publication || "RESEARCH JOURNAL").toUpperCase();
-            const _date = String(opts.date || opts.tag || "").trim();
-            const _title = String(opts.title || opts.headline || "").trim();
-            const _body = String(opts.body || opts.text || "").trim();
-            const _hlProg = ease.outCubic(clamp01((p - 0.22) / 0.55));
-
+        function _drawArcText(ctx, txt, x, y, p, L, pal, refPx) {
+          const wp = _resolveWallPal(L, pal);
+          const s = String(txt || "");
+          if (!s) return;
+          const r = Number(L.radius != null ? L.radius : 0.26) * refPx;
+          const fs = Math.max(12, Number(L.size || refPx * 0.042));
+          const span = (Number(L.spanDeg != null ? L.spanDeg : 110) * Math.PI) / 180;
+          const centerAng = (Number(L.startDeg != null ? L.startDeg : -90) * Math.PI) / 180;
+          ctx.save();
+          ctx.translate(x, y + r * 0.35);
+          ctx.font = `${L.italic ? "italic " : ""}${L.weight || "700"} ${Math.round(fs)}px ${L.font || '"Inter", sans-serif'}`;
+          ctx.fillStyle = L.color || wp.ink;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const ep = ease.outCubic(p);
+          const visible = Math.max(1, Math.round(s.length * ep));
+          const startA = centerAng - span * 0.5;
+          const stepA = s.length > 1 ? span / (s.length - 1) : 0;
+          for (let i = 0; i < visible; i++) {
+            const a = startA + i * stepA;
             ctx.save();
-            ctx.translate(x, y + (1 - _ep) * 20);
-            ctx.globalAlpha *= _ep;
-            ctx.shadowColor = "rgba(0,0,0,0.24)";
-            ctx.shadowBlur = 14;
-            ctx.shadowOffsetY = 8;
-            rr(ctx, -_cw * 0.5, -_ch * 0.5, _cw, _ch, _rad);
-            ctx.fillStyle = _paper;
-            ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.shadowOffsetY = 0;
-            ctx.strokeStyle = _rule;
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
-
-            const _left = -_cw * 0.5 + _pad;
-            const _right = _cw * 0.5 - _pad;
-            const _innerW = Math.max(80, _right - _left);
-            let _cy = -_ch * 0.5 + _pad * 0.85;
-
-            // Source masthead
-            const _mSize = Math.max(10, Math.min(14, _ch * 0.044));
-            ctx.font = `700 ${_mSize}px "Inter", sans-serif`;
-            ctx.fillStyle = _muted;
-            ctx.textAlign = "left";
-            ctx.textBaseline = "top";
-            ctx.fillText(_src, _left, _cy);
-            if (_date) {
-              ctx.textAlign = "right";
-              ctx.fillText(_date, _right, _cy);
-            }
-            _cy += _mSize + 8;
-            ctx.beginPath();
-            ctx.moveTo(_left, _cy);
-            ctx.lineTo(_right, _cy);
-            ctx.strokeStyle = _rule;
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-            _cy += Math.max(10, _ch * 0.045);
-
-            // Serif headline
-            if (_title) {
-              const _tSize = Math.max(16, Math.min(30, _ch * 0.095));
-              ctx.font = `800 ${_tSize}px "Playfair Display", Georgia, serif`;
-              ctx.fillStyle = _ink;
-              ctx.textAlign = "left";
-              const _tLines = _wrapArticleLines(ctx, _title, _innerW).slice(0, 2);
-              _tLines.forEach((ln) => {
-                ctx.fillText(ln, _left, _cy);
-                _cy += _tSize * 1.22;
-              });
-              _cy += Math.max(8, _ch * 0.032);
-            }
-
-            // Body lines + pixel-exact animated highlighter sweep on matching phrase
-            if (_body) {
-              const _bSize = Math.max(13, Math.min(20, _ch * 0.062));
-              const _lh = _bSize * 1.48;
-              ctx.font = `400 ${_bSize}px "Lora", Georgia, serif`;
-              const _bLines = _wrapArticleLines(ctx, _body, _innerW);
-              const _maxLines = Math.max(1, Math.floor((_ch * 0.5 - _pad * 0.65 - _cy) / _lh));
-              const _hlLow = _hlText.toLowerCase();
-              _bLines.slice(0, _maxLines).forEach((ln) => {
-                if (_hlLow && _hlProg > 0.01) {
-                  const _idx = ln.toLowerCase().indexOf(_hlLow);
-                  if (_idx !== -1) {
-                    const _preW = ctx.measureText(ln.slice(0, _idx)).width;
-                    const _matchW = ctx.measureText(ln.slice(_idx, _idx + _hlLow.length)).width;
-                    ctx.save();
-                    ctx.fillStyle = _hlCol;
-                    ctx.globalAlpha *= 0.56;
-                    rr(ctx, _left + _preW - 4, _cy - 2, Math.max(4, (_matchW + 8) * _hlProg), _bSize + 5, 4);
-                    ctx.fill();
-                    ctx.restore();
-                  }
-                }
-                ctx.fillStyle = _ink;
-                ctx.textAlign = "left";
-                ctx.textBaseline = "top";
-                ctx.fillText(ln, _left, _cy);
-                _cy += _lh;
-              });
-            }
+            ctx.rotate(a + Math.PI * 0.5);
+            ctx.fillText(s[i], 0, -r);
             ctx.restore();
           }
-          function _drawGridBg(ctx, w, h, opts, pal) {
+          ctx.restore();
+        }
+
+        function _drawOvalDraw(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const rx = Math.max(16, lw * 0.54), ry = Math.max(12, lh * 0.58);
+          const endA = ease.outCubic(p) * Math.PI * 2.08;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.strokeStyle = L.color || wp.accent;
+          ctx.lineWidth = Math.max(2.5, Math.min(lw, lh) * 0.032);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, -0.04, -Math.PI * 0.9, -Math.PI * 0.9 + endA);
+          ctx.stroke();
+          if (p > 0.45) {
+            const p2 = ease.outCubic((p - 0.45) / 0.55);
+            ctx.globalAlpha *= 0.65;
+            ctx.lineWidth *= 0.65;
+            ctx.beginPath();
+            ctx.ellipse(2, 2, rx * 1.03, ry * 1.04, 0.03, -Math.PI * 0.85, -Math.PI * 0.85 + p2 * Math.PI * 1.98);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function _drawSearchBar(ctx, x, y, lw, lh, p, L, pal, t, isComment) {
+          const wp = _resolveWallPal(L, pal);
+          const bw = Math.max(120, lw), bh = Math.max(36, Math.min(lh, bw * 0.19));
+          const ep = ease.outCubic(p);
+          const rad = bh * 0.5;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(0.88 + 0.12 * ep, 0.88 + 0.12 * ep);
+          ctx.shadowColor = wp.shadow;
+          ctx.shadowBlur = 18;
+          ctx.shadowOffsetY = 6;
+          ctx.fillStyle = wp.cardBg;
+          rr(ctx, -bw * 0.5, -bh * 0.5, bw, bh, rad);
+          ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = wp.border;
+          ctx.lineWidth = 1.5;
+          rr(ctx, -bw * 0.5, -bh * 0.5, bw, bh, rad);
+          ctx.stroke();
+
+          // Left mini avatar circle if initial given
+          let textLeft = -bw * 0.5 + bh * 0.42;
+          if (L.avatar || L.initial) {
+            const ar = bh * 0.34;
+            const ax = -bw * 0.5 + bh * 0.52;
+            ctx.fillStyle = wp.isLight ? "#e2e8f0" : "#334155";
+            ctx.beginPath(); ctx.arc(ax, 0, ar, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = wp.ink;
+            ctx.font = `700 ${Math.round(ar * 0.95)}px "Inter", sans-serif`;
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(String(L.initial || "A").slice(0, 1).toUpperCase(), ax, 1);
+            textLeft = ax + ar + bh * 0.24;
+          }
+
+          // Right accent circular action button
+          const btnR = bh * 0.38;
+          const bx = bw * 0.5 - bh * 0.52;
+          ctx.fillStyle = wp.accent;
+          ctx.beginPath(); ctx.arc(bx, 0, btnR, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = Math.max(2, btnR * 0.14);
+          ctx.lineCap = "round";
+          if (isComment) {
+            ctx.beginPath();
+            ctx.moveTo(bx, btnR * 0.36); ctx.lineTo(bx, -btnR * 0.34);
+            ctx.moveTo(bx - btnR * 0.28, -btnR * 0.08); ctx.lineTo(bx, -btnR * 0.34); ctx.lineTo(bx + btnR * 0.28, -btnR * 0.08);
+            ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.arc(bx - btnR * 0.08, -btnR * 0.08, btnR * 0.3, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(bx + btnR * 0.15, btnR * 0.15); ctx.lineTo(bx + btnR * 0.38, btnR * 0.38); ctx.stroke();
+          }
+
+          // Typed query text + blinking cursor
+          const rawTxt = String(L.text || (isComment ? "EDIT" : "why some videos work?"));
+          const visLen = Math.max(1, Math.round(rawTxt.length * clamp01((p - 0.12) / 0.72)));
+          const showTxt = rawTxt.slice(0, visLen);
+          const fs = Math.max(12, bh * (isComment ? 0.42 : 0.32));
+          ctx.font = `${isComment ? "800" : "600"} ${Math.round(fs)}px "Inter", sans-serif`;
+          ctx.fillStyle = isComment ? wp.accent : wp.ink;
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.fillText(showTxt, textLeft, 1);
+          if (isComment && Math.floor(t * 2.5) % 2 === 0) {
+            const tw = ctx.measureText(showTxt).width;
+            ctx.fillRect(textLeft + tw + 3, -fs * 0.5, 2, fs);
+          }
+          if (L.handle) {
+            ctx.font = `600 ${Math.round(bh * 0.24)}px "Inter", sans-serif`;
+            ctx.fillStyle = wp.subInk;
+            ctx.textAlign = "center";
+            ctx.fillText(String(L.handle), 0, bh * 0.85);
+          }
+          ctx.restore();
+        }
+
+        function _drawCommentBubbles(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const items = Array.isArray(L.items) && L.items.length ? L.items : [
+            { name: "Riya", time: "2m", text: "Wait, what is this?", dx: -0.26, dy: -0.22 },
+            { name: "Kabir", time: "5m", text: "Got lost in 2 sec", dx: 0.26, dy: -0.14 },
+            { name: "Aman", time: "8m", text: "Too much going on!", dx: -0.24, dy: 0.22 },
+            { name: "Meera", time: "9m", text: "What's the point?", dx: 0.24, dy: 0.20 },
+          ];
+          const cw = Math.max(115, lw * 0.46), ch = Math.max(46, lh * 0.26);
+          ctx.save();
+          items.forEach((it, idx) => {
+            const sp = ease.outBack(clamp01((p - idx * 0.12) / 0.45));
+            if (sp <= 0.01) return;
+            const bx = x + (it.dx != null ? Number(it.dx) : (idx % 2 ? 0.25 : -0.25)) * lw;
+            const by = y + (it.dy != null ? Number(it.dy) : (idx < 2 ? -0.2 : 0.2)) * lh;
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.scale(sp, sp);
+            ctx.shadowColor = wp.shadow; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
+            ctx.fillStyle = wp.cardBg;
+            rr(ctx, -cw * 0.5, -ch * 0.5, cw, ch, 12);
+            ctx.fill();
+            ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+            ctx.strokeStyle = wp.border; ctx.lineWidth = 1;
+            rr(ctx, -cw * 0.5, -ch * 0.5, cw, ch, 12);
+            ctx.stroke();
+            const ar = ch * 0.26;
+            const ax = -cw * 0.5 + ch * 0.4;
+            ctx.fillStyle = wp.isLight ? "#e2e8f0" : "#334155";
+            ctx.beginPath(); ctx.arc(ax, 0, ar, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = wp.ink;
+            ctx.font = `700 ${Math.round(ar * 0.9)}px "Inter", sans-serif`;
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(String(it.name || "U")[0].toUpperCase(), ax, 0);
+            ctx.textAlign = "left";
+            ctx.font = `700 ${Math.round(ch * 0.21)}px "Inter", sans-serif`;
+            ctx.fillStyle = wp.ink;
+            ctx.fillText(`${it.name || "User"} `, ax + ar + 8, -ch * 0.14);
+            ctx.font = `400 ${Math.round(ch * 0.19)}px "Inter", sans-serif`;
+            ctx.fillStyle = wp.subInk;
+            ctx.fillText(String(it.text || ""), ax + ar + 8, ch * 0.14, cw - (ax + ar + 8 - (-cw * 0.5)) - 8);
+            ctx.restore();
+          });
+          ctx.restore();
+        }
+
+        function _drawOrbitRing(ctx, x, y, r, p, L, pal, t) {
+          const wp = _resolveWallPal(L, pal);
+          const ep = ease.outCubic(p);
+          const nodes = Array.isArray(L.nodes) && L.nodes.length ? L.nodes : ["1", "2", "3"];
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.strokeStyle = wp.border;
+          ctx.lineWidth = Math.max(2, r * 0.025);
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = wp.accent;
+          ctx.lineWidth = Math.max(3, r * 0.045);
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI * 0.5, -Math.PI * 0.5 + ep * Math.PI * 2); ctx.stroke();
+          const nr = Math.max(12, r * 0.18);
+          nodes.forEach((lbl, i) => {
+            const ang = -Math.PI * 0.5 + (i / nodes.length) * Math.PI * 2 + (L.spin ? t * 0.25 : 0);
+            const nx = Math.cos(ang) * r, ny = Math.sin(ang) * r;
+            const np = ease.outBack(clamp01((p - i * 0.15) / 0.4));
+            if (np <= 0.01) return;
+            ctx.save();
+            ctx.translate(nx, ny);
+            ctx.scale(np, np);
+            ctx.fillStyle = (i === 0) ? wp.accent : (wp.isLight ? "#111827" : "#f8fafc");
+            ctx.shadowColor = wp.shadow; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+            ctx.beginPath(); ctx.arc(0, 0, nr, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+            ctx.fillStyle = (i === 0 || wp.isLight) ? "#ffffff" : "#0f172a";
+            ctx.font = `800 ${Math.round(nr * 0.9)}px "Inter", sans-serif`;
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(String(lbl).slice(0, 2), 0, 1);
+            ctx.restore();
+          });
+          ctx.restore();
+        }
+
+        // === Phase B Rhythm, Motion & Video-4 Kinetic Pack ===
+        function _drawWaveform(ctx, x, y, lw, lh, p, L, pal, t) {
+          const wp = _resolveWallPal(L, pal);
+          const n = Math.max(9, Math.min(41, Number(L.bars || 21)));
+          const gap = lw / n;
+          const bw = Math.max(2, gap * 0.56);
+          const ph = clamp01((t * 0.35) % 1);
+          ctx.save();
+          ctx.translate(x, y);
+          for (let i = 0; i < n; i++) {
+            const u = i / Math.max(1, n - 1);
+            const env = 0.25 + 0.75 * Math.sin(u * Math.PI);
+            const wave = 0.45 + 0.55 * Math.abs(Math.sin(t * 4.2 + i * 0.68));
+            const hBar = Math.max(4, lh * env * wave * ease.outCubic(p));
+            const bx = -lw * 0.5 + i * gap + (gap - bw) * 0.5;
+            const passed = u <= (L.progress != null ? Number(L.progress) : ph);
+            ctx.fillStyle = passed ? wp.accent : (wp.isLight ? "#1e293b" : "#94a3b8");
+            ctx.globalAlpha *= passed ? 1 : 0.65;
+            rr(ctx, bx, -hBar * 0.5, bw, hBar, bw * 0.5);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+          const px = -lw * 0.5 + (L.progress != null ? Number(L.progress) : ph) * lw;
+          ctx.strokeStyle = wp.accent; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(px, -lh * 0.58); ctx.lineTo(px, lh * 0.58); ctx.stroke();
+          ctx.restore();
+        }
+
+        function _drawEcg(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const ep = ease.outCubic(p);
+          const pts = [
+            [0, 0], [0.22, 0], [0.29, -0.18], [0.35, 0.14], [0.42, -0.48],
+            [0.49, 0.46], [0.56, -0.14], [0.64, 0], [1, 0]
+          ];
+          ctx.save();
+          ctx.translate(x - lw * 0.5, y);
+          ctx.beginPath(); ctx.rect(0, -lh * 0.65, lw * ep, lh * 1.3); ctx.clip();
+          ctx.strokeStyle = wp.accent;
+          ctx.lineWidth = Math.max(2.5, lh * 0.06);
+          ctx.lineJoin = "round"; ctx.lineCap = "round";
+          ctx.beginPath();
+          pts.forEach((pt, idx) => {
+            const px = pt[0] * lw, py = pt[1] * lh;
+            if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function _drawStepTrack(ctx, x, y, lw, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const steps = Array.isArray(L.steps) && L.steps.length ? L.steps : ["0s", "2s", "4s", "6s"];
+          const ep = ease.outCubic(p);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.strokeStyle = wp.border; ctx.lineWidth = 4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-lw * 0.5, 0); ctx.lineTo(lw * 0.5, 0); ctx.stroke();
+          ctx.strokeStyle = wp.accent; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(-lw * 0.5, 0); ctx.lineTo(-lw * 0.5 + lw * ep, 0); ctx.stroke();
+          steps.forEach((lbl, i) => {
+            const u = steps.length > 1 ? i / (steps.length - 1) : 0.5;
+            const sx = -lw * 0.5 + u * lw;
+            const lit = ep >= u - 0.01;
+            ctx.fillStyle = lit ? wp.accent : wp.cardBg;
+            ctx.strokeStyle = lit ? wp.accent : wp.subInk;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(sx, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = lit ? wp.ink : wp.subInk;
+            ctx.font = '700 12px "Inter", sans-serif';
+            ctx.textAlign = "center"; ctx.textBaseline = "top";
+            ctx.fillText(String(lbl), sx, 14);
+          });
+          ctx.restore();
+        }
+
+        function _drawPauseBars(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const ep = ease.outCubic(p);
+          const bw = Math.max(8, lw * 0.032);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.fillStyle = L.color || wp.accent;
+          const off = lw * 0.44 * (0.86 + 0.14 * ep);
+          const hCur = lh * ep;
+          rr(ctx, -off - bw * 0.5, -hCur * 0.5, bw, hCur, bw * 0.5); ctx.fill();
+          rr(ctx, off - bw * 0.5, -hCur * 0.5, bw, hCur, bw * 0.5); ctx.fill();
+          ctx.restore();
+        }
+
+        function _drawMiniTimeline(ctx, x, y, lw, lh, p, L, pal, t) {
+          const wp = _resolveWallPal(L, pal);
+          const ep = ease.outCubic(p);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(0.92 + 0.08 * ep, 0.92 + 0.08 * ep);
+          ctx.shadowColor = wp.shadow; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+          ctx.fillStyle = wp.cardBg;
+          rr(ctx, -lw * 0.5, -lh * 0.5, lw, lh, 14); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = wp.border; ctx.lineWidth = 1.5;
+          rr(ctx, -lw * 0.5, -lh * 0.5, lw, lh, 14); ctx.stroke();
+          const blocks = [
+            { r: 0, x: -0.44, w: 0.34 }, { r: 0, x: -0.06, w: 0.50 },
+            { r: 1, x: -0.44, w: 0.52 }, { r: 1, x: 0.12, w: 0.32 },
+            { r: 2, x: -0.32, w: 0.42 }, { r: 2, x: 0.14, w: 0.28 },
+          ];
+          const bh = lh * 0.16;
+          blocks.forEach((b, idx) => {
+            const by = -lh * 0.24 + b.r * (bh + lh * 0.08);
+            ctx.fillStyle = idx % 3 === 0 ? wp.ink : (wp.isLight ? "#cbd5e1" : "#475569");
+            rr(ctx, b.x * lw, by, b.w * lw, bh, 5); ctx.fill();
+          });
+          const phx = -lw * 0.44 + ((t * 0.35) % 1) * (lw * 0.88);
+          ctx.strokeStyle = wp.accent; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(phx, -lh * 0.36); ctx.lineTo(phx, lh * 0.36); ctx.stroke();
+          ctx.restore();
+        }
+
+        function _drawClipSwap(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const swapP = ease.inOutCubic(clamp01((p - 0.18) / 0.65));
+          const pillW = lw * 0.44, pillH = Math.max(30, lh * 0.58);
+          const leftX = -lw * 0.24, rightX = lw * 0.24;
+          const ax = leftX + (rightX - leftX) * swapP;
+          const bx = rightX + (leftX - rightX) * swapP;
+          ctx.save();
+          ctx.translate(x, y);
+          // Background track bar
+          ctx.fillStyle = wp.isLight ? "rgba(15,23,42,0.06)" : "rgba(255,255,255,0.08)";
+          rr(ctx, -lw * 0.5, -pillH * 0.68, lw, pillH * 1.36, 14); ctx.fill();
+          // Pill A (old intro)
+          ctx.fillStyle = wp.isLight ? "#e2e8f0" : "#334155";
+          rr(ctx, ax - pillW * 0.5, -pillH * 0.5, pillW, pillH, 10); ctx.fill();
+          ctx.fillStyle = wp.ink;
+          ctx.font = `600 ${Math.round(pillH * 0.34)}px "Inter", sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(String(L.fromLabel || "Hello, I'm..."), ax, 1, pillW - 12);
+          // Pill B (accent hook)
+          ctx.fillStyle = wp.accent;
+          ctx.shadowColor = wp.shadow; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+          rr(ctx, bx - pillW * 0.5, -pillH * 0.5 - Math.sin(swapP * Math.PI) * 14, pillW, pillH, 10); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `700 ${Math.round(pillH * 0.34)}px "Inter", sans-serif`;
+          ctx.fillText(String(L.toLabel || "Shocking line"), bx, 1 - Math.sin(swapP * Math.PI) * 14, pillW - 12);
+          ctx.restore();
+        }
+
+        function _drawFocusBrackets(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const ep = ease.outBack(clamp01(p));
+          const cw = lw * 0.5 * (1.16 - 0.16 * ep);
+          const ch = lh * 0.5 * (1.16 - 0.16 * ep);
+          const arm = Math.max(12, Math.min(lw, lh) * 0.14);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.strokeStyle = L.color || wp.accent;
+          ctx.lineWidth = Math.max(3, Math.min(lw, lh) * 0.016);
+          ctx.lineCap = "round";
+          const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+          corners.forEach(([sx, sy]) => {
+            ctx.beginPath();
+            ctx.moveTo(sx * cw, sy * (ch - arm));
+            ctx.lineTo(sx * cw, sy * ch);
+            ctx.lineTo(sx * (cw - arm), sy * ch);
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+
+        function _drawCtaMorph(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const clicked = p >= 0.52;
+          const bw = Math.max(120, lw * 0.72), bh = Math.max(38, Math.min(lh, bw * 0.32));
+          ctx.save();
+          ctx.translate(x, y);
+          const press = (p > 0.44 && p < 0.58) ? 0.92 : 1.0;
+          ctx.scale(press, press);
+          ctx.shadowColor = wp.shadow; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+          ctx.fillStyle = clicked ? "#111827" : wp.accent;
+          rr(ctx, -bw * 0.5, -bh * 0.5, bw, bh, bh * 0.5); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `800 ${Math.round(bh * 0.40)}px "Inter", sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(clicked ? String(L.doneLabel || "✓ Following") : String(L.label || L.text || "Follow"), 0, 1);
+          // Animated pointer cursor approaching button
+          const cp = ease.outCubic(clamp01(p / 0.48));
+          const cx = bw * (0.42 - 0.16 * cp), cy = bh * (0.85 - 0.62 * cp);
+          ctx.fillStyle = "#111827"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + 20); ctx.lineTo(cx + 6, cy + 15);
+          ctx.lineTo(cx + 12, cy + 23); ctx.lineTo(cx + 15, cy + 21); ctx.lineTo(cx + 9, cy + 13);
+          ctx.lineTo(cx + 16, cy + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+
+        function _drawHexBadge(ctx, x, y, r, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const ep = ease.outBack(clamp01(p));
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(ep, ep);
+          ctx.shadowColor = wp.shadow; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+          ctx.fillStyle = L.color || wp.accent;
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 3) * i - Math.PI / 6;
+            const hx = Math.cos(a) * r, hy = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath(); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `800 ${Math.round(r * 0.62)}px "Inter", sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          const iconMap = { eye: "◉", shield: "◆", user: "●", star: "★", check: "✓" };
+          const sym = iconMap[String(L.icon || "").toLowerCase()] || String(L.label || "★").slice(0, 2);
+          ctx.fillText(sym, 0, 2);
+          if (L.text) {
+            ctx.strokeStyle = wp.ink; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0, -r * 1.05); ctx.lineTo(0, -r * 1.48); ctx.stroke();
+            ctx.fillStyle = wp.ink;
+            ctx.font = `700 ${Math.round(r * 0.36)}px "Inter", sans-serif`;
+            ctx.fillText(String(L.text), 0, -r * 1.66);
+          }
+          ctx.restore();
+        }
+
+        function _drawPillGrid(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const items = Array.isArray(L.items) && L.items.length ? L.items : ["They're clear", "They're sharp", "Every cut", "Has a reason"];
+          const isStack = String(L.layout || "grid").toLowerCase() === "stack";
+          const cols = isStack ? 1 : 2;
+          const rows = Math.ceil(items.length / cols);
+          const gap = 10;
+          const pw = (lw - gap * (cols - 1)) / cols;
+          const ph = Math.min(44, (lh - gap * (rows - 1)) / rows);
+          ctx.save();
+          ctx.translate(x - lw * 0.5, y - (rows * ph + (rows - 1) * gap) * 0.5);
+          items.forEach((lbl, i) => {
+            const sp = ease.outBack(clamp01((p - i * 0.11) / 0.42));
+            if (sp <= 0.01) return;
+            const cIdx = i % cols, rIdx = Math.floor(i / cols);
+            const px = cIdx * (pw + gap), py = rIdx * (ph + gap);
+            const isAcc = i % 2 === 0;
+            ctx.save();
+            ctx.translate(px + pw * 0.5, py + ph * 0.5);
+            ctx.scale(sp, sp);
+            ctx.shadowColor = wp.shadow; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+            ctx.fillStyle = isAcc ? wp.accent : wp.cardBg;
+            rr(ctx, -pw * 0.5, -ph * 0.5, pw, ph, ph * 0.5); ctx.fill();
+            ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+            ctx.strokeStyle = isAcc ? "transparent" : wp.border; ctx.lineWidth = 1.5;
+            rr(ctx, -pw * 0.5, -ph * 0.5, pw, ph, ph * 0.5); ctx.stroke();
+            ctx.fillStyle = isAcc ? "#ffffff" : wp.ink;
+            ctx.font = `700 ${Math.round(ph * 0.36)}px "Inter", sans-serif`;
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(String(lbl), 0, 1, pw - 14);
+            ctx.restore();
+          });
+          ctx.restore();
+        }
+
+        function _drawTallHeroText(ctx, txt, x, y, lw, lh, p, L, pal, refPx) {
+          const s = String(txt || "FOCUS").toUpperCase();
+          const ep = ease.outCubic(p);
+          const fs = Math.max(28, Number(L.size || refPx * 0.24));
+          const cTop = L.colorTop || "#fde047";
+          const cBot = L.colorBottom || L.color || "#ea580c";
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(0.88 + 0.12 * ep, 0.94 + 0.06 * ep);
+          if (L.focusBox) {
+            ctx.strokeStyle = "rgba(255,255,255,0.75)";
+            ctx.lineWidth = 2;
+            if (typeof ctx.setLineDash === "function") ctx.setLineDash([7, 5]);
+            ctx.strokeRect(-lw * 0.5, -lh * 0.5, lw, lh);
+            if (typeof ctx.setLineDash === "function") ctx.setLineDash([]);
+          }
+          ctx.font = `900 ${Math.round(fs)}px "Anton", "Bebas Neue", "Oswald", sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          const grad = ctx.createLinearGradient(0, -fs * 0.5, 0, fs * 0.5);
+          grad.addColorStop(0, cTop); grad.addColorStop(1, cBot);
+          ctx.fillStyle = grad;
+          ctx.fillText(s, 0, 2, lw * 1.05);
+          ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 1.5;
+          ctx.strokeText(s, 0, 2, lw * 1.05);
+          ctx.restore();
+        }
+
+        function _drawSpotCone(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const ep = ease.outCubic(p);
+          ctx.save();
+          ctx.translate(x, y);
+          const grad = ctx.createLinearGradient(-lw * 0.5, 0, lw * 0.5, 0);
+          grad.addColorStop(0, "rgba(255,255,255,0.85)");
+          grad.addColorStop(1, "rgba(255,255,255,0.10)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(-lw * 0.5, 0);
+          ctx.lineTo(lw * 0.5 * ep, -lh * 0.5 * ep);
+          ctx.lineTo(lw * 0.5 * ep, lh * 0.5 * ep);
+          ctx.closePath(); ctx.fill();
+          for (let i = 0; i < 18; i++) {
+            const u = ((i * 37) % 100) / 100;
+            const v = (((i * 61) % 100) / 100 - 0.5) * 0.9;
+            const px = -lw * 0.45 + u * lw * 0.92 * ep;
+            const py = v * lh * u * ep;
+            const dr = 4 + (i % 4) * 3;
+            ctx.fillStyle = i % 2 === 0 ? wp.accent : "#ffffff";
+            ctx.beginPath(); ctx.arc(px, py, dr * ep, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function _drawFocusCardGrid(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const labels = Array.isArray(L.items) && L.items.length ? L.items : ["BRAND A", "BRAND B", "BRAND C", "BRAND D"];
+          const gap = 12;
+          const cw = (lw - gap) * 0.5, ch = (lh - gap) * 0.5;
+          const focusIdx = Math.min(3, Math.floor(clamp01(p) * 4));
+          ctx.save();
+          ctx.translate(x - lw * 0.5, y - lh * 0.5);
+          for (let i = 0; i < 4; i++) {
+            const col = i % 2, row = Math.floor(i / 2);
+            const cx = col * (cw + gap), cy = row * (ch + gap);
+            const isFoc = i === focusIdx;
+            ctx.save();
+            ctx.globalAlpha *= isFoc ? 1.0 : 0.42;
+            ctx.fillStyle = isFoc ? (L.color || "#f59e0b") : wp.cardBg;
+            rr(ctx, cx, cy, cw, ch, 14); ctx.fill();
+            ctx.strokeStyle = isFoc ? "#ffffff" : wp.border; ctx.lineWidth = isFoc ? 2.5 : 1;
+            rr(ctx, cx, cy, cw, ch, 14); ctx.stroke();
+            ctx.fillStyle = isFoc ? "#111827" : wp.ink;
+            ctx.font = `800 ${Math.round(ch * 0.22)}px "Inter", sans-serif`;
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(String(labels[i] || ("ITEM " + (i + 1))), cx + cw * 0.5, cy + ch * 0.5, cw - 16);
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        // === Camera Explainer Pack: dotstepper + checkgrid ===
+        function _drawDotStepper(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const total = Math.max(2, Math.min(14, Number(L.total || 10)));
+          const active = Math.max(1, Math.min(total, Number(L.active || 1)));
+          const lbl = String(L.label || `Move ${active}`);
+          const bh = Math.max(26, Math.min(40, lh));
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.shadowColor = wp.shadow; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+          ctx.fillStyle = wp.cardBg;
+          rr(ctx, -lw * 0.5, -bh * 0.5, lw, bh, bh * 0.5); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = wp.border; ctx.lineWidth = 1.2;
+          rr(ctx, -lw * 0.5, -bh * 0.5, lw, bh, bh * 0.5); ctx.stroke();
+          ctx.fillStyle = wp.ink;
+          ctx.font = `700 ${Math.round(bh * 0.42)}px "Inter", sans-serif`;
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.fillText(lbl, -lw * 0.5 + 14, 1);
+          const dotsStart = -lw * 0.5 + Math.max(76, lw * 0.34);
+          const dotsEnd = lw * 0.5 - 14;
+          const step = total > 1 ? (dotsEnd - dotsStart) / (total - 1) : 0;
+          for (let i = 0; i < total; i++) {
+            const dx = dotsStart + i * step;
+            const isCur = i + 1 === active;
+            const isDone = i + 1 < active;
+            ctx.fillStyle = isCur ? wp.accent : (isDone ? "#38bdf8" : wp.border);
+            ctx.beginPath();
+            ctx.arc(dx, 0, isCur ? 5.2 * (0.7 + 0.3 * ease.outBack(p)) : 3.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function _drawCheckGrid(ctx, x, y, lw, lh, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const items = Array.isArray(L.items) && L.items.length ? L.items : [
+            { label: "Pan", sub: "jagah" }, { label: "Tilt", sub: "height" },
+            { label: "Push-in", sub: "important" }, { label: "Pull-out", sub: "poori kahani" }
+          ];
+          const cols = Math.max(1, Math.min(2, Number(L.cols || 2)));
+          const rows = Math.ceil(items.length / cols);
+          const pad = 14, gapX = 12, gapY = 8;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.shadowColor = wp.shadow; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+          ctx.fillStyle = L.bgColor || "rgba(15,23,42,0.92)";
+          rr(ctx, -lw * 0.5, -lh * 0.5, lw, lh, 16); ctx.fill();
+          ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = "rgba(148,163,184,0.28)"; ctx.lineWidth = 1.5;
+          rr(ctx, -lw * 0.5, -lh * 0.5, lw, lh, 16); ctx.stroke();
+          let topY = -lh * 0.5 + pad;
+          if (L.title) {
+            ctx.fillStyle = "#f8fafc";
+            ctx.font = '800 15px "Inter", sans-serif';
+            ctx.textAlign = "center"; ctx.textBaseline = "top";
+            ctx.fillText(String(L.title), 0, topY);
+            topY += 26;
+          }
+          const availH = lh * 0.5 - pad - topY - (L.takeaway ? 32 : 0);
+          const cellW = (lw - pad * 2 - gapX * (cols - 1)) / cols;
+          const cellH = Math.max(24, (availH - gapY * (rows - 1)) / Math.max(1, rows));
+          items.forEach((it, i) => {
+            const obj = (typeof it === "string") ? { label: it, sub: "" } : it;
+            const cIdx = i % cols, rIdx = Math.floor(i / cols);
+            const cx = -lw * 0.5 + pad + cIdx * (cellW + gapX);
+            const cy = topY + rIdx * (cellH + gapY);
+            const tickP = ease.outBack(clamp01((p - i * 0.08) / 0.35));
+            const checked = tickP > 0.4;
+            ctx.fillStyle = checked ? "rgba(34,197,94,0.18)" : "rgba(148,163,184,0.16)";
+            rr(ctx, cx, cy + cellH * 0.5 - 9, 18, 18, 5); ctx.fill();
+            if (checked) {
+              ctx.fillStyle = "#22c55e";
+              ctx.font = '800 12px "Inter", sans-serif';
+              ctx.textAlign = "center"; ctx.textBaseline = "middle";
+              ctx.fillText("✓", cx + 9, cy + cellH * 0.5 + 1);
+            }
+            ctx.textAlign = "left"; ctx.textBaseline = "middle";
+            ctx.fillStyle = "#f8fafc";
+            ctx.font = '700 12px "Inter", sans-serif';
+            ctx.fillText(String(obj.label || ""), cx + 25, cy + cellH * (obj.sub ? 0.36 : 0.5), cellW - 28);
+            if (obj.sub) {
+              ctx.fillStyle = "#94a3b8";
+              ctx.font = '500 10px "Inter", sans-serif';
+              ctx.fillText(String(obj.sub), cx + 25, cy + cellH * 0.72, cellW - 28);
+            }
+          });
+          if (L.takeaway) {
+            const ty = lh * 0.5 - pad - 12;
+            ctx.fillStyle = "#22c55e";
+            rr(ctx, -Math.min(lw * 0.42, 110), ty - 12, Math.min(lw * 0.84, 220), 24, 12); ctx.fill();
+            ctx.fillStyle = "#052e16";
+            ctx.font = '800 11px "Inter", sans-serif';
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText("✓ " + String(L.takeaway), 0, ty + 1);
+          }
+          ctx.restore();
+        }
+
+        function _drawLightSweepLogo(ctx, x, y, lw, lh, p, L, pal, refPx) {
+          const s = String(L.text || L.title || "STUDIO").toUpperCase();
+          const fs = Math.max(24, Number(L.size || refPx * 0.12));
+          ctx.save();
+          ctx.translate(x, y);
+          if (L.darkBg !== false) {
+            ctx.fillStyle = "rgba(0,0,0,0.92)";
+            ctx.fillRect(-lw * 0.8, -lh * 0.8, lw * 1.6, lh * 1.6);
+          }
+          ctx.font = `900 ${Math.round(fs)}px "Montserrat", "Inter", sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          const sw = clamp01(p) * 1.6 - 0.3;
+          const grad = ctx.createLinearGradient(-lw * 0.5, 0, lw * 0.5, 0);
+          grad.addColorStop(0, "#475569");
+          grad.addColorStop(Math.max(0, Math.min(1, sw - 0.12)), L.color || "#ea580c");
+          grad.addColorStop(Math.max(0, Math.min(1, sw)), "#ffffff");
+          grad.addColorStop(Math.max(0, Math.min(1, sw + 0.12)), L.color || "#ea580c");
+          grad.addColorStop(1, "#475569");
+          ctx.fillStyle = grad;
+          ctx.fillText(s, 0, -fs * 0.12, lw);
+          if (L.sub || L.tagline) {
+            ctx.fillStyle = "#e2e8f0";
+            ctx.font = `600 ${Math.round(fs * 0.24)}px "Inter", sans-serif`;
+            ctx.fillText(String(L.sub || L.tagline).toUpperCase(), 0, fs * 0.55, lw);
+          }
+          ctx.restore();
+        }
+
+        function _drawDonutCounter(ctx, x, y, r, p, L, pal) {
+          const wp = _resolveWallPal(L, pal);
+          const ep = ease.outCubic(p);
+          const target = Number(L.value != null ? L.value : 12);
+          const maxV = Math.max(1, Number(L.max != null ? L.max : Math.max(target, 100)));
+          const lw = Math.max(8, r * 0.22);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.strokeStyle = wp.border;
+          ctx.lineWidth = lw;
+          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = wp.accent;
+          ctx.lineWidth = lw;
+          ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI * 0.5, -Math.PI * 0.5 + (target / maxV) * ep * Math.PI * 2); ctx.stroke();
+          const curNum = Math.round(target * ep);
+          ctx.fillStyle = wp.ink;
+          ctx.font = `800 ${Math.round(r * 0.72)}px "Inter", sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(`${L.prefix || ""}${curNum}${L.suffix || ""}`, 0, 2);
+          if (L.label || L.text) {
+            ctx.font = `600 ${Math.round(r * 0.28)}px "Inter", sans-serif`;
+            ctx.fillStyle = wp.subInk;
+            ctx.fillText(String(L.label || L.text), 0, r + lw + r * 0.22);
+          }
+          ctx.restore();
+        }
+
+        function _drawGridBg(ctx, w, h, opts, pal) {
             opts = opts || {};
             const _bg = opts.bgColor || opts.color || opts.colorA || (pal && (pal.bg || pal.bgColor)) || "#14213d";
             const _isDark = _hexLum255(_bg) < 145;
@@ -1140,7 +1771,7 @@
                 _siblings.forEach((o) => _siblingCardSet.add(o.e.idx));
               }
             }
-            const _TEXT_SLOT_TYPES = new Set(["callout", "kicker", "headline", "title", "subtitle", "sub", "kinetic", "badge", "counter"]);
+            const _TEXT_SLOT_TYPES = new Set(["callout", "kicker", "headline", "title", "subtitle", "sub", "kinetic", "badge", "counter", "text", "lowerthird", "pill", "glowreveal", "arctext"]);
             // Auto same-slot exit timing: prevent delayed text/callout layers from stacking on top of each other
             const _autoExitMap = new Map();
             const _slotMeta = entries
@@ -1161,7 +1792,7 @@
               for (let j = 0; j < _slotMeta.length; j++) {
                 if (i === j) continue;
                 const b = _slotMeta[j];
-                if (b.d - a.d >= 0.45 && Math.abs(b.sx - a.sx) < 0.10 && Math.abs(b.sy - a.sy) < 0.032) {
+                if (b.d - a.d >= 0.45 && Math.abs(b.sx - a.sx) < 0.10 && Math.abs(b.sy - a.sy) < 0.065) {
                   if (b.d < nextAt) nextAt = b.d;
                 }
               }
@@ -1177,12 +1808,18 @@
             const _validCards = _cardEntries.map((ce) => {
               const _rawCw = (ce.data.type && _siblingCardSet.has(ce.idx) && !(ce.ov && ce.ov.w != null)) ? _eqCardW : (ce.data.w != null ? Number(ce.data.w) : 0.4);
               const _rawCh = (ce.data.type && _siblingCardSet.has(ce.idx) && !(ce.ov && ce.ov.h != null)) ? _eqCardH : (ce.data.h != null ? Number(ce.data.h) : 0.28);
-              const cwNorm = Math.min(_ccMaxW, Math.max(0.04, _rawCw));
-              const chNorm = Math.min(_ccMaxH, Math.max(0.04, _rawCh));
+              const _cManW = Boolean(ce.ov && ce.ov.w != null);
+              const _cManH = Boolean(ce.ov && ce.ov.h != null);
+              const _cManX = Boolean(ce.ov && ce.ov.x != null);
+              const _cManY = Boolean(ce.ov && ce.ov.y != null);
+              const cwNorm = _cManW ? Math.max(0.02, _rawCw) : Math.min(_ccMaxW, Math.max(0.04, _rawCw));
+              const chNorm = _cManH ? Math.max(0.02, _rawCh) : Math.min(_ccMaxH, Math.max(0.04, _rawCh));
               const _hw = Math.min(cwNorm * 0.5, (1 - _ccPadL - _ccPadR) * 0.5);
               const _hh = Math.min(chNorm * 0.5, (1 - _ccPadT - _ccPadB) * 0.5);
-              const cxNorm = Math.max(_ccPadL + _hw, Math.min(1 - _ccPadR - _hw, ce.data.x != null ? Number(ce.data.x) : 0.5));
-              const cyNorm = Math.max(_ccPadT + _hh, Math.min(1 - _ccPadB - _hh, ce.data.y != null ? Number(ce.data.y) : 0.5));
+              const _rawCx = ce.data.x != null ? Number(ce.data.x) : 0.5;
+              const _rawCy = ce.data.y != null ? Number(ce.data.y) : 0.5;
+              const cxNorm = _cManX ? _rawCx : Math.max(_ccPadL + _hw, Math.min(1 - _ccPadR - _hw, _rawCx));
+              const cyNorm = _cManY ? _rawCy : Math.max(_ccPadT + _hh, Math.min(1 - _ccPadB - _hh, _rawCy));
               return { ce, cx: cxNorm, cy: cyNorm, cw: cwNorm, ch: chNorm, area: cwNorm * chNorm };
             }).sort((a, b) => a.area - b.area);
             const _CARD_TXT_TYPES = new Set(["counter", "headline", "title", "subtitle", "sub", "kinetic", "kicker", "badge"]);
@@ -1208,8 +1845,21 @@
               // Group layers that sit in the same horizontal band (or only vertical stack when <= 1 per row)
               inside.forEach((e) => _claimedByCard.add(e.idx));
               const _auto = inside.filter((e) => !(e.ov && (e.ov.x != null || e.ov.y != null)));
-              if (_auto.length === 1 && inside.length === 1) {
-                _cardCenterMap.set(_auto[0].idx, { cx: cardObj.cx, cy: cardObj.cy, maxW: cardObj.cw * 0.88 });
+              // Keep sequential same-slot layers centered cleanly instead of stacking above/below each other
+              const _isSeqSwap = _auto.length >= 2 && _auto.every((a, ai) =>
+                _auto.every((b, bi) => {
+                  if (ai === bi) return true;
+                  const ax = a.data.x != null ? Number(a.data.x) : 0.5;
+                  const ay = a.data.y != null ? Number(a.data.y) : 0.5;
+                  const bx = b.data.x != null ? Number(b.data.x) : 0.5;
+                  const by = b.data.y != null ? Number(b.data.y) : 0.5;
+                  const da = Number(a.data.delay != null ? a.data.delay : (a.data.tIn != null ? a.data.tIn : 0));
+                  const db = Number(b.data.delay != null ? b.data.delay : (b.data.tIn != null ? b.data.tIn : 0));
+                  return Math.abs(ax - bx) < 0.10 && Math.abs(ay - by) < 0.065 && Math.abs(da - db) >= 0.45;
+                })
+              );
+              if ((_auto.length === 1 && inside.length === 1) || _isSeqSwap) {
+                _auto.forEach((e) => _cardCenterMap.set(e.idx, { cx: cardObj.cx, cy: cardObj.cy, maxW: cardObj.cw * 0.88 }));
               } else if (_auto.length >= 2) {
                 const _sorted = _auto.slice().sort((a, b) => {
                   const ya = a.data.y != null ? Number(a.data.y) : 0.5;
@@ -1282,7 +1932,7 @@
               const _exitAt = (_explicitExit != null && Number.isFinite(_explicitExit)) ? _explicitExit : _autoExit;
               if (_exitAt != null && t >= _exitAt && type !== "bg" && type !== "meshbg" && type !== "gridbg" && type !== "grain") continue;
               let _exitFade = 1;
-              if (_exitAt != null && type !== "bg" && type !== "meshbg" && type !== "grain") {
+              if (_exitAt != null && type !== "bg" && type !== "meshbg" && type !== "gridbg" && type !== "grain") {
                 const _fadeWin = _explicitExit != null ? 0.22 : 0.18;
                 const _rem = _exitAt - t;
                 if (_rem < _fadeWin) _exitFade = Math.max(0, Math.min(1, _rem / _fadeWin));
@@ -1310,16 +1960,20 @@
               const _padB = _isPortraitSafe ? h * 0.24 : h * 0.04;
               const _maxSafeWFrac = _isPortraitSafe ? 0.78 : 0.92;
               const _maxSafeHFrac = _isPortraitSafe ? 0.64 : 0.92;
-              let lw = (isBackdrop ? _rawW : Math.min(_maxSafeWFrac, Math.max(0.04, _rawW))) * w;
-              let lh = (isBackdrop ? _rawH : Math.min(_maxSafeHFrac, Math.max(0.04, _rawH))) * h;
+              const _manW = Boolean(entry.ov && entry.ov.w != null);
+              const _manH = Boolean(entry.ov && entry.ov.h != null);
+              const _manX = Boolean(entry.ov && entry.ov.x != null);
+              const _manY = Boolean(entry.ov && entry.ov.y != null);
+              let lw = (isBackdrop ? _rawW : (_manW ? Math.max(0.02, _rawW) : Math.min(_maxSafeWFrac, Math.max(0.04, _rawW)))) * w;
+              let lh = (isBackdrop ? _rawH : (_manH ? Math.max(0.02, _rawH) : Math.min(_maxSafeHFrac, Math.max(0.04, _rawH)))) * h;
               const _cc = _cardCenterMap.get(entry.idx);
               let x = (_cc ? _cc.cx : (L.x != null ? Number(L.x) : 0.5)) * w;
               let y = (_cc ? _cc.cy : (L.y != null ? Number(L.y) : 0.5)) * h;
               if (!isBackdrop && type !== "connector" && type !== "callout") {
                 const _halfW = Math.min(lw * 0.5, (w - _padL - _padR) * 0.5);
                 const _halfH = Math.min(lh * 0.5, (h - _padT - _padB) * 0.5);
-                x = Math.max(_padL + _halfW, Math.min(w - _padR - _halfW, x));
-                y = Math.max(_padT + _halfH, Math.min(h - _padB - _halfH, y));
+                if (!_manX) x = Math.max(_padL + _halfW, Math.min(w - _padR - _halfW, x));
+                if (!_manY) y = Math.max(_padT + _halfH, Math.min(h - _padB - _halfH, y));
               }
               const lScale = L.scale != null ? Number(L.scale) : 1;
               const lRot = L.rot != null ? (Number(L.rot) * Math.PI / 180) : 0;
@@ -1346,10 +2000,27 @@
                 const _fY = _isDeltaY ? (0.5 + _rawFY) : _rawFY;
                 const _tY = _isDeltaY ? (0.5 + _rawTY) : _rawTY;
                 const _cxN = Math.max(0.32, Math.min(0.68, _fX + (_tX - _fX) * _camP));
-                const _cyN = Math.max(0.32, Math.min(0.68, _fY + (_tY - _fY) * _camP));
+                const _camMode = String((params && params.camera && params.camera.mode) || "").toLowerCase();
+                let _cxEff = Math.max(0.32, Math.min(0.68, _fX + (_tX - _fX) * _camP));
+                let _cyEff = Math.max(0.32, Math.min(0.68, _fY + (_tY - _fY) * _camP));
+                let _czEff = _cz;
+                if (_camMode === "handheld") {
+                  _cxEff += Math.sin(t * 7.1) * 0.005 + Math.cos(t * 13.3) * 0.003;
+                  _cyEff += Math.cos(t * 6.3) * 0.005 + Math.sin(t * 11.7) * 0.003;
+                } else if (_camMode === "pushin" && _fZ === _tZ) {
+                  _czEff = 1.0 + 0.14 * _camP;
+                } else if (_camMode === "pullout" && _fZ === _tZ) {
+                  _czEff = 1.18 - 0.18 * _camP;
+                } else if (_camMode === "pan" && _fX === _tX) {
+                  _cxEff = 0.44 + 0.12 * _camP;
+                } else if (_camMode === "tilt" && _fY === _tY) {
+                  _cyEff = 0.56 - 0.12 * _camP;
+                } else if (_camMode === "truck" && _fX === _tX) {
+                  _cxEff = 0.42 + 0.16 * _camP;
+                }
                 ctx.translate(w * 0.5, h * 0.5);
-                if (Number.isFinite(_cz) && _cz > 0.2 && _cz < 4) ctx.scale(_cz, _cz);
-                ctx.translate(-_cxN * w, -_cyN * h);
+                if (Number.isFinite(_czEff) && _czEff > 0.2 && _czEff < 4) ctx.scale(_czEff, _czEff);
+                ctx.translate(-_cxEff * w, -_cyEff * h);
               }
               const _effOp = lOp * _exitFade;
               if (_effOp < 0.999) ctx.globalAlpha *= _effOp;
@@ -1361,6 +2032,30 @@
               }
 
               if (type === "bg") bg(ctx, w, h, t, L, pal);
+              else if (type === "glowreveal") _drawGlowReveal(ctx, (L.text ?? L.title ?? L.label ?? ""), x, y, lw || w * 0.88, p, L, pal, Math.min(w, h));
+              else if (type === "arctext") _drawArcText(ctx, (L.text ?? L.title ?? L.label ?? ""), x, y, p, L, pal, Math.min(w, h));
+              else if (type === "ovaldraw" || type === "oval") _drawOvalDraw(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "searchbar") _drawSearchBar(ctx, x, y, lw, lh, p, L, pal, t, false);
+              else if (type === "commentbar") _drawSearchBar(ctx, x, y, lw, lh, p, L, pal, t, true);
+              else if (type === "commentbubbles") _drawCommentBubbles(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "orbitring") _drawOrbitRing(ctx, x, y, (L.r != null ? Number(L.r) : 0.20) * Math.min(w, h), p, L, pal, t);
+              else if (type === "donutcounter") _drawDonutCounter(ctx, x, y, (L.r != null ? Number(L.r) : 0.14) * Math.min(w, h), p, L, pal);
+              else if (type === "waveform") _drawWaveform(ctx, x, y, lw, lh, p, L, pal, t);
+              else if (type === "ecg") _drawEcg(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "steptrack") _drawStepTrack(ctx, x, y, lw, p, L, pal);
+              else if (type === "pausebars") _drawPauseBars(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "minitimeline") _drawMiniTimeline(ctx, x, y, lw, lh, p, L, pal, t);
+              else if (type === "clipswap") _drawClipSwap(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "focusbrackets") _drawFocusBrackets(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "ctamorph") _drawCtaMorph(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "hexbadge") _drawHexBadge(ctx, x, y, (L.r != null ? Number(L.r) : 0.10) * Math.min(w, h), p, L, pal);
+              else if (type === "pillgrid") _drawPillGrid(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "tallherotext") _drawTallHeroText(ctx, (L.text ?? L.title ?? ""), x, y, lw, lh, p, L, pal, Math.min(w, h));
+              else if (type === "spotcone") _drawSpotCone(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "focuscardgrid") _drawFocusCardGrid(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "lightsweeplogo") _drawLightSweepLogo(ctx, x, y, lw, lh, p, L, pal, Math.min(w, h));
+              else if (type === "dotstepper") _drawDotStepper(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "checkgrid") _drawCheckGrid(ctx, x, y, lw, lh, p, L, pal);
               else if (type === "card" || type === "glass") {
                 const isAct = L.active === true || (Number.isFinite(L.activeAt) && t >= L.activeAt && (L.activeEnd == null || t <= L.activeEnd));
                 glass(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, Object.assign({}, L, { progress: p, active: isAct }), pal);
@@ -1382,7 +2077,6 @@
               else if (type === "gridbg") _drawGridBg(ctx, w, h, L, pal);
               else if (type === "highlighter") _drawHighlighter(ctx, x, y, lw, lh, p, L);
               else if (type === "sketcharc" || type === "markerarc" || type === "underline") _drawSketchArc(ctx, x, y, lw, lh, p, Object.assign({}, L, type === "underline" ? { style: "underline" } : {}), pal);
-              else if (type === "article" || type === "newscard" || type === "bookpage") _drawArticleCard(ctx, x, y, lw, lh, t, p, L, pal);
               else if (type === "kinetic") cine.kineticText(ctx, (L.text ?? L.title ?? L.label ?? L.value ?? ""), x, y, lw || w * 0.88, p, Object.assign({ size: Math.min(w, h) * 0.088 }, L), pal);
               else if (type === "media" || type === "image" || type === "png") {
                 const _img = L.brollIndex != null ? _assetsApi.get(L.brollIndex) : null;
@@ -2148,8 +2842,10 @@
           if (!it) return;
           const ov = dyn.overrides[it.id] || {};
           const sc = ov.scale != null ? Number(ov.scale) : it.scale;
-          const xp = Math.round(((ov.xPct != null ? ov.xPct : it.x) || 0.5) * 100);
-          const yp = Math.round(((ov.yPct != null ? ov.yPct : it.y) || 0.5) * 100);
+          const _rx = ov.xPct != null ? Number(ov.xPct) : Number(it.x);
+          const _ry = ov.yPct != null ? Number(ov.yPct) : Number(it.y);
+          const xp = Math.round((Number.isFinite(_rx) ? _rx : 0.5) * 100);
+          const yp = Math.round((Number.isFinite(_ry) ? _ry : 0.5) * 100);
           const op = ov.opacity != null ? Number(ov.opacity) : it.opacity;
           const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
           const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -2209,12 +2905,12 @@
           applyInspectorEdit({ scale: v });
         });
         wire("dynParamX", "input", (e) => {
-          const v = parseFloat(e.target.value) || 50;
+          const _vx = parseFloat(e.target.value); const v = Number.isFinite(_vx) ? _vx : 50;
           const l = document.getElementById("dynParamXLbl"); if (l) l.textContent = Math.round(v) + "%";
           applyInspectorEdit({ xPct: v / 100 });
         });
         wire("dynParamY", "input", (e) => {
-          const v = parseFloat(e.target.value) || 50;
+          const _vy = parseFloat(e.target.value); const v = Number.isFinite(_vy) ? _vy : 50;
           const l = document.getElementById("dynParamYLbl"); if (l) l.textContent = Math.round(v) + "%";
           applyInspectorEdit({ yPct: v / 100 });
         });
@@ -2848,15 +3544,15 @@
             mkField("Lottie ID", li);
             mkSlider("Speed", 0.2, 3.0, 0.1, L.speed != null ? Number(L.speed) : 1, origL.speed != null ? Number(origL.speed) : 1, (v) => v.toFixed(1) + "x", "speed");
           }
-          mkSlider("X Pos", 0, 1, 0.01, L.x != null ? Number(L.x) : 0.5, origL.x != null ? Number(origL.x) : 0.5, (v) => Math.round(v * 100) + "%", "x");
-          mkSlider("Y Pos", 0, 1, 0.01, L.y != null ? Number(L.y) : 0.5, origL.y != null ? Number(origL.y) : 0.5, (v) => Math.round(v * 100) + "%", "y");
-          mkSlider("Width", 0.05, 1.0, 0.01, L.w != null ? Number(L.w) : 0.4, origL.w != null ? Number(origL.w) : 0.4, (v) => Math.round(v * 100) + "%", "w");
-          mkSlider("Height", 0.05, 1.0, 0.01, L.h != null ? Number(L.h) : 0.28, origL.h != null ? Number(origL.h) : 0.28, (v) => Math.round(v * 100) + "%", "h");
-          mkSlider("Scale", 0.25, 2.5, 0.05, L.scale != null ? Number(L.scale) : 1, origL.scale != null ? Number(origL.scale) : 1, (v) => v.toFixed(2) + "x", "scale");
+          mkSlider("X Pos", -0.5, 1.5, 0.01, L.x != null ? Number(L.x) : 0.5, origL.x != null ? Number(origL.x) : 0.5, (v) => Math.round(v * 100) + "%", "x");
+          mkSlider("Y Pos", -0.5, 1.5, 0.01, L.y != null ? Number(L.y) : 0.5, origL.y != null ? Number(origL.y) : 0.5, (v) => Math.round(v * 100) + "%", "y");
+          mkSlider("Width", 0.02, 2.0, 0.01, L.w != null ? Number(L.w) : 0.4, origL.w != null ? Number(origL.w) : 0.4, (v) => Math.round(v * 100) + "%", "w");
+          mkSlider("Height", 0.02, 2.0, 0.01, L.h != null ? Number(L.h) : 0.28, origL.h != null ? Number(origL.h) : 0.28, (v) => Math.round(v * 100) + "%", "h");
+          mkSlider("Scale", 0.1, 5.0, 0.05, L.scale != null ? Number(L.scale) : 1, origL.scale != null ? Number(origL.scale) : 1, (v) => v.toFixed(2) + "x", "scale");
           mkSlider("Rotate", -180, 180, 1, L.rot != null ? Number(L.rot) : 0, origL.rot != null ? Number(origL.rot) : 0, (v) => Math.round(v) + "°", "rot");
           mkSlider("Opacity", 0, 1, 0.05, L.opacity != null ? Number(L.opacity) : 1, origL.opacity != null ? Number(origL.opacity) : 1, (v) => Math.round(v * 100) + "%", "opacity");
-          mkSlider("Delay", 0, 8, 0.05, Number(L.delay != null ? L.delay : (L.tIn != null ? L.tIn : 0)), Number(origL.delay != null ? origL.delay : (origL.tIn != null ? origL.tIn : 0)), (v) => v.toFixed(2) + "s", "delay");
-          mkSlider("Anim Dur", 0.1, 4, 0.05, Number(L.dur != null ? L.dur : (L.tDur != null ? L.tDur : 0.55)), Number(origL.dur != null ? origL.dur : (origL.tDur != null ? origL.tDur : 0.55)), (v) => v.toFixed(2) + "s", "dur");
+          mkSlider("Delay", 0, 30, 0.05, Number(L.delay != null ? L.delay : (L.tIn != null ? L.tIn : 0)), Number(origL.delay != null ? origL.delay : (origL.tIn != null ? origL.tIn : 0)), (v) => v.toFixed(2) + "s", "delay");
+          mkSlider("Anim Dur", 0.05, 10, 0.05, Number(L.dur != null ? L.dur : (L.tDur != null ? L.tDur : 0.55)), Number(origL.dur != null ? origL.dur : (origL.tDur != null ? origL.tDur : 0.55)), (v) => v.toFixed(2) + "s", "dur");
 
           const clrRow = _mkEl("div", { display: "flex", alignItems: "center", gap: "8px", marginTop: "6px" });
           const cInp = _mkEl("input", { width: "40px", height: "28px", border: "none", background: "transparent" });
@@ -3017,8 +3713,8 @@
           canvas.addEventListener("pointermove", (ev) => {
             if (!drag) return;
             const pt = getNorm(ev);
-            const nx = Math.max(0, Math.min(1, drag.origX + (pt.x - drag.startX)));
-            const ny = Math.max(0, Math.min(1, drag.origY + (pt.y - drag.startY)));
+            const nx = Math.max(-0.5, Math.min(1.5, drag.origX + (pt.x - drag.startX)));
+            const ny = Math.max(-0.5, Math.min(1.5, drag.origY + (pt.y - drag.startY)));
             updateLayerOverride(drag.itemId, drag.idx, { x: Number(nx.toFixed(3)), y: Number(ny.toFixed(3)) });
           });
           const endDrag = () => {
