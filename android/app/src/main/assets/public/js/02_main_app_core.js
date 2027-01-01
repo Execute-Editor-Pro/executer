@@ -983,6 +983,62 @@ ${styleCnt > 1 ? `{
             return null;
           }
         };
+        // Phase 1: Opt-In A-Roll Alpha Matte API (default STRICTLY OFF — never runs automatically!)
+        window.StudioBgMatte = (function () {
+          const cfg = {
+            enabled: false,
+            path: "",
+            uri: "",
+            width: 0,
+            height: 0,
+            wallRgb: [0.9, 0.9, 0.9],
+            bgMode: "color",
+            bgColor: "#141824",
+            bgColor2: "#2a2040",
+          };
+          let _progSub = null;
+          return {
+            getState: () => ({ ...cfg }),
+            setEnabled: (flag) => { cfg.enabled = Boolean(flag); return cfg.enabled; },
+            setBackdrop: (opts) => {
+              if (!opts || typeof opts !== "object") return { ...cfg };
+              if (opts.bgMode) cfg.bgMode = String(opts.bgMode);
+              if (opts.bgColor) cfg.bgColor = String(opts.bgColor);
+              if (opts.bgColor2) cfg.bgColor2 = String(opts.bgColor2);
+              return { ...cfg };
+            },
+            revert: () => {
+              cfg.enabled = false;
+              cfg.path = "";
+              cfg.uri = "";
+              return { ...cfg };
+            },
+            async generate(onProgress) {
+              const plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
+              if (!plug || typeof plug.generateArollMatte !== "function") {
+                throw new Error("Native GpuExport.generateArollMatte not available in this build");
+              }
+              const arPath = (state.arollNativeUri && typeof toFsPath === "function") ? toFsPath(state.arollNativeUri) : "";
+              if (!arPath) throw new Error("Upload/save an A-Roll video first");
+              if (_progSub && _progSub.remove) { try { await _progSub.remove(); } catch {} _progSub = null; }
+              if (typeof onProgress === "function" && typeof plug.addListener === "function") {
+                try { _progSub = await plug.addListener("matteProgress", onProgress); } catch {}
+              }
+              try {
+                const res = await plug.generateArollMatte({ videoPath: arPath, fps: 30, maxSide: 512 });
+                cfg.enabled = true;
+                cfg.path = (res && res.path) || "";
+                cfg.uri = (res && res.uri) || "";
+                cfg.width = Number((res && res.width) || 0);
+                cfg.height = Number((res && res.height) || 0);
+                if (res && Array.isArray(res.wallRgb) && res.wallRgb.length === 3) cfg.wallRgb = res.wallRgb;
+                return { ...cfg };
+              } finally {
+                if (_progSub && _progSub.remove) { try { await _progSub.remove(); } catch {} _progSub = null; }
+              }
+            },
+          };
+        })();
         window.__execGetBrollAssetCount = function () {
           return Array.isArray(state.brollFiles) ? state.brollFiles.length : 0;
         };
