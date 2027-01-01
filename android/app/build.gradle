@@ -59,4 +59,5 @@ dependencies {
     implementation project(':capacitor-android')
     implementation project(':capacitor-filesystem')
     implementation project(':capacitor-cordova-android-plugins')
+    implementation "com.google.mlkit:segmentation-selfie:16.0.0-beta6"
 }
