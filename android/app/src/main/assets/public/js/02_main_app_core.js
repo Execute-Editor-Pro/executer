@@ -1018,7 +1018,16 @@ ${styleCnt > 1 ? `{
               if (!plug || typeof plug.generateArollMatte !== "function") {
                 throw new Error("Native GpuExport.generateArollMatte not available in this build");
               }
-              const arPath = (state.arollNativeUri && typeof toFsPath === "function") ? toFsPath(state.arollNativeUri) : "";
+              let arPath = "";
+              try {
+                if (window.__whisperStateBridge && typeof window.__whisperStateBridge.resolveArollPath === "function") {
+                  arPath = String(await window.__whisperStateBridge.resolveArollPath() || "").trim();
+                }
+              } catch {}
+              if (!arPath) {
+                const rawAr = String(state.arollNativeUri || state.arollPath || "").trim();
+                arPath = rawAr.startsWith("content://") ? rawAr : rawAr.replace(/^file:\/\//, "");
+              }
               if (!arPath) throw new Error("Upload/save an A-Roll video first");
               if (_progSub && _progSub.remove) { try { await _progSub.remove(); } catch {} _progSub = null; }
               if (typeof onProgress === "function" && typeof plug.addListener === "function") {
