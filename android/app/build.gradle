@@ -59,28 +59,4 @@ dependencies {
     implementation project(':capacitor-android')
     implementation project(':capacitor-filesystem')
     implementation project(':capacitor-cordova-android-plugins')
-    implementation "com.google.mlkit:segmentation-selfie:16.0.0-beta6"
-    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.27.0"
 }
-
-tasks.register("downloadRvmModel") {
-    def outFile = file("src/main/assets/models/rvm_mobilenetv3_fp32.onnx")
-    outputs.file(outFile)
-    doLast {
-        if (!outFile.exists() || outFile.length() < 10_000_000L) {
-            outFile.parentFile.mkdirs()
-            def url = new URL("https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.onnx")
-            println "Downloading RVM ONNX model (~15 MB) -> ${outFile}"
-            url.withInputStream { ins ->
-                outFile.withOutputStream { outs -> outs << ins }
-            }
-            if (!outFile.exists() || outFile.length() < 10_000_000L) {
-                throw new GradleException("RVM model download incomplete: ${outFile.length()} bytes")
-            }
-            println "RVM model ready: ${outFile.length()} bytes"
-        } else {
-            println "RVM model already present: ${outFile.length()} bytes"
-        }
-    }
-}
-preBuild.dependsOn("downloadRvmModel")
