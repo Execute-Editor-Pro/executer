@@ -2,6 +2,14 @@ package com.executor.videostudio;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Rect;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.segmentation.Segmentation;
+import com.google.mlkit.vision.segmentation.SegmentationMask;
+import com.google.mlkit.vision.segmentation.Segmenter;
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions;
 import android.graphics.SurfaceTexture;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
@@ -3960,6 +3968,241 @@ public class GpuExportPlugin extends Plugin {
                 if (mmr != null) { try { mmr.release(); } catch (Exception ignored) {} }
             }
         }).start();
+    }
+
+
+    /**
+     * Phase 1: 1-Pass Offline Full-Quality Alpha Matte Generator (aroll_matte.mp4).
+     * Runs ML Kit Selfie Segmentation in STREAM_MODE on EVERY frame (zero frame-skipping),
+     * applies temporal smoothing (prev*0.28 + cur*0.72), auto-samples the single-color wall RGB
+     * from mask < 0.08 corners, and encodes a compact H.264 grayscale matte video.
+     */
+    @PluginMethod
+    public void generateArollMatte(PluginCall call) {
+        final String videoPath = call.getString("videoPath", "");
+        if (videoPath == null || videoPath.trim().isEmpty()) {
+            call.reject("Missing videoPath");
+            return;
+        }
+        final int targetFps = Math.max(15, Math.min(60, call.getInt("fps", 30)));
+        final int maxSide = Math.max(256, Math.min(720, call.getInt("maxSide", 512)));
+        final String reqOut = call.getString("outPath", "");
+        final long myRunId = activeRunId.incrementAndGet();
+        cancelled = false;
+
+        executor.execute(() -> {
+            MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+            Segmenter segmenter = null;
+            MediaCodec enc = null;
+            MediaMuxer muxer = null;
+            boolean muxStarted = false;
+            int trackIdx = -1;
+            File outFile = (reqOut != null && !reqOut.trim().isEmpty())
+                ? new File(reqOut.trim())
+                : new File(getContext().getCacheDir(), "aroll_matte.mp4");
+            if (outFile.exists()) { try { outFile.delete(); } catch (Exception ignored) {} }
+
+            try {
+                mmr.setDataSource(videoPath);
+                long durMs = 0L;
+                try { durMs = Long.parseLong(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)); } catch (Exception ignored) {}
+                int srcW = 1280, srcH = 720;
+                try { srcW = Integer.parseInt(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)); } catch (Exception ignored) {}
+                try { srcH = Integer.parseInt(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)); } catch (Exception ignored) {}
+                int rot = 0;
+                try { rot = Integer.parseInt(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)); } catch (Exception ignored) {}
+                if (rot == 90 || rot == 270) { int tmp = srcW; srcW = srcH; srcH = tmp; }
+                if (durMs <= 0) throw new Exception("Invalid A-Roll duration");
+
+                float scale = (float) maxSide / (float) Math.max(1, Math.max(srcW, srcH));
+                if (scale > 1f) scale = 1f;
+                int mw = Math.max(64, Math.round(srcW * scale)) & ~1;
+                int mh = Math.max(64, Math.round(srcH * scale)) & ~1;
+                int totalFrames = Math.max(1, (int) Math.floor((durMs / 1000.0) * targetFps));
+
+                SelfieSegmenterOptions opts = new SelfieSegmenterOptions.Builder()
+                    .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE)
+                    .build();
+                segmenter = Segmentation.getClient(opts);
+
+                MediaFormat fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, mw, mh);
+                fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+                fmt.setInteger(MediaFormat.KEY_BIT_RATE, Math.max(400_000, mw * mh * 2));
+                fmt.setInteger(MediaFormat.KEY_FRAME_RATE, targetFps);
+                fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+
+                enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+                enc.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                Surface inputSurface = enc.createInputSurface();
+                enc.start();
+
+                muxer = new MediaMuxer(outFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
+
+                float[] prevMask = new float[mw * mh];
+                boolean hasPrev = false;
+                int[] srcPx = new int[mw * mh];
+                int[] outPx = new int[mw * mh];
+                Bitmap matteBmp = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
+                Rect dstRect = new Rect(0, 0, mw, mh);
+
+                double wallR = 0, wallG = 0, wallB = 0;
+                long wallCount = 0;
+
+                for (int fi = 0; fi < totalFrames && !cancelled && activeRunId.get() == myRunId; fi++) {
+                    long ptsUs = (fi * 1_000_000L) / targetFps;
+                    Bitmap frame;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                        frame = mmr.getScaledFrameAtTime(ptsUs, MediaMetadataRetriever.OPTION_CLOSEST, mw, mh);
+                    } else {
+                        Bitmap raw = mmr.getFrameAtTime(ptsUs, MediaMetadataRetriever.OPTION_CLOSEST);
+                        frame = (raw != null) ? Bitmap.createScaledBitmap(raw, mw, mh, true) : null;
+                        if (raw != null && raw != frame) raw.recycle();
+                    }
+                    if (frame == null) continue;
+                    if (frame.getWidth() != mw || frame.getHeight() != mh) {
+                        Bitmap scaled = Bitmap.createScaledBitmap(frame, mw, mh, true);
+                        frame.recycle();
+                        frame = scaled;
+                    }
+
+                    InputImage img = InputImage.fromBitmap(frame, 0);
+                    SegmentationMask mask = Tasks.await(segmenter.process(img));
+                    ByteBuffer mBuf = mask.getBuffer();
+                    int maskW = mask.getWidth();
+                    int maskH = mask.getHeight();
+                    mBuf.rewind();
+
+                    boolean needWallSample = (fi < 12 || fi % 30 == 0);
+                    if (needWallSample) frame.getPixels(srcPx, 0, mw, 0, 0, mw, mh);
+
+                    int total = mw * mh;
+                    for (int y = 0; y < mh; y++) {
+                        int my = Math.min(maskH - 1, (y * maskH) / mh);
+                        int rowOff = y * mw;
+                        int mRowOff = my * maskW;
+                        for (int x = 0; x < mw; x++) {
+                            int mx = Math.min(maskW - 1, (x * maskW) / mw);
+                            float rawConf = mBuf.getFloat((mRowOff + mx) * 4);
+                            if (rawConf < 0f) rawConf = 0f; else if (rawConf > 1f) rawConf = 1f;
+                            int idx = rowOff + x;
+                            float sm = hasPrev ? (prevMask[idx] * 0.28f + rawConf * 0.72f) : rawConf;
+                            prevMask[idx] = sm;
+                            int g = Math.max(0, Math.min(255, Math.round(sm * 255f)));
+                            outPx[idx] = 0xFF000000 | (g << 16) | (g << 8) | g;
+
+                            if (needWallSample && sm < 0.08f && y < (mh / 3) && (x < mw / 5 || x > (mw * 4) / 5)) {
+                                int c = srcPx[idx];
+                                wallR += (c >> 16) & 0xFF;
+                                wallG += (c >> 8) & 0xFF;
+                                wallB += c & 0xFF;
+                                wallCount++;
+                            }
+                        }
+                    }
+                    hasPrev = true;
+                    frame.recycle();
+
+                    matteBmp.setPixels(outPx, 0, mw, 0, 0, mw, mh);
+                    Canvas cv = inputSurface.lockCanvas(null);
+                    if (cv != null) {
+                        cv.drawBitmap(matteBmp, null, dstRect, null);
+                        inputSurface.unlockCanvasAndPost(cv);
+                    }
+
+                    // Drain encoder buffers
+                    while (true) {
+                        int oIdx = enc.dequeueOutputBuffer(bi, 0);
+                        if (oIdx == MediaCodec.INFO_TRY_AGAIN_LATER) break;
+                        if (oIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            if (muxStarted) break;
+                            trackIdx = muxer.addTrack(enc.getOutputFormat());
+                            muxer.start();
+                            muxStarted = true;
+                        } else if (oIdx >= 0) {
+                            ByteBuffer ob = enc.getOutputBuffer(oIdx);
+                            if ((bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) bi.size = 0;
+                            if (bi.size > 0 && muxStarted && ob != null) {
+                                ob.position(bi.offset);
+                                ob.limit(bi.offset + bi.size);
+                                bi.presentationTimeUs = ptsUs;
+                                muxer.writeSampleData(trackIdx, ob, bi);
+                            }
+                            enc.releaseOutputBuffer(oIdx, false);
+                        }
+                    }
+
+                    if (fi % 5 == 0 || fi == totalFrames - 1) {
+                        JSObject ev = new JSObject();
+                        ev.put("done", fi + 1);
+                        ev.put("total", totalFrames);
+                        ev.put("pct", Math.round(((fi + 1) * 100f) / totalFrames));
+                        notifyListeners("matteProgress", ev);
+                    }
+                }
+
+                matteBmp.recycle();
+
+                if (!cancelled && activeRunId.get() == myRunId) {
+                    enc.signalEndOfInputStream();
+                    long drainDeadline = System.currentTimeMillis() + 5000L;
+                    while (System.currentTimeMillis() < drainDeadline) {
+                        int oIdx = enc.dequeueOutputBuffer(bi, 10_000L);
+                        if (oIdx == MediaCodec.INFO_TRY_AGAIN_LATER) continue;
+                        if (oIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            if (!muxStarted) {
+                                trackIdx = muxer.addTrack(enc.getOutputFormat());
+                                muxer.start();
+                                muxStarted = true;
+                            }
+                        } else if (oIdx >= 0) {
+                            ByteBuffer ob = enc.getOutputBuffer(oIdx);
+                            if ((bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) bi.size = 0;
+                            if (bi.size > 0 && muxStarted && ob != null) {
+                                ob.position(bi.offset);
+                                ob.limit(bi.offset + bi.size);
+                                muxer.writeSampleData(trackIdx, ob, bi);
+                            }
+                            enc.releaseOutputBuffer(oIdx, false);
+                            if ((bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+                        }
+                    }
+                }
+
+                if (cancelled || activeRunId.get() != myRunId) {
+                    if (outFile.exists()) outFile.delete();
+                    call.reject("Matte generation cancelled");
+                    return;
+                }
+
+                JSArray wallArr = new JSArray();
+                if (wallCount > 0) {
+                    wallArr.put(Math.round((wallR / wallCount) * 1000.0 / 255.0) / 1000.0);
+                    wallArr.put(Math.round((wallG / wallCount) * 1000.0 / 255.0) / 1000.0);
+                    wallArr.put(Math.round((wallB / wallCount) * 1000.0 / 255.0) / 1000.0);
+                } else {
+                    wallArr.put(0.9); wallArr.put(0.9); wallArr.put(0.9);
+                }
+
+                JSObject res = new JSObject();
+                res.put("path", outFile.getAbsolutePath());
+                res.put("uri", Uri.fromFile(outFile).toString());
+                res.put("width", mw);
+                res.put("height", mh);
+                res.put("frames", totalFrames);
+                res.put("duration", durMs / 1000.0);
+                res.put("wallRgb", wallArr);
+                call.resolve(res);
+            } catch (Exception e) {
+                if (outFile.exists()) { try { outFile.delete(); } catch (Exception ignored) {} }
+                call.reject("generateArollMatte failed: " + e.getMessage());
+            } finally {
+                if (segmenter != null) { try { segmenter.close(); } catch (Exception ignored) {} }
+                try { mmr.release(); } catch (Exception ignored) {}
+                if (enc != null) { try { enc.stop(); } catch (Exception ignored) {} try { enc.release(); } catch (Exception ignored) {} }
+                if (muxer != null) { if (muxStarted) { try { muxer.stop(); } catch (Exception ignored) {} } try { muxer.release(); } catch (Exception ignored) {} }
+            }
+        });
     }
 
 }
