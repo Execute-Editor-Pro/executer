@@ -1039,6 +1039,147 @@ ${styleCnt > 1 ? `{
             },
           };
         })();
+
+        // Phase 2: Visible "🎭 Studio BG" button + compact modal (strictly OFF by default!)
+        (function _mountStudioBgUi() {
+          function _ensureModal() {
+            if (document.getElementById("studioBgModal")) return document.getElementById("studioBgModal");
+            const wrap = document.createElement("div");
+            wrap.id = "studioBgModal";
+            wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.68);display:none;align-items:center;justify-content:center;padding:16px;";
+            wrap.innerHTML = `
+              <div style="width:100%;max-width:340px;background:#12151f;border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:14px;color:#fff;font-family:Inter,system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                  <div style="font-size:13px;font-weight:800;">🎭 Studio BG (A-Roll Matte)</div>
+                  <button type="button" id="sbgCloseBtn" style="background:rgba(255,255,255,0.08);border:none;color:#fff;width:28px;height:28px;border-radius:8px;font-size:14px;cursor:pointer;">✕</button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:10px;">
+                  <span style="font-size:12px;font-weight:700;">Enable Studio BG</span>
+                  <button type="button" id="sbgToggleBtn" style="padding:5px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font-size:11px;font-weight:800;cursor:pointer;">OFF</button>
+                </div>
+                <div style="font-size:10px;opacity:0.72;margin-bottom:6px;">Backdrop Mode (auto wall-color despill)</div>
+                <select id="sbgModeSel" style="width:100%;height:34px;border-radius:8px;background:#1c2130;color:#fff;border:1px solid rgba(255,255,255,0.16);padding:0 8px;font-size:12px;margin-bottom:8px;">
+                  <option value="color">Solid Color</option>
+                  <option value="gradient">Smooth Gradient</option>
+                  <option value="image">Custom Studio Photo</option>
+                </select>
+                <div style="display:flex;gap:8px;margin-bottom:10px;">
+                  <label style="flex:1;font-size:10px;opacity:0.8;">Color 1<input id="sbgClr1" type="color" value="#141824" style="display:block;width:100%;height:30px;border:none;border-radius:6px;background:none;margin-top:3px;"></label>
+                  <label style="flex:1;font-size:10px;opacity:0.8;">Color 2<input id="sbgClr2" type="color" value="#2a2040" style="display:block;width:100%;height:30px;border:none;border-radius:6px;background:none;margin-top:3px;"></label>
+                </div>
+                <div style="margin-bottom:10px;">
+                  <input id="sbgPhotoInp" type="file" accept="image/*" hidden>
+                  <button type="button" id="sbgPhotoBtn" style="width:100%;height:32px;border-radius:8px;border:1px dashed rgba(255,255,255,0.28);background:rgba(255,255,255,0.04);color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;">+ Upload Studio Photo (Optional)</button>
+                </div>
+                <button type="button" id="sbgGenBtn" style="width:100%;height:36px;border-radius:9px;border:none;background:linear-gradient(135deg,#7c5cff,#2dd4bf);color:#fff;font-size:12px;font-weight:800;cursor:pointer;margin-bottom:6px;">Generate Matte (aroll_matte.mp4)</button>
+                <div id="sbgProgWrap" style="display:none;margin-bottom:8px;">
+                  <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.1);overflow:hidden;">
+                    <div id="sbgProgBar" style="height:100%;width:0%;background:#2dd4bf;transition:width 120ms linear;"></div>
+                  </div>
+                  <div id="sbgStatusTxt" style="font-size:10px;opacity:0.82;margin-top:4px;text-align:center;">Preparing...</div>
+                </div>
+                <button type="button" id="sbgRevertBtn" style="width:100%;height:30px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;font-size:11px;font-weight:700;cursor:pointer;">Revert Original A-Roll</button>
+              </div>`;
+            document.body.appendChild(wrap);
+            const syncUi = () => {
+              const st = window.StudioBgMatte.getState();
+              const tBtn = document.getElementById("sbgToggleBtn");
+              const mSel = document.getElementById("sbgModeSel");
+              const c1 = document.getElementById("sbgClr1");
+              const c2 = document.getElementById("sbgClr2");
+              const dockBtn = document.getElementById("dockStudioBgBtn");
+              if (tBtn) {
+                tBtn.textContent = st.enabled ? (st.path ? "ON ✓" : "ON (No Matte)") : "OFF";
+                tBtn.style.background = st.enabled ? "rgba(34,197,94,0.28)" : "rgba(255,255,255,0.08)";
+                tBtn.style.borderColor = st.enabled ? "rgba(74,222,128,0.7)" : "rgba(255,255,255,0.18)";
+              }
+              if (mSel) mSel.value = st.bgMode || "color";
+              if (c1) c1.value = st.bgColor || "#141824";
+              if (c2) c2.value = st.bgColor2 || "#2a2040";
+              if (dockBtn) {
+                dockBtn.style.borderColor = st.enabled ? "#2dd4bf" : "rgba(255,255,255,0.16)";
+                dockBtn.textContent = st.enabled ? "🎭 BG: ON" : "🎭 BG";
+              }
+            };
+            wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.style.display = "none"; });
+            document.getElementById("sbgCloseBtn").onclick = () => { wrap.style.display = "none"; };
+            document.getElementById("sbgToggleBtn").onclick = () => {
+              const cur = window.StudioBgMatte.getState();
+              window.StudioBgMatte.setEnabled(!cur.enabled);
+              syncUi();
+            };
+            document.getElementById("sbgModeSel").onchange = (e) => { window.StudioBgMatte.setBackdrop({ bgMode: e.target.value }); syncUi(); };
+            document.getElementById("sbgClr1").oninput = (e) => { window.StudioBgMatte.setBackdrop({ bgColor: e.target.value }); };
+            document.getElementById("sbgClr2").oninput = (e) => { window.StudioBgMatte.setBackdrop({ bgColor2: e.target.value }); };
+            const pInp = document.getElementById("sbgPhotoInp");
+            document.getElementById("sbgPhotoBtn").onclick = () => pInp.click();
+            pInp.onchange = (e) => {
+              const f = e.target && e.target.files && e.target.files[0];
+              if (!f) return;
+              window._studioBgPhotoFile = f;
+              window.StudioBgMatte.setBackdrop({ bgMode: "image" });
+              document.getElementById("sbgPhotoBtn").textContent = "✓ " + f.name;
+              syncUi();
+            };
+            document.getElementById("sbgGenBtn").onclick = async () => {
+              const pw = document.getElementById("sbgProgWrap");
+              const pb = document.getElementById("sbgProgBar");
+              const stTxt = document.getElementById("sbgStatusTxt");
+              const gBtn = document.getElementById("sbgGenBtn");
+              pw.style.display = "block";
+              pb.style.width = "2%";
+              stTxt.textContent = "Starting ML Kit (100% offline, 30fps)...";
+              gBtn.disabled = true;
+              try {
+                await window.StudioBgMatte.generate((ev) => {
+                  const pct = Math.max(1, Math.min(100, Number((ev && ev.pct) || 0)));
+                  pb.style.width = pct + "%";
+                  stTxt.textContent = `Generating Matte: ${pct}% (${ev.done || 0}/${ev.total || 0})`;
+                });
+                pb.style.width = "100%";
+                stTxt.textContent = "Matte Ready ✓ (auto wall-color sampled)";
+                if (typeof showToast === "function") showToast("Studio BG Matte ready ✓");
+              } catch (err) {
+                stTxt.textContent = "Error: " + (err && err.message ? err.message : String(err));
+              } finally {
+                gBtn.disabled = false;
+                syncUi();
+              }
+            };
+            document.getElementById("sbgRevertBtn").onclick = () => {
+              window.StudioBgMatte.revert();
+              window._studioBgPhotoFile = null;
+              document.getElementById("sbgPhotoBtn").textContent = "+ Upload Studio Photo (Optional)";
+              document.getElementById("sbgProgWrap").style.display = "none";
+              syncUi();
+              if (typeof showToast === "function") showToast("Reverted to original A-Roll");
+            };
+            wrap._syncUi = syncUi;
+            syncUi();
+            return wrap;
+          }
+          function _mountBtn() {
+            if (document.getElementById("dockStudioBgBtn")) return;
+            const anchor = document.getElementById("dockGfxBtn") || document.getElementById("exportBtn");
+            const btn = document.createElement("button");
+            btn.id = "dockStudioBgBtn";
+            btn.type = "button";
+            btn.textContent = "🎭 BG";
+            btn.style.cssText = "height:32px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.16);background:rgba(18,21,31,0.88);color:#fff;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;";
+            btn.onclick = () => { const m = _ensureModal(); if (m._syncUi) m._syncUi(); m.style.display = "flex"; };
+            if (anchor && anchor.parentNode) {
+              anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+            } else {
+              btn.style.position = "fixed";
+              btn.style.top = "62px";
+              btn.style.right = "12px";
+              btn.style.zIndex = "998";
+              document.body.appendChild(btn);
+            }
+          }
+          if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", _mountBtn);
+          else setTimeout(_mountBtn, 250);
+        })();
         window.__execGetBrollAssetCount = function () {
           return Array.isArray(state.brollFiles) ? state.brollFiles.length : 0;
         };
@@ -13581,8 +13722,15 @@ ${styleCnt > 1 ? `{
                 }
               }
               if (state.abortFlag || window._exportRunId !== myRunId) throw new Error("Export cancelled");
+              const _sbgState = (window.StudioBgMatte && typeof window.StudioBgMatte.getState === "function") ? window.StudioBgMatte.getState() : null;
+              const _sbgActive = Boolean(_sbgState && _sbgState.enabled && _sbgState.path);
               const gpuRes = await gpuPlug.exportVideo({
                 liveOvActive: liveOvActive,
+                mattePath: _sbgActive ? _sbgState.path : "",
+                bgMode: _sbgActive ? (_sbgState.bgMode || "color") : "off",
+                bgColor: _sbgActive ? (_sbgState.bgColor || "#141824") : "",
+                bgColor2: _sbgActive ? (_sbgState.bgColor2 || "#2a2040") : "",
+                wallRgbJson: _sbgActive ? JSON.stringify(_sbgState.wallRgb || [0.9, 0.9, 0.9]) : "[0.9,0.9,0.9]",
                 topProgBar: Boolean(state.topProgBar),
                 arollPath: arPath,
                 audioWavPath: audioWavPath,
