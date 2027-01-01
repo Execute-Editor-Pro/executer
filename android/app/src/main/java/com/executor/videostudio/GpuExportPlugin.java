@@ -4,21 +4,12 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Rect;
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.segmentation.Segmentation;
-import com.google.mlkit.vision.segmentation.SegmentationMask;
-import com.google.mlkit.vision.segmentation.Segmenter;
-import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions;
 import android.graphics.SurfaceTexture;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
-import ai.onnxruntime.OnnxTensor;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtSession;
 import android.media.Image;
 import java.util.Collections;
 import java.util.HashMap;
@@ -131,34 +122,61 @@ public class GpuExportPlugin extends Plugin {
         "  vTex = (uSTMatrix * vec4(cTex, 0.0, 1.0)).xy;\n" +
         "}";
 
-    // Phase 2: Auto-despill A-Roll Matte composite shader (only active when user enables Studio BG & mattePath is provided)
-    private static final String FS_OES_MATTE =
+    // Pro Real-Time YCbCr Chroma Key shader (handles uneven lighting, highlights & shadows on green/blue screen)
+    private static final String FS_OES_CHROMA =
         "#extension GL_OES_EGL_image_external : require\n" +
         "precision mediump float;\n" +
         "varying vec2 vTex;\n" +
         "varying vec2 vLocal;\n" +
         "uniform samplerExternalOES uTex;\n" +
-        "uniform samplerExternalOES uMatteTex;\n" +
-        "uniform vec3 uWallRgb;\n" +
+        "uniform vec3 uKeyRgb;\n" +
+        "uniform float uSim;\n" +
+        "uniform float uSmooth;\n" +
+        "uniform float uSpill;\n" +
+        "uniform float uShadow;\n" +
+        "uniform float uChoke;\n" +
+        "uniform int uMaskView;\n" +
         "uniform float uBright;\n" +
         "uniform float uContrast;\n" +
         "uniform float uSat;\n" +
         "uniform float uGray;\n" +
         "uniform float uWarm;\n" +
         "uniform float uOpacity;\n" +
+        "vec2 rgbToCbCr(vec3 c) {\n" +
+        "  float cb = 0.5 - 0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b;\n" +
+        "  float cr = 0.5 + 0.5 * c.r - 0.418688 * c.g - 0.081312 * c.b;\n" +
+        "  return vec2(cb, cr);\n" +
+        "}\n" +
         "void main() {\n" +
         "  vec4 c = texture2D(uTex, vTex);\n" +
-        "  float m = texture2D(uMatteTex, vTex).r;\n" +
-        "  float a = smoothstep(0.24, 0.86, m);\n" +
+        "  float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n" +
+        "  vec2 keyCC = rgbToCbCr(uKeyRgb);\n" +
+        "  vec2 pixCC = rgbToCbCr(c.rgb);\n" +
+        "  float d = distance(pixCC, keyCC);\n" +
+        "  // Boost tolerance slightly in dark green shadow zones without eating neutral black hair\n" +
+        "  float gDom = clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0);\n" +
+        "  float bDom = clamp((c.b - max(c.r, c.g)) * 3.0, 0.0, 1.0);\n" +
+        "  float dom = max(gDom, bDom);\n" +
+        "  float shBoost = (1.0 - smoothstep(0.05, 0.45, luma)) * uShadow * dom * 0.22;\n" +
+        "  float lo = max(0.0, uSim - uChoke * 0.18 + shBoost);\n" +
+        "  float hi = max(lo + 0.002, lo + max(0.002, uSmooth));\n" +
+        "  float a = smoothstep(lo, hi, d);\n" +
+        "  if (uMaskView == 1) {\n" +
+        "    gl_FragColor = vec4(vec3(a), 1.0);\n" +
+        "    return;\n" +
+        "  }\n" +
         "  if (a < 0.01) discard;\n" +
-        "  float edge = (1.0 - smoothstep(0.22, 0.88, m)) * a;\n" +
-        "  float wl = max(0.001, dot(uWallRgb, vec3(0.299, 0.587, 0.114)));\n" +
-        "  float cl = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n" +
-        "  vec3 decontam = mix(c.rgb, (c.rgb - uWallRgb * (1.0 - a) * 0.55) / max(0.35, a), edge * 0.65);\n" +
-        "  float dl = dot(decontam, vec3(0.299, 0.587, 0.114));\n" +
-        "  vec3 wTint = clamp(uWallRgb / wl, 0.0, 2.0);\n" +
-        "  vec3 spillFree = mix(decontam, vec3(dl), edge * 0.28 * clamp(length(wTint - vec3(1.0)), 0.20, 1.0));\n" +
-        "  vec3 col = clamp(spillFree, 0.0, 1.0);\n" +
+        "  // Spill suppression (green or blue depending on key color)\n" +
+        "  vec3 col = c.rgb;\n" +
+        "  if (uKeyRgb.g >= uKeyRgb.b && uKeyRgb.g >= uKeyRgb.r) {\n" +
+        "    float rbMax = max(col.r, col.b);\n" +
+        "    float spAmt = max(0.0, col.g - rbMax) * clamp(uSpill, 0.0, 1.5);\n" +
+        "    col.g = max(0.0, col.g - spAmt);\n" +
+        "  } else if (uKeyRgb.b >= uKeyRgb.r) {\n" +
+        "    float rgMax = max(col.r, col.g);\n" +
+        "    float spAmt = max(0.0, col.b - rgMax) * clamp(uSpill, 0.0, 1.5);\n" +
+        "    col.b = max(0.0, col.b - spAmt);\n" +
+        "  }\n" +
         "  col = (col - 0.5) * uContrast + 0.5;\n" +
         "  col *= uBright;\n" +
         "  col.r += uWarm * 0.14; col.b -= uWarm * 0.12;\n" +
@@ -190,11 +208,10 @@ public class GpuExportPlugin extends Plugin {
         "}";
 
     // Phase 3: Active export-only matte state (cleared in finally)
-    private volatile boolean activeMatteOn = false;
-    private VideoDecoderHelper activeMatteArDec = null;
-    private VideoDecoderHelper activeMatteDec = null;
+    private volatile boolean activeChromaOn = false;
+    private VideoDecoderHelper activeChromaArDec = null;
     private int activeProgOes = 0;
-    private int activeProgOesMatte = 0;
+    private int activeProgOesChroma = 0;
     private int activeProgStudioBg = 0;
     private int activeBgImgTex = 0;
     private int activeBgImgW = 0;
@@ -202,7 +219,13 @@ public class GpuExportPlugin extends Plugin {
     private int activeBgModeCode = 0;
     private float[] activeBgRgb1 = new float[]{0.08f, 0.09f, 0.14f};
     private float[] activeBgRgb2 = new float[]{0.16f, 0.12f, 0.25f};
-    private float[] activeWallRgb = new float[]{0.9f, 0.9f, 0.9f};
+    private float[] activeKeyRgb = new float[]{0.0f, 0.694f, 0.251f};
+    private float activeKeySim = 0.34f;
+    private float activeKeySmooth = 0.08f;
+    private float activeKeySpill = 0.85f;
+    private float activeKeyShadow = 0.25f;
+    private float activeKeyChoke = 0.0f;
+    private int activeKeyMaskView = 0;
 
     private static final String FS_OES =
         "#extension GL_OES_EGL_image_external : require\n" +
@@ -1208,13 +1231,19 @@ public class GpuExportPlugin extends Plugin {
         String brollImgsJson = call.getString("brollImgsJson", "[]");
         String camJson = call.getString("camJson", "[]");
         boolean topProgBar = call.getBoolean("topProgBar", false);
-        final String mattePath = call.getString("mattePath", "");
+        final boolean chromaEnabled = call.getBoolean("chromaEnabled", false);
+        final String chromaKeyColor = call.getString("keyColor", "#00b140");
+        final float chromaSim = (float) call.getDouble("similarity", 0.34);
+        final float chromaSmooth = (float) call.getDouble("smoothness", 0.08);
+        final float chromaSpill = (float) call.getDouble("spill", 0.85);
+        final float chromaShadow = (float) call.getDouble("shadow", 0.25);
+        final float chromaChoke = (float) call.getDouble("choke", 0.0);
+        final boolean chromaMaskView = call.getBoolean("maskView", false);
         final String studioBgMode = call.getString("bgMode", "off");
         final String studioBgColor = call.getString("bgColor", "#141824");
         final String studioBgColor2 = call.getString("bgColor2", "#2a2040");
         final String studioBgImgPath = call.getString("bgImgPath", "");
-        final String wallRgbJson = call.getString("wallRgbJson", "[0.9,0.9,0.9]");
-        final boolean matteActive = (mattePath != null && !mattePath.trim().isEmpty() && !"off".equalsIgnoreCase(studioBgMode) && new File(mattePath.trim()).exists());
+        final boolean chromaActive = chromaEnabled && !"off".equalsIgnoreCase(studioBgMode);
         final boolean liveOvActive = call.getBoolean("liveOvActive", false) && liveOvPort > 0 && liveOvBuf != null && liveOvW == w && liveOvH == h;
         boolean mixArollAudio = call.getBoolean("mixArollAudio", false);
         double voiceVol = call.getDouble("voiceVol", 1.0);
@@ -1250,7 +1279,6 @@ public class GpuExportPlugin extends Plugin {
             EGLSurface eglSurface = EGL14.EGL_NO_SURFACE;
             VideoDecoderHelper arDec = new VideoDecoderHelper();
             VideoDecoderHelper brDec = null;
-            VideoDecoderHelper matteDec = null;
             int studioBgImgTex = 0;
             String activeBrPath = "";
             int ovTexId = 0;
@@ -1337,8 +1365,8 @@ public class GpuExportPlugin extends Plugin {
                 EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
 
                 int progOes = buildProgram(VS_OES, FS_OES);
-                int progOesMatte = matteActive ? buildProgram(VS_OES, FS_OES_MATTE) : 0;
-                int progStudioBg = matteActive ? buildProgram(VS_BLEND, FS_STUDIO_BG) : 0;
+                int progOesChroma = chromaActive ? buildProgram(VS_OES, FS_OES_CHROMA) : 0;
+                int progStudioBg = chromaActive ? buildProgram(VS_BLEND, FS_STUDIO_BG) : 0;
                 int prog2d = buildProgram(VS_2D, FS_2D);
                 int progRaw2d = buildProgram(VS_BLEND, FS_2D);
                 int progBlend = buildProgram(VS_BLEND, FS_BLEND);
@@ -1419,51 +1447,63 @@ public class GpuExportPlugin extends Plugin {
                 stage[0] = "aroll-open";
                 emitExportStage("aroll-open", 0, 0, 0);
                 arDec.open(getContext(), arollPath);
-                if (matteActive && progOesMatte != 0 && progStudioBg != 0) {
-                    try {
-                        matteDec = new VideoDecoderHelper();
-                        matteDec.open(getContext(), mattePath.trim());
-                        activeMatteArDec = arDec;
-                        activeMatteDec = matteDec;
-                        activeProgOes = progOes;
-                        activeProgOesMatte = progOesMatte;
-                        activeProgStudioBg = progStudioBg;
-                        activeBgRgb1 = parseHexRgb(studioBgColor);
-                        activeBgRgb2 = parseHexRgb(studioBgColor2);
-                        activeBgModeCode = "image".equalsIgnoreCase(studioBgMode) ? 2 : ("gradient".equalsIgnoreCase(studioBgMode) ? 1 : 0);
+                if (chromaActive && progOesChroma != 0 && progStudioBg != 0) {
+                    activeChromaArDec = arDec;
+                    activeProgOes = progOes;
+                    activeProgOesChroma = progOesChroma;
+                    activeProgStudioBg = progStudioBg;
+                    activeBgRgb1 = parseHexRgb(studioBgColor);
+                    activeBgRgb2 = parseHexRgb(studioBgColor2);
+                    activeBgModeCode = "image".equalsIgnoreCase(studioBgMode) ? 2 : ("gradient".equalsIgnoreCase(studioBgMode) ? 1 : 0);
+                    activeKeyRgb = parseHexRgb(chromaKeyColor);
+                    activeKeySim = chromaSim;
+                    activeKeySmooth = chromaSmooth;
+                    activeKeySpill = chromaSpill;
+                    activeKeyShadow = chromaShadow;
+                    activeKeyChoke = chromaChoke;
+                    activeKeyMaskView = chromaMaskView ? 1 : 0;
+                    if (activeBgModeCode == 2) {
                         try {
-                            org.json.JSONArray wArr = new org.json.JSONArray(wallRgbJson);
-                            if (wArr.length() >= 3) {
-                                activeWallRgb = new float[]{(float) wArr.optDouble(0, 0.9), (float) wArr.optDouble(1, 0.9), (float) wArr.optDouble(2, 0.9)};
-                            }
-                        } catch (Exception ignored) {}
-                        if (activeBgModeCode == 2 && studioBgImgPath != null && !studioBgImgPath.trim().isEmpty()) {
-                            File bgF = new File(studioBgImgPath.trim());
-                            if (bgF.exists()) {
-                                Bitmap bgBmp = BitmapFactory.decodeFile(bgF.getAbsolutePath());
-                                if (bgBmp != null) {
-                                    int[] texArr = new int[1];
-                                    GLES20.glGenTextures(1, texArr, 0);
-                                    studioBgImgTex = texArr[0];
-                                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, studioBgImgTex);
-                                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
-                                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
-                                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
-                                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-                                    android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bgBmp, 0);
-                                    activeBgImgTex = studioBgImgTex;
-                                    activeBgImgW = bgBmp.getWidth();
-                                    activeBgImgH = bgBmp.getHeight();
-                                    bgBmp.recycle();
+                            String rawBg = (studioBgImgPath != null) ? studioBgImgPath.trim() : "";
+                            Bitmap bgBmp = null;
+                            if (!rawBg.isEmpty() && rawBg.startsWith("content://")) {
+                                try (java.io.InputStream bis = getContext().getContentResolver().openInputStream(Uri.parse(rawBg))) {
+                                    if (bis != null) bgBmp = BitmapFactory.decodeStream(bis);
                                 }
+                            } else if (!rawBg.isEmpty()) {
+                                String cleanBg = rawBg.replaceFirst("^file://", "");
+                                File bgF = new File(cleanBg);
+                                if (!bgF.exists()) {
+                                    try { bgF = new File(java.net.URLDecoder.decode(cleanBg, "UTF-8")); } catch (Exception ignored) {}
+                                }
+                                if (bgF.exists()) bgBmp = BitmapFactory.decodeFile(bgF.getAbsolutePath());
                             }
+                            if (bgBmp == null) {
+                                File fbBg = new File(getContext().getFilesDir(), "studio_bg_photo.jpg");
+                                if (fbBg.exists()) bgBmp = BitmapFactory.decodeFile(fbBg.getAbsolutePath());
+                            }
+                            if (bgBmp != null) {
+                                int[] texArr = new int[1];
+                                GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                                GLES20.glGenTextures(1, texArr, 0);
+                                studioBgImgTex = texArr[0];
+                                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, studioBgImgTex);
+                                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                                android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bgBmp, 0);
+                                activeBgImgTex = studioBgImgTex;
+                                activeBgImgW = bgBmp.getWidth();
+                                activeBgImgH = bgBmp.getHeight();
+                                bgBmp.recycle();
+                                android.util.Log.i("GpuExportPlugin", "Studio BG photo loaded: " + activeBgImgW + "x" + activeBgImgH);
+                            }
+                        } catch (Exception bgEx) {
+                            android.util.Log.w("GpuExportPlugin", "Studio BG photo load failed: " + bgEx.getMessage());
                         }
-                        activeMatteOn = true;
-                    } catch (Exception mEx) {
-                        android.util.Log.w("GpuExportPlugin", "Studio BG matte open failed, falling back to original A-Roll: " + mEx.getMessage());
-                        activeMatteOn = false;
-                        if (matteDec != null) { try { matteDec.release(); } catch (Exception ignored) {} matteDec = null; }
                     }
+                    activeChromaOn = true;
                 }
                 boolean needOpticalFlow = (fps > 32 || (arDec.srcFps > 0 && arDec.srcFps < fps - 2));
                 if (needOpticalFlow && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
@@ -1719,11 +1759,6 @@ public class GpuExportPlugin extends Plugin {
                         arDec.runGuard = activeRunId; arDec.boundRunId = myRunId;
                         arDec.frameUs = Math.max(8_000L, Math.round(1_000_000.0 / Math.max(1, fps)));
                         arDec.decodeTo(arTargetUs);
-                    if (activeMatteOn && matteDec != null) {
-                        matteDec.runGuard = activeRunId; matteDec.boundRunId = myRunId;
-                        matteDec.frameUs = arDec.frameUs;
-                        matteDec.decodeTo(arTargetUs);
-                    }
                         if (needOpticalFlow && !inGapSeg && arDec.lastPtsUs >= 0 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
                             if (activeClip != arLastBlendClip) {
                                 arPrevPtsUs = -1L;
@@ -2675,16 +2710,14 @@ public class GpuExportPlugin extends Plugin {
                 if (aacDis != null) { try { aacDis.close(); } catch (Exception ignored) {} }
                 if (aacTmpFile != null && aacTmpFile.exists()) { try { aacTmpFile.delete(); } catch (Exception ignored) {} }
                 if (arPcmTmp != null && arPcmTmp.exists()) { try { arPcmTmp.delete(); } catch (Exception ignored) {} }
-                activeMatteOn = false;
-                activeMatteArDec = null;
-                activeMatteDec = null;
+                activeChromaOn = false;
+                activeChromaArDec = null;
                 activeProgOes = 0;
-                activeProgOesMatte = 0;
+                activeProgOesChroma = 0;
                 activeProgStudioBg = 0;
                 activeBgImgTex = 0;
                 activeBgImgW = 0;
                 activeBgImgH = 0;
-                if (matteDec != null) { try { matteDec.release(); } catch (Exception ignored) {} }
                 if (studioBgImgTex != 0) { try { GLES20.glDeleteTextures(1, new int[]{studioBgImgTex}, 0); } catch (Exception ignored) {} }
                 arDec.release();
                 if (brDec != null) brDec.release();
@@ -2773,10 +2806,10 @@ public class GpuExportPlugin extends Plugin {
     }
 
     private void drawOesQuadEx(int prog, FloatBuffer fb, VideoDecoderHelper dec, float[] rect, ClipSeg clip, int boxW, int boxH, float xBiasIn, float yBias, float cornerPx, float borderPx, float camSc, boolean isPip, float extraOpacity) {
-        final boolean useMatte = (activeMatteOn && dec == activeMatteArDec && prog == activeProgOes && activeProgOesMatte != 0 && activeMatteDec != null);
-        if (useMatte) {
-            drawStudioBgQuad(fb, rect, boxW, boxH);
-            prog = activeProgOesMatte;
+        final boolean useChroma = (activeChromaOn && dec == activeChromaArDec && prog == activeProgOes && activeProgOesChroma != 0);
+        if (useChroma) {
+            if (activeKeyMaskView == 0) drawStudioBgQuad(fb, rect, boxW, boxH);
+            prog = activeProgOesChroma;
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         }
@@ -2838,12 +2871,14 @@ public class GpuExportPlugin extends Plugin {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, dec.texId);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTex"), 0);
-        if (useMatte) {
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
-            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, activeMatteDec.texId);
-            GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uMatteTex"), 1);
-            GLES20.glUniform3f(GLES20.glGetUniformLocation(prog, "uWallRgb"), activeWallRgb[0], activeWallRgb[1], activeWallRgb[2]);
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        if (useChroma) {
+            GLES20.glUniform3f(GLES20.glGetUniformLocation(prog, "uKeyRgb"), activeKeyRgb[0], activeKeyRgb[1], activeKeyRgb[2]);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSim"), activeKeySim);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSmooth"), activeKeySmooth);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSpill"), activeKeySpill);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uShadow"), activeKeyShadow);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uChoke"), activeKeyChoke);
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uMaskView"), activeKeyMaskView);
         }
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
@@ -4175,468 +4210,6 @@ public class GpuExportPlugin extends Plugin {
      * applies temporal smoothing (prev*0.28 + cur*0.72), auto-samples the single-color wall RGB
      * from mask < 0.08 corners, and encodes a compact H.264 grayscale matte video.
      */
-    private File ensureRvmModelFile() {
-        try {
-            File out = new File(getContext().getFilesDir(), "rvm_mobilenetv3_fp32.onnx");
-            if (out.exists() && out.length() > 10_000_000L) return out;
-            try (java.io.InputStream is = getContext().getAssets().open("models/rvm_mobilenetv3_fp32.onnx");
-                 java.io.FileOutputStream os = new java.io.FileOutputStream(out)) {
-                byte[] buf = new byte[65536];
-                int r;
-                while ((r = is.read(buf)) > 0) os.write(buf, 0, r);
-            }
-            return (out.exists() && out.length() > 10_000_000L) ? out : null;
-        } catch (Exception e) {
-            android.util.Log.w("GpuExportPlugin", "RVM asset unavailable: " + e.getMessage());
-            return null;
-        }
-    }
 
-    private static void yuv420ToScaledRgbChw(Image img, int rot, int dstW, int dstH, float[] chwOut, int[] sampleRgbOut, boolean collectRgb) {
-        int srcW = img.getWidth();
-        int srcH = img.getHeight();
-        Image.Plane[] planes = img.getPlanes();
-        ByteBuffer yBuf = planes[0].getBuffer();
-        ByteBuffer uBuf = planes[1].getBuffer();
-        ByteBuffer vBuf = planes[2].getBuffer();
-        int yRowStride = planes[0].getRowStride();
-        int yPixStride = planes[0].getPixelStride();
-        int uRowStride = planes[1].getRowStride();
-        int uPixStride = planes[1].getPixelStride();
-        int vRowStride = planes[2].getRowStride();
-        int vPixStride = planes[2].getPixelStride();
-        int planeSz = dstW * dstH;
-        boolean swap = (rot == 90 || rot == 270);
-        int effW = swap ? srcH : srcW;
-        int effH = swap ? srcW : srcH;
-
-        for (int dy = 0; dy < dstH; dy++) {
-            int ey = Math.min(effH - 1, (dy * effH) / dstH);
-            int dstRow = dy * dstW;
-            for (int dx = 0; dx < dstW; dx++) {
-                int ex = Math.min(effW - 1, (dx * effW) / dstW);
-                int sx, sy;
-                if (rot == 90) { sx = ey; sy = srcH - 1 - ex; }
-                else if (rot == 270) { sx = srcW - 1 - ey; sy = ex; }
-                else if (rot == 180) { sx = srcW - 1 - ex; sy = srcH - 1 - ey; }
-                else { sx = ex; sy = ey; }
-
-                int yVal = (yBuf.get(sy * yRowStride + sx * yPixStride) & 0xFF);
-                int cx = sx >> 1;
-                int cy = sy >> 1;
-                int uVal = (uBuf.get(cy * uRowStride + cx * uPixStride) & 0xFF) - 128;
-                int vVal = (vBuf.get(cy * vRowStride + cx * vPixStride) & 0xFF) - 128;
-
-                int r = yVal + ((359 * vVal) >> 8);
-                int g = yVal - ((88 * uVal + 183 * vVal) >> 8);
-                int b = yVal + ((454 * uVal) >> 8);
-                if (r < 0) r = 0; else if (r > 255) r = 255;
-                if (g < 0) g = 0; else if (g > 255) g = 255;
-                if (b < 0) b = 0; else if (b > 255) b = 255;
-
-                int idx = dstRow + dx;
-                chwOut[idx] = r * (1f / 255f);
-                chwOut[planeSz + idx] = g * (1f / 255f);
-                chwOut[planeSz * 2 + idx] = b * (1f / 255f);
-                if (collectRgb) {
-                    sampleRgbOut[idx] = (r << 16) | (g << 8) | b;
-                }
-            }
-        }
-    }
-
-    @PluginMethod
-    public void generateArollMatte(PluginCall call) {
-        final String videoPath = call.getString("videoPath", "");
-        if (videoPath == null || videoPath.trim().isEmpty()) {
-            call.reject("Missing videoPath");
-            return;
-        }
-        final int targetFps = Math.max(15, Math.min(60, call.getInt("fps", 30)));
-        final int maxSide = Math.max(256, Math.min(720, call.getInt("maxSide", 512)));
-        final String reqOut = call.getString("outPath", "");
-        final long myRunId = activeRunId.incrementAndGet();
-        cancelled = false;
-
-        executor.execute(() -> {
-            MediaMetadataRetriever mmr = new MediaMetadataRetriever();
-            MediaExtractor extractor = new MediaExtractor();
-            MediaCodec dec = null;
-            MediaCodec enc = null;
-            MediaMuxer muxer = null;
-            OrtEnvironment ortEnv = null;
-            OrtSession ortSess = null;
-            Segmenter mlkitSeg = null;
-            boolean muxStarted = false;
-            int trackIdx = -1;
-            File outFile = (reqOut != null && !reqOut.trim().isEmpty())
-                ? new File(reqOut.trim())
-                : new File(getContext().getCacheDir(), "aroll_matte.mp4");
-            if (outFile.exists()) { try { outFile.delete(); } catch (Exception ignored) {} }
-
-            try {
-                if (videoPath.startsWith("content://")) {
-                    Uri u = Uri.parse(videoPath);
-                    mmr.setDataSource(getContext(), u);
-                    extractor.setDataSource(getContext(), u, null);
-                } else {
-                    String fp = videoPath.replaceFirst("^file://", "");
-                    mmr.setDataSource(fp);
-                    extractor.setDataSource(fp);
-                }
-                long durMs = 0L;
-                try { durMs = Long.parseLong(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)); } catch (Exception ignored) {}
-                int srcW = 1280, srcH = 720;
-                try { srcW = Integer.parseInt(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)); } catch (Exception ignored) {}
-                try { srcH = Integer.parseInt(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)); } catch (Exception ignored) {}
-                int rot = 0;
-                try { rot = Integer.parseInt(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)); } catch (Exception ignored) {}
-                int effW = (rot == 90 || rot == 270) ? srcH : srcW;
-                int effH = (rot == 90 || rot == 270) ? srcW : srcH;
-                if (durMs <= 0) throw new Exception("Invalid A-Roll duration");
-
-                float scale = (float) maxSide / (float) Math.max(1, Math.max(effW, effH));
-                if (scale > 1f) scale = 1f;
-                int mw = Math.max(64, Math.round(effW * scale)) & ~1;
-                int mh = Math.max(64, Math.round(effH * scale)) & ~1;
-                int totalFrames = Math.max(1, (int) Math.floor((durMs / 1000.0) * targetFps));
-                long stepUs = 1_000_000L / targetFps;
-
-                // Select video track for sequential hardware decoding (8x-10x faster than mmr.getFrameAtTime!)
-                int vTrack = -1;
-                MediaFormat inFmt = null;
-                for (int ti = 0; ti < extractor.getTrackCount(); ti++) {
-                    MediaFormat tf = extractor.getTrackFormat(ti);
-                    String mime = tf.getString(MediaFormat.KEY_MIME);
-                    if (mime != null && mime.startsWith("video/")) {
-                        vTrack = ti;
-                        inFmt = tf;
-                        break;
-                    }
-                }
-                if (vTrack < 0 || inFmt == null) throw new Exception("No video track found in A-Roll");
-                extractor.selectTrack(vTrack);
-                String inMime = inFmt.getString(MediaFormat.KEY_MIME);
-                inFmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
-                dec = MediaCodec.createDecoderByType(inMime);
-                dec.configure(inFmt, null, null, 0);
-                dec.start();
-
-                // Try RVM ONNX first (hair-strand alpha, uneven lighting & shadow safe!)
-                File rvmFile = ensureRvmModelFile();
-                boolean useRvm = false;
-                if (rvmFile != null) {
-                    try {
-                        ortEnv = OrtEnvironment.getEnvironment();
-                        OrtSession.SessionOptions sOpts = new OrtSession.SessionOptions();
-                        sOpts.setIntraOpNumThreads(Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors())));
-                        sOpts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-                        ortSess = ortEnv.createSession(rvmFile.getAbsolutePath(), sOpts);
-                        useRvm = true;
-                        android.util.Log.i("GpuExportPlugin", "Studio BG engine: RVM ONNX (" + rvmFile.length() + " bytes)");
-                    } catch (Exception oe) {
-                        android.util.Log.w("GpuExportPlugin", "RVM init failed, falling back to ML Kit: " + oe.getMessage());
-                        if (ortSess != null) { try { ortSess.close(); } catch (Exception ignored) {} ortSess = null; }
-                    }
-                }
-                if (!useRvm) {
-                    SelfieSegmenterOptions opts = new SelfieSegmenterOptions.Builder()
-                        .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE)
-                        .build();
-                    mlkitSeg = Segmentation.getClient(opts);
-                }
-
-                // Encoder setup (preserves encoder's real PTS!)
-                MediaFormat outFmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, mw, mh);
-                outFmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-                outFmt.setInteger(MediaFormat.KEY_BIT_RATE, Math.max(600_000, mw * mh * 3));
-                outFmt.setInteger(MediaFormat.KEY_FRAME_RATE, targetFps);
-                outFmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { try { outFmt.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0); } catch (Exception ignored) {} }
-
-                enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
-                enc.configure(outFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-                Surface inputSurface = enc.createInputSurface();
-                enc.start();
-
-                muxer = new MediaMuxer(outFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-                MediaCodec.BufferInfo decBi = new MediaCodec.BufferInfo();
-                MediaCodec.BufferInfo encBi = new MediaCodec.BufferInfo();
-
-                int totalPx = mw * mh;
-                float[] chwBuf = new float[totalPx * 3];
-                int[] sampleRgb = new int[totalPx];
-                int[] outPx = new int[totalPx];
-                float[] prevMask = new float[totalPx];
-                boolean hasPrev = false;
-                Bitmap matteBmp = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
-                Rect dstRect = new Rect(0, 0, mw, mh);
-
-                // RVM recurrent states (initialized to [1,1,1,1] zeros)
-                float[][] rState = new float[][]{new float[]{0f}, new float[]{0f}, new float[]{0f}, new float[]{0f}};
-                long[][] rShape = new long[][]{new long[]{1,1,1,1}, new long[]{1,1,1,1}, new long[]{1,1,1,1}, new long[]{1,1,1,1}};
-                float dsRatio = 0.25f;
-
-                double wallR = 0, wallG = 0, wallB = 0;
-                long wallCount = 0;
-                boolean sawInEos = false;
-                boolean sawOutEos = false;
-                long nextTargetUs = 0L;
-                int writtenFrames = 0;
-                long firstPtsUs = -1L;
-                long lastMuxPtsUs = -1L;
-                java.util.ArrayDeque<Long> ptsQueue = new java.util.ArrayDeque<>();
-
-                while (!sawOutEos && !cancelled && activeRunId.get() == myRunId) {
-                    if (!sawInEos) {
-                        int inIdx = dec.dequeueInputBuffer(10_000L);
-                        if (inIdx >= 0) {
-                            ByteBuffer ib = dec.getInputBuffer(inIdx);
-                            int sz = extractor.readSampleData(ib, 0);
-                            if (sz < 0) {
-                                dec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-                                sawInEos = true;
-                            } else {
-                                dec.queueInputBuffer(inIdx, 0, sz, extractor.getSampleTime(), 0);
-                                extractor.advance();
-                            }
-                        }
-                    }
-
-                    int outIdx = dec.dequeueOutputBuffer(decBi, 10_000L);
-                    if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) continue;
-                    if (outIdx < 0) continue;
-
-                    if ((decBi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) sawOutEos = true;
-                    long fPtsUs = decBi.presentationTimeUs;
-                    boolean processThis = (decBi.size > 0 && fPtsUs >= nextTargetUs - (stepUs / 3));
-
-                    if (!processThis) {
-                        dec.releaseOutputBuffer(outIdx, false);
-                        continue;
-                    }
-
-                    Image yuvImg = dec.getOutputImage(outIdx);
-                    if (yuvImg == null) {
-                        dec.releaseOutputBuffer(outIdx, false);
-                        continue;
-                    }
-
-                    boolean needWallSample = (writtenFrames < 15 || writtenFrames % 30 == 0);
-                    yuv420ToScaledRgbChw(yuvImg, rot, mw, mh, chwBuf, sampleRgb, needWallSample || !useRvm);
-                    yuvImg.close();
-                    dec.releaseOutputBuffer(outIdx, false);
-
-                    // Advance target timestamp cleanly for 30fps matte output
-                    while (nextTargetUs <= fPtsUs + (stepUs / 3)) nextTargetUs += stepUs;
-
-                    if (useRvm && ortEnv != null && ortSess != null) {
-                        OnnxTensor srcT = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(chwBuf), new long[]{1, 3, mh, mw});
-                        OnnxTensor r1T = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(rState[0]), rShape[0]);
-                        OnnxTensor r2T = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(rState[1]), rShape[1]);
-                        OnnxTensor r3T = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(rState[2]), rShape[2]);
-                        OnnxTensor r4T = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(rState[3]), rShape[3]);
-                        OnnxTensor dsT = OnnxTensor.createTensor(ortEnv, FloatBuffer.wrap(new float[]{dsRatio}), new long[]{1});
-                        Map<String, OnnxTensor> inputs = new HashMap<>();
-                        inputs.put("src", srcT);
-                        inputs.put("r1i", r1T);
-                        inputs.put("r2i", r2T);
-                        inputs.put("r3i", r3T);
-                        inputs.put("r4i", r4T);
-                        inputs.put("downsample_ratio", dsT);
-
-                        OrtSession.Result res = ortSess.run(inputs);
-                        try {
-                            OnnxTensor phaT = (OnnxTensor) res.get(1);
-                            FloatBuffer pBuf = phaT.getFloatBuffer();
-                            for (int idx = 0; idx < totalPx; idx++) {
-                                float a = pBuf.get(idx);
-                                if (a < 0f) a = 0f; else if (a > 1f) a = 1f;
-                                int g = Math.round(a * 255f);
-                                outPx[idx] = 0xFF000000 | (g << 16) | (g << 8) | g;
-                                if (needWallSample && a < 0.04f) {
-                                    int y = idx / mw;
-                                    int x = idx - y * mw;
-                                    if (y < (mh / 2) && (x < mw / 5 || x > (mw * 4) / 5)) {
-                                        int c = sampleRgb[idx];
-                                        wallR += (c >> 16) & 0xFF;
-                                        wallG += (c >> 8) & 0xFF;
-                                        wallB += c & 0xFF;
-                                        wallCount++;
-                                    }
-                                }
-                            }
-                            for (int ri = 0; ri < 4; ri++) {
-                                OnnxTensor rOut = (OnnxTensor) res.get(2 + ri);
-                                rShape[ri] = rOut.getInfo().getShape();
-                                FloatBuffer rb = rOut.getFloatBuffer();
-                                int rLen = rb.remaining();
-                                if (rState[ri].length != rLen) rState[ri] = new float[rLen];
-                                rb.get(rState[ri]);
-                            }
-                        } finally {
-                            res.close();
-                            srcT.close(); r1T.close(); r2T.close(); r3T.close(); r4T.close(); dsT.close();
-                        }
-                    } else if (mlkitSeg != null) {
-                        Bitmap tmpBmp = Bitmap.createBitmap(sampleRgb, mw, mh, Bitmap.Config.ARGB_8888);
-                        InputImage img = InputImage.fromBitmap(tmpBmp, 0);
-                        SegmentationMask mask = Tasks.await(mlkitSeg.process(img));
-                        tmpBmp.recycle();
-                        ByteBuffer mBuf = mask.getBuffer();
-                        int maskW = mask.getWidth();
-                        int maskH = mask.getHeight();
-                        mBuf.rewind();
-                        for (int y = 0; y < mh; y++) {
-                            float fy = (y * (maskH - 1f)) / Math.max(1, mh - 1);
-                            int y0 = (int) fy;
-                            int y1 = Math.min(maskH - 1, y0 + 1);
-                            float wy = fy - y0;
-                            int rowOff = y * mw;
-                            for (int x = 0; x < mw; x++) {
-                                float fx = (x * (maskW - 1f)) / Math.max(1, mw - 1);
-                                int x0 = (int) fx;
-                                int x1 = Math.min(maskW - 1, x0 + 1);
-                                float wx = fx - x0;
-                                float c00 = mBuf.getFloat((y0 * maskW + x0) * 4);
-                                float c10 = mBuf.getFloat((y0 * maskW + x1) * 4);
-                                float c01 = mBuf.getFloat((y1 * maskW + x0) * 4);
-                                float c11 = mBuf.getFloat((y1 * maskW + x1) * 4);
-                                float rawConf = (c00 * (1f - wx) + c10 * wx) * (1f - wy) + (c01 * (1f - wx) + c11 * wx) * wy;
-                                if (rawConf < 0f) rawConf = 0f; else if (rawConf > 1f) rawConf = 1f;
-                                int idx = rowOff + x;
-                                float sm = hasPrev && Math.abs(rawConf - prevMask[idx]) < 0.30f ? (prevMask[idx] * 0.22f + rawConf * 0.78f) : rawConf;
-                                prevMask[idx] = sm;
-                                int g = Math.round(sm * 255f);
-                                outPx[idx] = 0xFF000000 | (g << 16) | (g << 8) | g;
-                                if (needWallSample && sm < 0.06f && y < (mh / 3) && (x < mw / 5 || x > (mw * 4) / 5)) {
-                                    int c = sampleRgb[idx];
-                                    wallR += (c >> 16) & 0xFF;
-                                    wallG += (c >> 8) & 0xFF;
-                                    wallB += c & 0xFF;
-                                    wallCount++;
-                                }
-                            }
-                        }
-                        hasPrev = true;
-                    }
-
-                    matteBmp.setPixels(outPx, 0, mw, 0, 0, mw, mh);
-                    Canvas cv = inputSurface.lockCanvas(null);
-                    if (firstPtsUs < 0L) firstPtsUs = fPtsUs;
-                    long normPtsUs = Math.max(0L, fPtsUs - firstPtsUs);
-                    if (cv != null) {
-                        cv.drawBitmap(matteBmp, null, dstRect, null);
-                        inputSurface.unlockCanvasAndPost(cv);
-                        ptsQueue.addLast(normPtsUs);
-                    }
-                    writtenFrames++;
-
-                    // Drain encoder buffers preserving real PTS
-                    while (true) {
-                        int eo = enc.dequeueOutputBuffer(encBi, 0);
-                        if (eo == MediaCodec.INFO_TRY_AGAIN_LATER) break;
-                        if (eo == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                            if (muxStarted) break;
-                            trackIdx = muxer.addTrack(enc.getOutputFormat());
-                            muxer.start();
-                            muxStarted = true;
-                        } else if (eo >= 0) {
-                            ByteBuffer ob = enc.getOutputBuffer(eo);
-                            if ((encBi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) encBi.size = 0;
-                            if (encBi.size > 0 && muxStarted && ob != null) {
-                                ob.position(encBi.offset);
-                                ob.limit(encBi.offset + encBi.size);
-                                Long _qp = ptsQueue.pollFirst();
-                                long _mp = (_qp != null) ? _qp : (lastMuxPtsUs >= 0L ? lastMuxPtsUs + stepUs : 0L);
-                                if (_mp <= lastMuxPtsUs) _mp = lastMuxPtsUs + 1L;
-                                lastMuxPtsUs = _mp;
-                                encBi.presentationTimeUs = _mp;
-                                muxer.writeSampleData(trackIdx, ob, encBi);
-                            }
-                            enc.releaseOutputBuffer(eo, false);
-                        }
-                    }
-
-                    if (writtenFrames % 5 == 0 || writtenFrames == totalFrames) {
-                        JSObject ev = new JSObject();
-                        ev.put("done", Math.min(writtenFrames, totalFrames));
-                        ev.put("total", totalFrames);
-                        ev.put("pct", Math.min(99, Math.round((writtenFrames * 100f) / Math.max(1, totalFrames))));
-                        ev.put("engine", useRvm ? "RVM" : "MLKit");
-                        notifyListeners("matteProgress", ev);
-                    }
-                }
-
-                matteBmp.recycle();
-
-                if (!cancelled && activeRunId.get() == myRunId) {
-                    enc.signalEndOfInputStream();
-                    long drainDeadline = System.currentTimeMillis() + 5000L;
-                    while (System.currentTimeMillis() < drainDeadline) {
-                        int eo = enc.dequeueOutputBuffer(encBi, 10_000L);
-                        if (eo == MediaCodec.INFO_TRY_AGAIN_LATER) continue;
-                        if (eo == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                            if (!muxStarted) {
-                                trackIdx = muxer.addTrack(enc.getOutputFormat());
-                                muxer.start();
-                                muxStarted = true;
-                            }
-                        } else if (eo >= 0) {
-                            ByteBuffer ob = enc.getOutputBuffer(eo);
-                            if ((encBi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) encBi.size = 0;
-                            if (encBi.size > 0 && muxStarted && ob != null) {
-                                ob.position(encBi.offset);
-                                ob.limit(encBi.offset + encBi.size);
-                                Long _qp = ptsQueue.pollFirst();
-                                long _mp = (_qp != null) ? _qp : (lastMuxPtsUs >= 0L ? lastMuxPtsUs + stepUs : 0L);
-                                if (_mp <= lastMuxPtsUs) _mp = lastMuxPtsUs + 1L;
-                                lastMuxPtsUs = _mp;
-                                encBi.presentationTimeUs = _mp;
-                                muxer.writeSampleData(trackIdx, ob, encBi);
-                            }
-                            enc.releaseOutputBuffer(eo, false);
-                            if ((encBi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
-                        }
-                    }
-                }
-
-                if (cancelled || activeRunId.get() != myRunId) {
-                    if (outFile.exists()) outFile.delete();
-                    call.reject("Matte generation cancelled");
-                    return;
-                }
-
-                JSArray wallArr = new JSArray();
-                if (wallCount > 0) {
-                    wallArr.put(Math.round((wallR / wallCount) * 1000.0 / 255.0) / 1000.0);
-                    wallArr.put(Math.round((wallG / wallCount) * 1000.0 / 255.0) / 1000.0);
-                    wallArr.put(Math.round((wallB / wallCount) * 1000.0 / 255.0) / 1000.0);
-                } else {
-                    wallArr.put(0.9); wallArr.put(0.9); wallArr.put(0.9);
-                }
-
-                JSObject res = new JSObject();
-                res.put("path", outFile.getAbsolutePath());
-                res.put("uri", Uri.fromFile(outFile).toString());
-                res.put("width", mw);
-                res.put("height", mh);
-                res.put("frames", writtenFrames);
-                res.put("engine", useRvm ? "RVM" : "MLKit");
-                res.put("wallRgb", wallArr);
-                call.resolve(res);
-            } catch (Exception e) {
-                call.reject("generateArollMatte failed: " + e.getMessage());
-            } finally {
-                if (ortSess != null) { try { ortSess.close(); } catch (Exception ignored) {} }
-                if (mlkitSeg != null) { try { mlkitSeg.close(); } catch (Exception ignored) {} }
-                if (dec != null) { try { dec.stop(); dec.release(); } catch (Exception ignored) {} }
-                if (enc != null) { try { enc.stop(); enc.release(); } catch (Exception ignored) {} }
-                if (muxer != null) { try { if (muxStarted) muxer.stop(); muxer.release(); } catch (Exception ignored) {} }
-                try { extractor.release(); } catch (Exception ignored) {}
-                try { mmr.release(); } catch (Exception ignored) {}
-            }
-        });
-    }
 
 }
