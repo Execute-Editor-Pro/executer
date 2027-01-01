@@ -4173,7 +4173,6 @@ public class GpuExportPlugin extends Plugin {
      * applies temporal smoothing (prev*0.28 + cur*0.72), auto-samples the single-color wall RGB
      * from mask < 0.08 corners, and encodes a compact H.264 grayscale matte video.
      */
-    @PluginMethod
     private File ensureRvmModelFile() {
         try {
             File out = new File(getContext().getFilesDir(), "rvm_mobilenetv3_fp32.onnx");
@@ -4244,6 +4243,7 @@ public class GpuExportPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
     public void generateArollMatte(PluginCall call) {
         final String videoPath = call.getString("videoPath", "");
         if (videoPath == null || videoPath.trim().isEmpty()) {
