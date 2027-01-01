@@ -124,6 +124,37 @@ public class GpuExportPlugin extends Plugin {
         "  vTex = (uSTMatrix * vec4(cTex, 0.0, 1.0)).xy;\n" +
         "}";
 
+    // Phase 2: Auto-despill A-Roll Matte composite shader (only active when user enables Studio BG & mattePath is provided)
+    private static final String FS_OES_MATTE =
+        "#extension GL_OES_EGL_image_external : require\n" +
+        "precision mediump float;\n" +
+        "varying vec2 vTex;\n" +
+        "varying vec2 vLocal;\n" +
+        "uniform samplerExternalOES uTex;\n" +
+        "uniform samplerExternalOES uMatteTex;\n" +
+        "uniform vec3 uWallRgb;\n" +
+        "uniform float uBright;\n" +
+        "uniform float uContrast;\n" +
+        "uniform float uSat;\n" +
+        "uniform float uGray;\n" +
+        "uniform float uWarm;\n" +
+        "uniform float uOpacity;\n" +
+        "void main() {\n" +
+        "  vec4 c = texture2D(uTex, vTex);\n" +
+        "  float m = texture2D(uMatteTex, vTex).r;\n" +
+        "  float a = smoothstep(0.42, 0.76, m);\n" +
+        "  if (a < 0.01) discard;\n" +
+        "  float edge = (1.0 - smoothstep(0.18, 0.85, m)) * a;\n" +
+        "  vec3 col = clamp(c.rgb - uWallRgb * edge * 0.25, 0.0, 1.0);\n" +
+        "  col = (col - 0.5) * uContrast + 0.5;\n" +
+        "  col *= uBright;\n" +
+        "  col.r += uWarm * 0.14; col.b -= uWarm * 0.12;\n" +
+        "  float l = dot(col, vec3(0.299, 0.587, 0.114));\n" +
+        "  col = mix(vec3(l), col, uSat);\n" +
+        "  col = mix(col, vec3(l), uGray);\n" +
+        "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a * uOpacity * a);\n" +
+        "}";
+
     private static final String FS_OES =
         "#extension GL_OES_EGL_image_external : require\n" +
         "precision mediump float;\n" +
@@ -1128,6 +1159,13 @@ public class GpuExportPlugin extends Plugin {
         String brollImgsJson = call.getString("brollImgsJson", "[]");
         String camJson = call.getString("camJson", "[]");
         boolean topProgBar = call.getBoolean("topProgBar", false);
+        final String mattePath = call.getString("mattePath", "");
+        final String studioBgMode = call.getString("bgMode", "off");
+        final String studioBgColor = call.getString("bgColor", "#141824");
+        final String studioBgColor2 = call.getString("bgColor2", "#2a2040");
+        final String studioBgImgPath = call.getString("bgImgPath", "");
+        final String wallRgbJson = call.getString("wallRgbJson", "[0.9,0.9,0.9]");
+        final boolean matteActive = (mattePath != null && !mattePath.trim().isEmpty() && !"off".equalsIgnoreCase(studioBgMode) && new File(mattePath.trim()).exists());
         final boolean liveOvActive = call.getBoolean("liveOvActive", false) && liveOvPort > 0 && liveOvBuf != null && liveOvW == w && liveOvH == h;
         boolean mixArollAudio = call.getBoolean("mixArollAudio", false);
         double voiceVol = call.getDouble("voiceVol", 1.0);
@@ -1248,6 +1286,7 @@ public class GpuExportPlugin extends Plugin {
                 EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
 
                 int progOes = buildProgram(VS_OES, FS_OES);
+                int progOesMatte = matteActive ? buildProgram(VS_OES, FS_OES_MATTE) : 0;
                 int prog2d = buildProgram(VS_2D, FS_2D);
                 int progRaw2d = buildProgram(VS_BLEND, FS_2D);
                 int progBlend = buildProgram(VS_BLEND, FS_BLEND);
