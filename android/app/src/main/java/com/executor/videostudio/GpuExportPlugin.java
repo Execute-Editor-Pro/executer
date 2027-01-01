@@ -149,13 +149,15 @@ public class GpuExportPlugin extends Plugin {
         "void main() {\n" +
         "  vec4 c = texture2D(uTex, vTex);\n" +
         "  float m = texture2D(uMatteTex, vTex).r;\n" +
-        "  float a = smoothstep(0.08, 0.92, m);\n" +
+        "  float a = smoothstep(0.24, 0.86, m);\n" +
         "  if (a < 0.01) discard;\n" +
-        "  float edge = (1.0 - smoothstep(0.12, 0.88, m)) * a;\n" +
+        "  float edge = (1.0 - smoothstep(0.22, 0.88, m)) * a;\n" +
         "  float wl = max(0.001, dot(uWallRgb, vec3(0.299, 0.587, 0.114)));\n" +
-        "  vec3 wTint = clamp(uWallRgb / wl, 0.0, 2.0);\n" +
         "  float cl = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n" +
-        "  vec3 spillFree = mix(c.rgb, vec3(cl), edge * 0.22 * clamp(length(wTint - vec3(1.0)), 0.15, 1.0));\n" +
+        "  vec3 decontam = mix(c.rgb, (c.rgb - uWallRgb * (1.0 - a) * 0.55) / max(0.35, a), edge * 0.65);\n" +
+        "  float dl = dot(decontam, vec3(0.299, 0.587, 0.114));\n" +
+        "  vec3 wTint = clamp(uWallRgb / wl, 0.0, 2.0);\n" +
+        "  vec3 spillFree = mix(decontam, vec3(dl), edge * 0.28 * clamp(length(wTint - vec3(1.0)), 0.20, 1.0));\n" +
         "  vec3 col = clamp(spillFree, 0.0, 1.0);\n" +
         "  col = (col - 0.5) * uContrast + 0.5;\n" +
         "  col *= uBright;\n" +
