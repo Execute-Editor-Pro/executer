@@ -155,6 +155,42 @@ public class GpuExportPlugin extends Plugin {
         "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a * uOpacity * a);\n" +
         "}";
 
+    // Phase 3: Studio BG backdrop shader (solid / smooth gradient / custom photo)
+    private static final String FS_STUDIO_BG =
+        "precision mediump float;\n" +
+        "varying vec2 vTex;\n" +
+        "uniform int uBgMode;\n" +
+        "uniform vec3 uBg1;\n" +
+        "uniform vec3 uBg2;\n" +
+        "uniform sampler2D uBgTex;\n" +
+        "uniform int uHasBgTex;\n" +
+        "uniform vec4 uBgCrop;\n" +
+        "void main() {\n" +
+        "  vec3 col = uBg1;\n" +
+        "  if (uBgMode == 1) {\n" +
+        "    col = mix(uBg1, uBg2, clamp((1.0 - vTex.y) * 0.85 + vTex.x * 0.15, 0.0, 1.0));\n" +
+        "  } else if (uBgMode == 2 && uHasBgTex == 1) {\n" +
+        "    vec2 uv = uBgCrop.xy + vec2(vTex.x, 1.0 - vTex.y) * uBgCrop.zw;\n" +
+        "    col = texture2D(uBgTex, clamp(uv, 0.0, 1.0)).rgb;\n" +
+        "  }\n" +
+        "  gl_FragColor = vec4(col, 1.0);\n" +
+        "}";
+
+    // Phase 3: Active export-only matte state (cleared in finally)
+    private volatile boolean activeMatteOn = false;
+    private VideoDecoderHelper activeMatteArDec = null;
+    private VideoDecoderHelper activeMatteDec = null;
+    private int activeProgOes = 0;
+    private int activeProgOesMatte = 0;
+    private int activeProgStudioBg = 0;
+    private int activeBgImgTex = 0;
+    private int activeBgImgW = 0;
+    private int activeBgImgH = 0;
+    private int activeBgModeCode = 0;
+    private float[] activeBgRgb1 = new float[]{0.08f, 0.09f, 0.14f};
+    private float[] activeBgRgb2 = new float[]{0.16f, 0.12f, 0.25f};
+    private float[] activeWallRgb = new float[]{0.9f, 0.9f, 0.9f};
+
     private static final String FS_OES =
         "#extension GL_OES_EGL_image_external : require\n" +
         "precision mediump float;\n" +
@@ -1201,6 +1237,8 @@ public class GpuExportPlugin extends Plugin {
             EGLSurface eglSurface = EGL14.EGL_NO_SURFACE;
             VideoDecoderHelper arDec = new VideoDecoderHelper();
             VideoDecoderHelper brDec = null;
+            VideoDecoderHelper matteDec = null;
+            int studioBgImgTex = 0;
             String activeBrPath = "";
             int ovTexId = 0;
             int brImgTexId = 0, brImgW = 1, brImgH = 1;
@@ -1287,6 +1325,7 @@ public class GpuExportPlugin extends Plugin {
 
                 int progOes = buildProgram(VS_OES, FS_OES);
                 int progOesMatte = matteActive ? buildProgram(VS_OES, FS_OES_MATTE) : 0;
+                int progStudioBg = matteActive ? buildProgram(VS_BLEND, FS_STUDIO_BG) : 0;
                 int prog2d = buildProgram(VS_2D, FS_2D);
                 int progRaw2d = buildProgram(VS_BLEND, FS_2D);
                 int progBlend = buildProgram(VS_BLEND, FS_BLEND);
@@ -1367,6 +1406,52 @@ public class GpuExportPlugin extends Plugin {
                 stage[0] = "aroll-open";
                 emitExportStage("aroll-open", 0, 0, 0);
                 arDec.open(getContext(), arollPath);
+                if (matteActive && progOesMatte != 0 && progStudioBg != 0) {
+                    try {
+                        matteDec = new VideoDecoderHelper();
+                        matteDec.open(getContext(), mattePath.trim());
+                        activeMatteArDec = arDec;
+                        activeMatteDec = matteDec;
+                        activeProgOes = progOes;
+                        activeProgOesMatte = progOesMatte;
+                        activeProgStudioBg = progStudioBg;
+                        activeBgRgb1 = parseHexRgb(studioBgColor);
+                        activeBgRgb2 = parseHexRgb(studioBgColor2);
+                        activeBgModeCode = "image".equalsIgnoreCase(studioBgMode) ? 2 : ("gradient".equalsIgnoreCase(studioBgMode) ? 1 : 0);
+                        try {
+                            org.json.JSONArray wArr = new org.json.JSONArray(wallRgbJson);
+                            if (wArr.length() >= 3) {
+                                activeWallRgb = new float[]{(float) wArr.optDouble(0, 0.9), (float) wArr.optDouble(1, 0.9), (float) wArr.optDouble(2, 0.9)};
+                            }
+                        } catch (Exception ignored) {}
+                        if (activeBgModeCode == 2 && studioBgImgPath != null && !studioBgImgPath.trim().isEmpty()) {
+                            File bgF = new File(studioBgImgPath.trim());
+                            if (bgF.exists()) {
+                                Bitmap bgBmp = BitmapFactory.decodeFile(bgF.getAbsolutePath());
+                                if (bgBmp != null) {
+                                    int[] texArr = new int[1];
+                                    GLES20.glGenTextures(1, texArr, 0);
+                                    studioBgImgTex = texArr[0];
+                                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, studioBgImgTex);
+                                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                                    android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bgBmp, 0);
+                                    activeBgImgTex = studioBgImgTex;
+                                    activeBgImgW = bgBmp.getWidth();
+                                    activeBgImgH = bgBmp.getHeight();
+                                    bgBmp.recycle();
+                                }
+                            }
+                        }
+                        activeMatteOn = true;
+                    } catch (Exception mEx) {
+                        android.util.Log.w("GpuExportPlugin", "Studio BG matte open failed, falling back to original A-Roll: " + mEx.getMessage());
+                        activeMatteOn = false;
+                        if (matteDec != null) { try { matteDec.release(); } catch (Exception ignored) {} matteDec = null; }
+                    }
+                }
                 boolean needOpticalFlow = (fps > 32 || (arDec.srcFps > 0 && arDec.srcFps < fps - 2));
                 if (needOpticalFlow && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
                     activeEngine = "GLSL-OF";
@@ -1621,6 +1706,11 @@ public class GpuExportPlugin extends Plugin {
                         arDec.runGuard = activeRunId; arDec.boundRunId = myRunId;
                         arDec.frameUs = Math.max(8_000L, Math.round(1_000_000.0 / Math.max(1, fps)));
                         arDec.decodeTo(arTargetUs);
+                    if (activeMatteOn && matteDec != null) {
+                        matteDec.runGuard = activeRunId; matteDec.boundRunId = myRunId;
+                        matteDec.frameUs = arDec.frameUs;
+                        matteDec.decodeTo(arTargetUs);
+                    }
                         if (needOpticalFlow && !inGapSeg && arDec.lastPtsUs >= 0 && arBlendFbo[0] != 0 && arBlendFbo[1] != 0) {
                             if (activeClip != arLastBlendClip) {
                                 arPrevPtsUs = -1L;
@@ -2572,6 +2662,17 @@ public class GpuExportPlugin extends Plugin {
                 if (aacDis != null) { try { aacDis.close(); } catch (Exception ignored) {} }
                 if (aacTmpFile != null && aacTmpFile.exists()) { try { aacTmpFile.delete(); } catch (Exception ignored) {} }
                 if (arPcmTmp != null && arPcmTmp.exists()) { try { arPcmTmp.delete(); } catch (Exception ignored) {} }
+                activeMatteOn = false;
+                activeMatteArDec = null;
+                activeMatteDec = null;
+                activeProgOes = 0;
+                activeProgOesMatte = 0;
+                activeProgStudioBg = 0;
+                activeBgImgTex = 0;
+                activeBgImgW = 0;
+                activeBgImgH = 0;
+                if (matteDec != null) { try { matteDec.release(); } catch (Exception ignored) {} }
+                if (studioBgImgTex != 0) { try { GLES20.glDeleteTextures(1, new int[]{studioBgImgTex}, 0); } catch (Exception ignored) {} }
                 arDec.release();
                 if (brDec != null) brDec.release();
                 if (ovTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{ovTexId}, 0); } catch (Exception ignored) {} }
@@ -2627,7 +2728,45 @@ public class GpuExportPlugin extends Plugin {
         drawOesQuadEx(prog, fb, dec, rect, clip, boxW, boxH, 0.5f, yBias, cornerPx, borderPx, camSc, isPip, extraOpacity);
     }
 
+    private void drawStudioBgQuad(FloatBuffer fb, float[] rect, int boxW, int boxH) {
+        if (activeProgStudioBg == 0) return;
+        GLES20.glUseProgram(activeProgStudioBg);
+        fb.position(0);
+        int aPos = GLES20.glGetAttribLocation(activeProgStudioBg, "aPos");
+        int aTex = GLES20.glGetAttribLocation(activeProgStudioBg, "aTex");
+        GLES20.glEnableVertexAttribArray(aPos);
+        GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, fb);
+        fb.position(2);
+        GLES20.glEnableVertexAttribArray(aTex);
+        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, fb);
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(activeProgStudioBg, "uRect"), rect[0], rect[1], rect[2], rect[3]);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(activeProgStudioBg, "uBgMode"), activeBgModeCode);
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(activeProgStudioBg, "uBg1"), activeBgRgb1[0], activeBgRgb1[1], activeBgRgb1[2]);
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(activeProgStudioBg, "uBg2"), activeBgRgb2[0], activeBgRgb2[1], activeBgRgb2[2]);
+        boolean hasImg = (activeBgModeCode == 2 && activeBgImgTex != 0 && activeBgImgW > 0 && activeBgImgH > 0);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(activeProgStudioBg, "uHasBgTex"), hasImg ? 1 : 0);
+        float bcw = 1f, bch = 1f, bcx = 0f, bcy = 0f;
+        if (hasImg) {
+            float ir = (float) activeBgImgW / Math.max(1, activeBgImgH);
+            float dr = (float) Math.max(1, boxW) / Math.max(1, boxH);
+            if (ir > dr) { bcw = dr / ir; bcx = (1f - bcw) * 0.5f; }
+            else if (ir < dr) { bch = ir / dr; bcy = (1f - bch) * 0.5f; }
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, activeBgImgTex);
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(activeProgStudioBg, "uBgTex"), 0);
+        }
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(activeProgStudioBg, "uBgCrop"), bcx, bcy, bcw, bch);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+    }
+
     private void drawOesQuadEx(int prog, FloatBuffer fb, VideoDecoderHelper dec, float[] rect, ClipSeg clip, int boxW, int boxH, float xBiasIn, float yBias, float cornerPx, float borderPx, float camSc, boolean isPip, float extraOpacity) {
+        final boolean useMatte = (activeMatteOn && dec == activeMatteArDec && prog == activeProgOes && activeProgOesMatte != 0 && activeMatteDec != null);
+        if (useMatte) {
+            drawStudioBgQuad(fb, rect, boxW, boxH);
+            prog = activeProgOesMatte;
+            GLES20.glEnable(GLES20.GL_BLEND);
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        }
         GLES20.glUseProgram(prog);
         fb.position(0);
         int aPos = GLES20.glGetAttribLocation(prog, "aPos");
@@ -2686,6 +2825,13 @@ public class GpuExportPlugin extends Plugin {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, dec.texId);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTex"), 0);
+        if (useMatte) {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, activeMatteDec.texId);
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uMatteTex"), 1);
+            GLES20.glUniform3f(GLES20.glGetUniformLocation(prog, "uWallRgb"), activeWallRgb[0], activeWallRgb[1], activeWallRgb[2]);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        }
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
 
