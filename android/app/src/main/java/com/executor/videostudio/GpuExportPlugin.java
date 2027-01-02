@@ -88,6 +88,8 @@ public class GpuExportPlugin extends Plugin {
     private volatile int liveOvW = 0, liveOvH = 0;
     private final Object liveOvSync = new Object();
     private ByteBuffer liveOvBuf = null;
+    private ByteBuffer liveBgBuf = null;
+    private volatile String liveBgReadyStatus = "empty";
     private volatile long liveOvReadyReq = -1L;
     private volatile String liveOvReadyStatus = "";
 
@@ -209,6 +211,7 @@ public class GpuExportPlugin extends Plugin {
 
     // Phase 3: Active export-only matte state (cleared in finally)
     private volatile boolean activeChromaOn = false;
+    private volatile boolean activeClipHasBgLayer = false;
     private VideoDecoderHelper activeChromaArDec = null;
     private int activeProgOes = 0;
     private int activeProgOesChroma = 0;
@@ -576,6 +579,11 @@ public class GpuExportPlugin extends Plugin {
         boolean isGap = false;
         double gapDur = 0.0;
         boolean holdFrame = false;
+        boolean hasArollFrame = false;
+        String afShape = "rounded";
+        String afMode = "auto";
+        double afScale = 1.0, afX = 0.5, afY = 0.5, afRadius = 24.0, afBorderW = 0.0;
+        String afBorderColor = "#ffffff";
         long manualPipAt;
     }
 
@@ -1047,6 +1055,8 @@ public class GpuExportPlugin extends Plugin {
             liveOvReadyReq = -1L;
             liveOvReadyStatus = "err";
             liveOvBuf = null;
+            liveBgBuf = null;
+            liveBgReadyStatus = "empty";
             liveOvW = 0;
             liveOvH = 0;
             liveOvSync.notifyAll();
@@ -1116,6 +1126,33 @@ public class GpuExportPlugin extends Plugin {
                 long reqId = -1L;
                 try { reqId = Long.parseLong(extractQueryParam(query, "req")); } catch (Exception ignored) {}
                 String st = extractQueryParam(query, "st");
+                boolean _isBgOv = "1".equals(q.get("bg"));
+                if (_isBgOv) {
+                    if ("raw".equals(st) && contentLen > 0) {
+                        boolean _bgOk = false;
+                        try {
+                            if (liveBgBuf == null || liveBgBuf.capacity() < expectedBytes) {
+                                liveBgBuf = ByteBuffer.allocateDirect(expectedBytes);
+                            }
+                            liveBgBuf.clear();
+                            int _tot = 0;
+                            byte[] _bchunk = new byte[65536];
+                            while (_tot < contentLen) {
+                                int _r = in.read(_bchunk, 0, Math.min(_bchunk.length, contentLen - _tot));
+                                if (_r <= 0) break;
+                                int _wlen = Math.min(_r, expectedBytes - _tot);
+                                if (_wlen > 0) liveBgBuf.put(_bchunk, 0, _wlen);
+                                _tot += _r;
+                            }
+                            if (_tot >= expectedBytes) { liveBgBuf.flip(); _bgOk = true; }
+                        } catch (Exception ignored) {}
+                        liveBgReadyStatus = _bgOk ? "raw" : "empty";
+                    } else {
+                        liveBgReadyStatus = ("same".equals(st) || "empty".equals(st)) ? st : "empty";
+                    }
+                    sendHttpResp(out, 200, "OK", "text/plain", "ok");
+                    return;
+                }
                 if ("raw".equals(st)) {
                     boolean ok = false;
                     if (contentLen == expectedBytes && expectedBytes > 0) {
@@ -1729,6 +1766,9 @@ public class GpuExportPlugin extends Plugin {
                 String loadedOvPath = "";
                 int lastLiveOvIdx = -1;
                 boolean liveOvHasTex = false;
+            int ovBgTexId = 0;
+            boolean liveBgHasTex = false;
+            boolean activeBgTexReady = false;
                 long liveOvReqSeq = 0L;
                 MediaCodec.BufferInfo vInfo = new MediaCodec.BufferInfo();
                 int aPktIdx = 0;
@@ -1843,6 +1883,34 @@ public class GpuExportPlugin extends Plugin {
                                 if (liveOvReadyReq == reqId) gotSt = liveOvReadyStatus;
                                 boolean isContigPrev = (lastLiveOvIdx >= 0 && lastLiveOvIdx < overlays.size()
                                     && Math.abs(activeOv.start - overlays.get(lastLiveOvIdx).end) < 0.05);
+                                String _bgSt = liveBgReadyStatus;
+                                if ("raw".equals(_bgSt) && liveBgBuf != null) {
+                                    if (ovBgTexId == 0) {
+                                        int[] _btx = new int[1];
+                                        GLES20.glGenTextures(1, _btx, 0);
+                                        ovBgTexId = _btx[0];
+                                        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovBgTexId);
+                                        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                                        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                                        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                                        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                                        liveBgHasTex = false;
+                                    }
+                                    liveBgBuf.position(0);
+                                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovBgTexId);
+                                    if (!liveBgHasTex) {
+                                        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, liveBgBuf);
+                                        liveBgHasTex = true;
+                                    } else {
+                                        GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, liveBgBuf);
+                                    }
+                                    activeBgTexReady = true;
+                                } else if ("same".equals(_bgSt) && liveBgHasTex) {
+                                    activeBgTexReady = true;
+                                } else {
+                                    activeBgTexReady = false;
+                                }
+                                activeClipHasBgLayer = activeBgTexReady;
                                 if ("raw".equals(gotSt) && liveOvBuf != null) {
                                     liveOvBuf.position(0);
                                     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovTexId);
@@ -2489,9 +2557,36 @@ public class GpuExportPlugin extends Plugin {
                                         drawBlendOverlay(progBlend, fb, arBlendTex[1 - arCurrSlot], arBlendTex[arCurrSlot], (float) bAlpha, w, h);
                                     }
                                 } else {
+                                    if (activeBgTexReady && ovBgTexId != 0) {
+                                        draw2dOverlay(prog2d, fb, ovBgTexId);
+                                    }
                                     float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
+                                    float _afCorner = getClipCornerPx(activeClip, w, h);
+                                    float _afBorder = 0f;
+                                    int _afBoxW = w, _afBoxH = h;
+                                    if (activeClip != null && activeClip.hasArollFrame) {
+                                        boolean _afCutout = "cutout".equals(activeClip.afMode) || (activeChromaOn && !"card".equals(activeClip.afMode));
+                                        float _scF = (float) Math.max(0.25, Math.min(1.5, activeClip.afScale));
+                                        float _cxN = (float) (activeClip.afX * 2.0 - 1.0);
+                                        float _cyN = (float) (1.0 - activeClip.afY * 2.0);
+                                        if (!_afCutout && ("circle".equals(activeClip.afShape) || "square".equals(activeClip.afShape))) {
+                                            float _sidePx = Math.min(w, h) * _scF;
+                                            float _hwN = _sidePx / (float) Math.max(1, w);
+                                            float _hhN = _sidePx / (float) Math.max(1, h);
+                                            baseAr = new float[]{_cxN - _hwN, _cyN - _hhN, _cxN + _hwN, _cyN + _hhN};
+                                            _afBoxW = Math.max(2, Math.round(_sidePx));
+                                            _afBoxH = _afBoxW;
+                                            _afCorner = "circle".equals(activeClip.afShape) ? (_sidePx * 0.5f) : (float) activeClip.afRadius;
+                                        } else {
+                                            baseAr = new float[]{_cxN - _scF, _cyN - _scF, _cxN + _scF, _cyN + _scF};
+                                            _afBoxW = Math.max(2, Math.round(w * _scF));
+                                            _afBoxH = Math.max(2, Math.round(h * _scF));
+                                            _afCorner = _afCutout ? 0f : (float) activeClip.afRadius;
+                                        }
+                                        _afBorder = _afCutout ? 0f : (float) activeClip.afBorderW;
+                                    }
                                     float[] trAr = new float[]{baseAr[0] + arInDx, baseAr[1] + arInDy, baseAr[2] + arInDx, baseAr[3] + arInDy};
-                                    drawOesQuad(progOes, fb, arDec, trAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arInSc, false, arInAl);
+                                    drawOesQuad(progOes, fb, arDec, trAr, activeClip, _afBoxW, _afBoxH, 0.5f, _afCorner, _afBorder, camSc * arInSc, false, arInAl);
                                 }
                             }
                         }
@@ -2711,6 +2806,7 @@ public class GpuExportPlugin extends Plugin {
                 if (aacTmpFile != null && aacTmpFile.exists()) { try { aacTmpFile.delete(); } catch (Exception ignored) {} }
                 if (arPcmTmp != null && arPcmTmp.exists()) { try { arPcmTmp.delete(); } catch (Exception ignored) {} }
                 activeChromaOn = false;
+                activeClipHasBgLayer = false;
                 activeChromaArDec = null;
                 activeProgOes = 0;
                 activeProgOesChroma = 0;
@@ -2722,6 +2818,7 @@ public class GpuExportPlugin extends Plugin {
                 arDec.release();
                 if (brDec != null) brDec.release();
                 if (ovTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{ovTexId}, 0); } catch (Exception ignored) {} }
+                if (ovBgTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{ovBgTexId}, 0); } catch (Exception ignored) {} }
                 if (activeRunId.get() == myRunId) stopLiveOvServer();
                 if (brImgTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{brImgTexId}, 0); } catch (Exception ignored) {} }
                 if (fboTexIds[0] != 0 || fboTexIds[1] != 0) { try { GLES20.glDeleteTextures(2, fboTexIds, 0); } catch (Exception ignored) {} }
@@ -2808,7 +2905,7 @@ public class GpuExportPlugin extends Plugin {
     private void drawOesQuadEx(int prog, FloatBuffer fb, VideoDecoderHelper dec, float[] rect, ClipSeg clip, int boxW, int boxH, float xBiasIn, float yBias, float cornerPx, float borderPx, float camSc, boolean isPip, float extraOpacity) {
         final boolean useChroma = (activeChromaOn && dec == activeChromaArDec && prog == activeProgOes && activeProgOesChroma != 0);
         if (useChroma) {
-            if (activeKeyMaskView == 0) drawStudioBgQuad(fb, rect, boxW, boxH);
+            if (activeKeyMaskView == 0 && !(activeClipHasBgLayer)) drawStudioBgQuad(fb, rect, boxW, boxH);
             prog = activeProgOesChroma;
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
@@ -2834,9 +2931,12 @@ public class GpuExportPlugin extends Plugin {
         float effYBias = isPip ? (float) Math.max(0.0, Math.min(1.0, 1.0 - effPipInY)) : (1.0f - yBias);
         if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * xBias; }
         else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * effYBias; }
+        float _rawArSc = (clip != null && (clip.hasArollFrame || (clip.scale >= 0.25 && clip.scale < 0.999)))
+            ? (float) Math.max(0.25, clip.hasArollFrame ? clip.afScale : clip.scale)
+            : (clip != null ? (float) Math.max(1.0, clip.scale) : 1f);
         float sc = isPip
             ? (clip != null && clip.pipInnerZoom >= 1.0 ? (float) clip.pipInnerZoom : defPipZoom)
-            : ((clip != null ? (float) Math.max(1.0, clip.scale) : 1f) * camSc);
+            : (_rawArSc * camSc);
         if (sc > 1.001f) {
             float ncw = cw / sc, nch = ch / sc;
             cx += (cw - ncw) * xBias;
@@ -3094,6 +3194,19 @@ public class GpuExportPlugin extends Plugin {
             c.cropL = o.optDouble("cropL", 0); c.cropR = o.optDouble("cropR", 0);
             c.flipH = o.optBoolean("flipH", false); c.rotate = o.optDouble("rotate", 0);
             c.isCircle = o.optBoolean("isCircle", false);
+            JSONObject _af = o.optJSONObject("arollFrame");
+            if (_af != null) {
+                c.hasArollFrame = true;
+                c.afShape = _af.optString("shape", "rounded");
+                c.afMode = _af.optString("mode", "auto");
+                c.afScale = Math.max(0.25, Math.min(1.5, _af.optDouble("scale", 1.0)));
+                c.afX = Math.max(0.05, Math.min(0.95, _af.optDouble("x", 0.5)));
+                c.afY = Math.max(0.05, Math.min(0.95, _af.optDouble("y", 0.5)));
+                c.afRadius = Math.max(0.0, _af.optDouble("radius", "square".equals(c.afShape) ? 0.0 : 24.0));
+                c.afBorderW = Math.max(0.0, _af.optDouble("borderWidth", 0.0));
+                c.afBorderColor = _af.optString("borderColor", "#ffffff");
+                if ("circle".equals(c.afShape)) c.isCircle = true;
+            }
             out.add(c);
         }
         return out;
