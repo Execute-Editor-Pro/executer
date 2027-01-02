@@ -366,6 +366,28 @@
               <span style="font-size:10px;color:#94a3b8;">Default OFF — prompt me tabhi add hoga jab checkbox ON karoge.</span>
             </div>
           </div>
+          <div class="form-field full" id="directorStyleWrap">
+            <label>Director Style Pack (Anti-Khichdi Lock — 1 Video = 1 Style)</label>
+            <select class="form-sel" id="directorStyleSel">
+              <option value="auto" selected>Auto (Best Fit — AI Locks 1 Style)</option>
+              <option value="dark_creator">Dark Creator Power-Text (3D Glow, Card Fan, Mood Wash)</option>
+              <option value="editorial_light">Editorial Light / Wall-Matched Minimal</option>
+              <option value="warm_amber">Warm Amber Kinetic (Audio-Rhythm / Tech)</option>
+              <option value="vox_collage">Vox 2D Editorial Collage (Grid Paper / Proof)</option>
+              <option value="apple_glass">Apple Keynote Liquid Glass (Clean / SaaS)</option>
+              <option value="swiss_explainer">Swiss Grid / Explainer (Data / Steps / Checklist)</option>
+              <option value="listicle_quote">Listicle / Quote Spotlight (Rank Cards, Typewriter, Avatar Arc)</option>
+              <option value="studio_ui_red">Minimal White Studio UI (Node Hub, Stopwatch, Pill Toggle, Phone)</option>
+            </select>
+          </div>
+          <div class="form-field full" id="directorChromaWrap">
+            <label>A-Roll Subject / Chroma Mode (Behind-Subject Layer vs Frame Shrink)</label>
+            <select class="form-sel" id="directorChromaSel">
+              <option value="auto" selected>Auto (Follow Live Chroma Key Toggle)</option>
+              <option value="on">Chroma ON — Cutout Subject (No Box; Text/BG Behind Speaker)</option>
+              <option value="off">Chroma OFF — Frame Shrink (Rounded / Square / Circle Card)</option>
+            </select>
+          </div>
           <div class="form-field">
             <label>Styles to Generate</label>
             <select class="form-sel" id="promptStyleCountSel">
