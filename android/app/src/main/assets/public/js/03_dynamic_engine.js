@@ -1524,7 +1524,702 @@
           ctx.restore();
         }
 
-        function _drawCheckGrid(ctx, x, y, lw, lh, p, L, pal) {
+        function _drawDoodleBoil(ctx, cx, cy, lw, lh, p, t, L, pal) {
+  const col = L.color || (pal && pal.accent) || "#ef4444";
+  const w0 = Math.max(40, lw || 220);
+  const h0 = Math.max(30, lh || 100);
+  const x0 = cx - w0 / 2;
+  const y0 = cy - h0 / 2;
+  const step = Math.floor((Number(t) || 0) * 9); // 9 fps hand-drawn boil
+  const jit = (idx) => Math.sin(step * 12.9898 + idx * 78.233) * (Number(L.amp) || 2.8);
+  const ease = Math.max(0, Math.min(1, p * 2.2));
+  ctx.save();
+  ctx.globalAlpha = ease;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = Math.max(2, Number(L.strokeWidth) || 3.5);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const segs = 12;
+  ctx.beginPath();
+  for (let i = 0; i <= segs; i++) {
+    const f = i / segs;
+    const px = x0 + w0 * f + jit(i);
+    const py = y0 + jit(i + 30);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  for (let i = 1; i <= segs; i++) {
+    const f = i / segs;
+    ctx.lineTo(x0 + w0 + jit(i + 60), y0 + h0 * f + jit(i + 90));
+  }
+  for (let i = 1; i <= segs; i++) {
+    const f = 1 - i / segs;
+    ctx.lineTo(x0 + w0 * f + jit(i + 120), y0 + h0 + jit(i + 150));
+  }
+  for (let i = 1; i <= segs; i++) {
+    const f = 1 - i / segs;
+    ctx.lineTo(x0 + jit(i + 180), y0 + h0 * f + jit(i + 210));
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawCoverStory(ctx, cx, cy, lw, lh, p, L, pal) {
+  const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, p * 2.4)), 3);
+  const mast = String(L.title ?? L.text ?? "FEATURE").toUpperCase().trim();
+  const issue = String(L.issue ?? L.kicker ?? "ISSUE 01").toUpperCase().trim();
+  const sub = String(L.subtitle ?? "").trim();
+  const col = L.color || "#f8fafc";
+  const accent = L.accent || (pal && pal.accent) || "#ef4444";
+  const bw = Math.min(lw || 360, 640);
+  const bh = Math.min(lh || 200, 480);
+
+  ctx.save();
+  ctx.globalAlpha = ease;
+  // Thin editorial magazine border frame
+  ctx.strokeStyle = L.borderColor || "rgba(255,255,255,0.42)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+
+  // Issue badge top-left
+  ctx.fillStyle = accent;
+  ctx.font = `800 ${Math.max(10, Math.round(bw * 0.032))}px Inter, sans-serif`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(issue, cx - bw / 2 + 14, cy - bh / 2 + 12);
+
+  // Giant masthead title
+  let fs = Math.round(bw * 0.21);
+  ctx.font = `900 ${fs}px Georgia, "Playfair Display", serif`;
+  const maxW = bw * 0.90;
+  const tw = ctx.measureText(mast).width;
+  if (tw > maxW && tw > 0) {
+    fs = Math.max(24, Math.floor(fs * (maxW / tw)));
+    ctx.font = `900 ${fs}px Georgia, "Playfair Display", serif`;
+  }
+  ctx.fillStyle = col;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(mast, cx, cy - bh * 0.14 + (1 - ease) * 14);
+
+  if (sub) {
+    ctx.fillStyle = "rgba(248,250,252,0.85)";
+    ctx.font = `600 ${Math.max(11, Math.round(bw * 0.042))}px Inter, sans-serif`;
+    ctx.fillText(sub, cx, cy - bh * 0.14 + fs * 0.68);
+  }
+  ctx.restore();
+}
+
+function _drawGlassType(ctx, cx, cy, lw, lh, p, L, pal, refMin) {
+  const txt = String(L.text ?? L.title ?? L.label ?? "GLASS").trim();
+  if (!txt) return;
+  const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, p * 2.5)), 3);
+  let fs = Math.round(Math.min(refMin * (Number(L.sizePct) || 0.15), (lw || refMin * 0.85) * 0.34));
+  fs = Math.max(24, Math.min(168, fs));
+  ctx.save();
+  ctx.translate(cx, cy + (1 - ease) * 12);
+  ctx.globalAlpha = ease;
+  ctx.font = `800 ${fs}px Inter, Poppins, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const maxW = (lw || refMin * 0.90) * 0.94;
+  const m = ctx.measureText(txt).width;
+  if (m > maxW && m > 0) {
+    fs = Math.max(20, Math.floor(fs * (maxW / m)));
+    ctx.font = `800 ${fs}px Inter, Poppins, sans-serif`;
+  }
+  // Frosted gradient fill + moving sheen
+  const sx = -maxW * 0.6 + (p * maxW * 1.2);
+  const g = ctx.createLinearGradient(sx - 60, -fs / 2, sx + 60, fs / 2);
+  g.addColorStop(0, "rgba(255,255,255,0.22)");
+  g.addColorStop(0.5, "rgba(255,255,255,0.72)");
+  g.addColorStop(1, "rgba(255,255,255,0.18)");
+  ctx.fillStyle = g;
+  ctx.shadowColor = "rgba(255,255,255,0.22)";
+  ctx.shadowBlur = 14;
+  ctx.fillText(txt, 0, 0);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(255,255,255,0.68)";
+  ctx.lineWidth = Math.max(1.5, fs * 0.025);
+  ctx.strokeText(txt, 0, 0);
+  ctx.restore();
+}
+
+function _drawNodeHub(ctx, cx, cy, lw, lh, p, L, pal) {
+  const accent = L.accent || L.color || "#b91c1c";
+  const hubLabel = String(L.label ?? L.title ?? "CORE").trim();
+  const items = Array.isArray(L.items) && L.items.length ? L.items : [{ label: "Script" }, { label: "Edit" }, { label: "Clips" }];
+  const n = Math.max(2, Math.min(4, items.length));
+  const rHub = Math.max(26, Math.min(lw || 320, lh || 240) * 0.19);
+  const rNode = Math.max(20, rHub * 0.68);
+  const dist = Math.min((lw || 340) * 0.36, (lh || 260) * 0.38);
+  const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, p * 2.2)), 3);
+
+  ctx.save();
+  // Dotted connectors first
+  for (let i = 0; i < n; i++) {
+    const sp = Math.max(0, Math.min(1, (p - 0.15 - i * 0.10) / 0.42));
+    if (sp <= 0.01) continue;
+    const ang = -Math.PI * 0.68 + (n === 1 ? 0 : (i / (n - 1)) * (Math.PI * 1.36));
+    const nx = cx + Math.cos(ang) * dist * sp;
+    const ny = cy + Math.sin(ang) * dist * sp;
+    ctx.strokeStyle = "rgba(15,23,42,0.55)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(nx, ny);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Satellite node
+    ctx.save();
+    ctx.translate(nx, ny);
+    ctx.scale(sp, sp);
+    ctx.fillStyle = items[i].color || (i === 0 ? accent : "#18181b");
+    ctx.shadowColor = "rgba(0,0,0,0.28)";
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(0, 0, rNode, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,0.65)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `700 ${Math.max(10, Math.round(rNode * 0.36))}px Inter, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(items[i].label || "").slice(0, 8), 0, 0);
+    ctx.restore();
+  }
+
+  // Central Hub
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(0.6 + 0.4 * ease, 0.6 + 0.4 * ease);
+  ctx.globalAlpha = ease;
+  const g = ctx.createRadialGradient(-rHub * 0.2, -rHub * 0.2, rHub * 0.1, 0, 0, rHub);
+  g.addColorStop(0, "#ef4444");
+  g.addColorStop(1, accent);
+  ctx.fillStyle = g;
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 22;
+  ctx.beginPath();
+  ctx.arc(0, 0, rHub, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(255,255,255,0.72)";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 ${Math.max(11, Math.round(rHub * 0.34))}px Inter, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(hubLabel.slice(0, 8), 0, 0);
+  ctx.restore();
+  ctx.restore();
+}
+
+function _drawStopwatchDial(ctx, cx, cy, lw, lh, p, L, pal) {
+  const accent = L.accent || L.color || "#b91c1c";
+  const fromVal = Number(L.fromVal != null ? L.fromVal : 0);
+  const toVal = Number(L.toVal != null ? L.toVal : 9);
+  const unit = String(L.unit ?? "hours").trim();
+  const r = Math.max(46, Math.min(lw || 220, lh || 220) * 0.42);
+  const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
+  const curVal = fromVal + (toVal - fromVal) * ease;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.globalAlpha = Math.max(0, Math.min(1, p * 3.0));
+  // Top crown button
+  ctx.fillStyle = "#cbd5e1";
+  ctx.fillRect(-r * 0.16, -r * 1.18, r * 0.32, r * 0.18);
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(-r * 0.24, -r * 1.24, r * 0.48, r * 0.09);
+
+  // Outer bezel + crisp white dial
+  ctx.shadowColor = "rgba(0,0,0,0.28)";
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = "#e2e8f0";
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.06, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#f8fafc";
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Red sweep arc
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = Math.max(5, r * 0.09);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.80, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ease * 0.78);
+  ctx.stroke();
+
+  // Tick marks
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.strokeStyle = i % 3 === 0 ? "#0f172a" : "#94a3b8";
+    ctx.lineWidth = i % 3 === 0 ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86);
+    ctx.lineTo(Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93);
+    ctx.stroke();
+  }
+
+  // Center numeric readout
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `900 ${Math.round(r * 0.56)}px Inter, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(Math.round(curVal)), 0, -r * 0.06);
+  if (unit) {
+    ctx.fillStyle = "#475569";
+    ctx.font = `700 ${Math.max(10, Math.round(r * 0.19))}px Inter, sans-serif`;
+    ctx.fillText(unit, 0, r * 0.34);
+  }
+  ctx.restore();
+}
+
+function _drawPillToggle(ctx, cx, cy, lw, lh, p, L, pal) {
+  const accent = L.accent || L.color || "#b91c1c";
+  const tabs = Array.isArray(L.items) && L.items.length ? L.items.map((x) => typeof x === "string" ? x : (x.label || "")) : ["Reel", "YouTube", "Podcast", "Film"];
+  const n = Math.max(2, Math.min(5, tabs.length));
+  const barW = Math.max(180, Math.min(lw || 360, 560));
+  const barH = Math.max(44, Math.min(lh || 60, 74));
+  const pad = 6;
+  const tabW = (barW - pad * 2) / n;
+  const activeIdx = L.active != null ? Math.max(0, Math.min(n - 1, Number(L.active))) : Math.min(n - 1, Math.floor(p * n));
+
+  ctx.save();
+  ctx.fillStyle = "#141417";
+  ctx.shadowColor = "rgba(0,0,0,0.32)";
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.roundRect(cx - barW / 2, cy - barH / 2, barW, barH, barH * 0.28);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Sliding active pill
+  const px = cx - barW / 2 + pad + activeIdx * tabW;
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.roundRect(px, cy - barH / 2 + pad, tabW, barH - pad * 2, (barH - pad * 2) * 0.26);
+  ctx.fill();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${Math.max(11, Math.round(barH * 0.26))}px Inter, sans-serif`;
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = i === activeIdx ? "#ffffff" : "rgba(226,232,240,0.72)";
+    ctx.fillText(String(tabs[i]).slice(0, 10), cx - barW / 2 + pad + i * tabW + tabW / 2, cy + 1);
+  }
+  ctx.restore();
+}
+
+function _drawPhoneFrame(ctx, cx, cy, lw, lh, p, L, pal, assetsApi) {
+  const accent = L.accent || L.color || "#b91c1c";
+  const ph = Math.max(140, Math.min(lh || 320, (lw || 200) * 1.95));
+  const pw = ph * 0.50;
+  const rad = Math.max(14, pw * 0.14);
+  const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, p * 2.5)), 3);
+  const tilt = (Number(L.rot) || 0) * Math.PI / 180;
+
+  ctx.save();
+  ctx.translate(cx, cy + (1 - ease) * 28);
+  ctx.rotate(tilt);
+  ctx.globalAlpha = ease;
+
+  // Red glossy body
+  ctx.shadowColor = "rgba(0,0,0,0.34)";
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.roundRect(-pw / 2, -ph / 2, pw, ph, rad);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Inner screen
+  const pad = Math.max(5, pw * 0.04);
+  const sx = -pw / 2 + pad, sy = -ph / 2 + pad, sw = pw - pad * 2, sh = ph - pad * 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(sx, sy, sw, sh, Math.max(10, rad - 4));
+  ctx.clip();
+  ctx.fillStyle = "#18181b";
+  ctx.fillRect(sx, sy, sw, sh);
+
+  const img = (L.brollIndex != null && assetsApi && typeof assetsApi.get === "function") ? assetsApi.get(L.brollIndex) : null;
+  if (img) {
+    const iw = img.naturalWidth || img.width || sw;
+    const ih = img.naturalHeight || img.height || sh;
+    const sc = Math.max(sw / iw, sh / ih);
+    ctx.drawImage(img, -iw * sc / 2, -ih * sc / 2, iw * sc, ih * sc);
+  } else {
+    ctx.fillStyle = accent;
+    ctx.fillRect(sx, sy, sw, sh);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `900 ${Math.round(sw * 0.56)}px Inter, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(L.symbol || "?").slice(0, 3), 0, -sh * 0.04);
+    if (L.label) {
+      ctx.font = `700 ${Math.max(11, Math.round(sw * 0.12))}px Inter, sans-serif`;
+      ctx.fillText(String(L.label).slice(0, 14), 0, sh * 0.24);
+    }
+  }
+  ctx.restore();
+
+  // Dynamic Island pill
+  ctx.fillStyle = "#09090b";
+  ctx.beginPath();
+  ctx.roundRect(-pw * 0.16, -ph / 2 + pad + 5, pw * 0.32, Math.max(6, pw * 0.065), 99);
+  ctx.fill();
+  ctx.restore();
+}
+
+function _drawAvatarArc(ctx, cx, cy, lw, lh, p, L, pal, assetsApi) {
+  const items = Array.isArray(L.items) && L.items.length ? L.items : (Array.isArray(L.brollIndices) ? L.brollIndices.map((bi) => ({ brollIndex: bi })) : [{}, {}, {}, {}, {}, {}, {}, {}]);
+  const count = Math.max(2, Math.min(8, items.length));
+  const rx = (lw || 360) * 0.42;
+  const ry = (lh || 260) * 0.44;
+  const r = Math.max(18, Math.min(rx, ry) * (Number(L.avatarScale) || 0.24));
+  const borderCol = L.borderColor || "#f8fafc";
+  ctx.save();
+  for (let i = 0; i < count; i++) {
+    const it = items[i] || {};
+    const stagger = Math.max(0, Math.min(1, (p - i * 0.08) / 0.35));
+    if (stagger <= 0.001) continue;
+    const ease = 1 + 2.2 * Math.pow(stagger - 1, 3) + 1.2 * Math.pow(stagger - 1, 2); // subtle pop
+    const ang = Math.PI * 1.08 - (i / Math.max(1, count - 1)) * (Math.PI * 1.16);
+    const ax = cx + Math.cos(ang) * rx;
+    const ay = cy - Math.sin(ang) * ry;
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.scale(Math.max(0, ease), Math.max(0, ease));
+    ctx.globalAlpha = Math.max(0, Math.min(1, stagger * 1.4));
+    ctx.fillStyle = "rgba(18,18,22,0.92)";
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 3, 0, Math.PI * 2);
+    ctx.fillStyle = borderCol;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#1f2937";
+    ctx.fill();
+    const img = (it.brollIndex != null && assetsApi && typeof assetsApi.get === "function") ? assetsApi.get(it.brollIndex) : null;
+    if (img) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.clip();
+      const iw = img.naturalWidth || img.width || r * 2;
+      const ih = img.naturalHeight || img.height || r * 2;
+      const sc = Math.max((r * 2) / iw, (r * 2) / ih);
+      ctx.drawImage(img, -iw * sc / 2, -ih * sc / 2, iw * sc, ih * sc);
+      ctx.restore();
+    } else if (it.label) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = `700 ${Math.max(10, Math.round(r * 0.62))}px Inter, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(it.label).slice(0, 2).toUpperCase(), 0, 1);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function _drawQuoteCard(ctx, cx, cy, lw, lh, p, L, pal, assetsApi) {
+  const accent = L.accent || L.color || "#facc15";
+  const rank = L.rank != null ? String(L.rank) : "1";
+  const name = String(L.name ?? L.title ?? "").trim();
+  const quote = String(L.quote ?? L.text ?? "").trim();
+  const cardW = Math.min((lw || 360) * 0.78, (lh || 560) * 0.62);
+  const imgH = cardW * (Number(L.imgAspect) || 0.86);
+  const topY = cy - (lh || 560) * 0.42;
+  const imgX = cx - cardW / 2;
+  const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, p * 3.2)), 3);
+
+  ctx.save();
+  // Portrait Card
+  ctx.save();
+  ctx.globalAlpha = ease;
+  const rad = Math.max(12, cardW * 0.06);
+  ctx.translate(cx, topY + imgH / 2 + (1 - ease) * 20);
+  ctx.scale(0.94 + 0.06 * ease, 0.94 + 0.06 * ease);
+  ctx.translate(-cx, -(topY + imgH / 2));
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = "#18181b";
+  ctx.beginPath();
+  ctx.roundRect(imgX, topY, cardW, imgH, rad);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  const img = (L.brollIndex != null && assetsApi && typeof assetsApi.get === "function") ? assetsApi.get(L.brollIndex) : null;
+  if (img) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(imgX + 2, topY + 2, cardW - 4, imgH - 4, Math.max(8, rad - 2));
+    ctx.clip();
+    const iw = img.naturalWidth || img.width || cardW;
+    const ih = img.naturalHeight || img.height || imgH;
+    const sc = Math.max((cardW - 4) / iw, (imgH - 4) / ih);
+    ctx.drawImage(img, cx - (iw * sc) / 2, topY + 2 + (imgH - 4 - ih * sc) * 0.25, iw * sc, ih * sc);
+    ctx.restore();
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.62)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(imgX, topY, cardW, imgH, rad);
+  ctx.stroke();
+
+  // Rank Badge (top-left corner)
+  const br = Math.max(16, cardW * 0.095);
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(imgX + br * 0.2, topY + br * 0.25, br, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#111827";
+  ctx.font = `900 ${Math.round(br * 1.05)}px Inter, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(rank, imgX + br * 0.2, topY + br * 0.28);
+  ctx.restore();
+
+  // Name / Title
+  let curY = topY + imgH + Math.max(22, cardW * 0.11);
+  if (name) {
+    ctx.fillStyle = accent;
+    ctx.font = `800 ${Math.max(16, Math.round(cardW * 0.085))}px Inter, Poppins, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.globalAlpha = ease;
+    ctx.fillText(name, cx, curY);
+    curY += Math.max(28, cardW * 0.13);
+  }
+
+  // Typewriter Quote with colored opening quote + blinking cursor
+  if (quote) {
+    const typeP = Math.max(0, Math.min(1, (p - 0.14) / 0.78));
+    const full = quote;
+    const shownCount = Math.floor(full.length * typeP);
+    const shown = full.slice(0, shownCount);
+    const fs = Math.max(15, Math.round(cardW * 0.082));
+    const lineH = fs * 1.38;
+    const maxW = Math.min((lw || 360) * 0.88, cardW * 1.18);
+    const startX = cx - maxW / 2;
+    ctx.font = `600 ${fs}px Georgia, "Playfair Display", serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.globalAlpha = 1;
+
+    // Wrap lines
+    const words = ("\u201c" + shown).split(" ");
+    const lines = [];
+    let line = "";
+    for (let wi = 0; wi < words.length; wi++) {
+      const test = line ? (line + " " + words[wi]) : words[wi];
+      if (ctx.measureText(test).width > maxW && line) {
+        lines.push(line);
+        line = words[wi];
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+
+    lines.forEach((ln, li) => {
+      const ly = curY + li * lineH;
+      if (li === 0 && ln.startsWith("\u201c")) {
+        ctx.fillStyle = accent;
+        ctx.fillText("\u201c", startX, ly);
+        const qw = ctx.measureText("\u201c").width;
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(ln.slice(1), startX + qw, ly);
+      } else {
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(ln, startX, ly);
+      }
+      // Closing cursor / quote on last line
+      if (li === lines.length - 1) {
+        const lwLine = ctx.measureText(ln).width;
+        if (typeP < 0.995) {
+          const blink = Math.floor(p * 18) % 2 === 0;
+          if (blink) {
+            ctx.fillStyle = accent;
+            ctx.fillRect(startX + lwLine + 3, ly + 2, 3, fs * 0.96);
+          }
+        } else {
+          ctx.fillStyle = accent;
+          ctx.fillText("\u201d", startX + lwLine, ly);
+        }
+      }
+    });
+  }
+  ctx.restore();
+}
+
+function _drawCtaTrail(ctx, cx, cy, lw, lh, p, L, pal) {
+  const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, p * 2.0)), 3);
+  const topTxt = String(L.topText ?? "Share this with").trim();
+  const heroTxt = String(L.text ?? L.heroText ?? "your people").trim();
+  const col = L.color || (pal && pal.accent) || "#d6c3a5";
+  ctx.save();
+  ctx.globalAlpha = ease;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const fsTop = Math.max(14, Math.round((lw || 320) * 0.068));
+  const fsHero = Math.max(24, Math.round((lw || 320) * 0.145));
+  ctx.fillStyle = "rgba(226,232,240,0.72)";
+  ctx.font = `500 ${fsTop}px Georgia, "Playfair Display", serif`;
+  ctx.fillText(topTxt, cx, cy - fsHero * 0.72);
+  ctx.fillStyle = col;
+  ctx.font = `700 ${fsHero}px Georgia, "Playfair Display", serif`;
+  ctx.fillText(heroTxt, cx, cy);
+
+  // Dashed trail + minimal paper plane
+  const trailY = cy + fsHero * 0.72;
+  const x0 = cx - (lw || 280) * 0.34;
+  const x1 = cx + (lw || 280) * 0.28;
+  const drawX = x0 + (x1 - x0) * Math.min(1, p * 1.35);
+  ctx.strokeStyle = "rgba(248,250,252,0.55)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(x0, trailY + 12);
+  ctx.quadraticCurveTo(cx - 20, trailY - 8, drawX, trailY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Tiny plane triangle at tip
+  ctx.fillStyle = "#f8fafc";
+  ctx.beginPath();
+  ctx.moveTo(drawX + 10, trailY - 2);
+  ctx.lineTo(drawX - 8, trailY - 7);
+  ctx.lineTo(drawX - 4, trailY + 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function _drawGlow3dText(ctx, cx, cy, lw, lh, p, L, pal, refMin) {
+  const txt = String(L.text ?? L.title ?? L.label ?? "EDIT").trim();
+  if (!txt) return;
+  const col = L.color || (pal && pal.accent) || "#facc15";
+  const depth = Math.max(2, Math.min(12, Math.round(Number(L.depth) || 6)));
+  const ease = 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
+  const scale = 0.86 + 0.14 * ease;
+  const fontFam = L.font || "Montserrat, Poppins, Impact, sans-serif";
+  let fs = Math.round(Math.min(refMin * (Number(L.sizePct) || 0.16), (lw || refMin * 0.85) * 0.34));
+  fs = Math.max(22, Math.min(180, fs));
+  ctx.save();
+  ctx.translate(cx, cy + (1 - ease) * refMin * 0.04);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = Math.max(0, Math.min(1, ease * 1.15));
+  ctx.font = `900 ${fs}px ${fontFam}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  // Auto-fit width
+  const maxW = (lw || refMin * 0.90) * 0.96;
+  const m = ctx.measureText(txt).width;
+  if (m > maxW && m > 0) {
+    fs = Math.max(18, Math.floor(fs * (maxW / m)));
+    ctx.font = `900 ${fs}px ${fontFam}`;
+  }
+  // 3D Extrusion depth
+  ctx.fillStyle = "rgba(0,0,0,0.68)";
+  for (let d = depth; d >= 1; d--) {
+    ctx.fillText(txt, d * 1.1, d * 1.25);
+  }
+  // Radial Outer Glow + Main Face
+  ctx.shadowColor = col;
+  ctx.shadowBlur = Math.round(fs * 0.48);
+  ctx.fillStyle = col;
+  ctx.fillText(txt, 0, 0);
+  // Crisp highlight pass
+  ctx.shadowBlur = Math.round(fs * 0.14);
+  ctx.fillStyle = L.innerColor || col;
+  ctx.fillText(txt, 0, 0);
+  ctx.restore();
+}
+
+function _drawCardFan(ctx, cx, cy, lw, lh, p, L, pal, assetsApi) {
+  const items = Array.isArray(L.items) && L.items.length ? L.items : (Array.isArray(L.brollIndices) ? L.brollIndices.map((bi) => ({ brollIndex: bi })) : [{}, {}, {}, {}, {}]);
+  const count = Math.max(3, Math.min(5, items.length));
+  const rim = L.color || (pal && pal.accent) || "#ef4444";
+  const cw = Math.max(46, Math.min((lw || 320) * 0.28, (lh || 180) * 0.68));
+  const ch = cw * (Number(L.cardAspect) || 1.38);
+  const spread = Math.min((lw || 340) * 0.34, cw * (count - 1) * 0.56);
+  ctx.save();
+  for (let i = 0; i < count; i++) {
+    const it = items[i] || {};
+    const stagger = Math.max(0, Math.min(1, (p - i * 0.10) / 0.45));
+    if (stagger <= 0.001) continue;
+    const ease = 1 - Math.pow(1 - stagger, 3);
+    const norm = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+    const ang = norm * ((Number(L.fanDeg) || 15) * Math.PI / 180);
+    const ox = cx + norm * spread * ease;
+    const oy = cy + Math.abs(norm) * ch * 0.12 + (1 - ease) * ch * 0.32;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(ang * ease);
+    ctx.globalAlpha = ease;
+    ctx.shadowColor = rim;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "rgba(18,18,24,0.92)";
+    ctx.strokeStyle = it.color || rim;
+    ctx.lineWidth = Math.max(2, cw * 0.032);
+    const r = Math.max(6, cw * 0.10);
+    ctx.beginPath();
+    ctx.roundRect(-cw / 2, -ch / 2, cw, ch, r);
+    ctx.fill();
+    const img = (it.brollIndex != null && assetsApi && typeof assetsApi.get === "function") ? assetsApi.get(it.brollIndex) : null;
+    if (img) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-cw / 2 + 2, -ch / 2 + 2, cw - 4, ch - 4, Math.max(4, r - 2));
+      ctx.clip();
+      const iw = img.naturalWidth || img.width || cw;
+      const ih = img.naturalHeight || img.height || ch;
+      const sc = Math.max((cw - 4) / iw, (ch - 4) / ih);
+      ctx.drawImage(img, -iw * sc / 2, -ih * sc / 2, iw * sc, ih * sc);
+      ctx.restore();
+    } else if (it.label) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = `700 ${Math.max(10, Math.round(cw * 0.14))}px Inter, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(it.label).slice(0, 14), 0, 0);
+    }
+    ctx.beginPath();
+    ctx.roundRect(-cw / 2, -ch / 2, cw, ch, r);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function _drawMoodWash(ctx, w, h, p, L, pal) {
+  const col = L.color || (pal && pal.accent) || "#dc2626";
+  const alpha = Math.max(0.08, Math.min(0.85, Number(L.alpha != null ? L.alpha : 0.42))) * Math.max(0, Math.min(1, p * 1.4));
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const g = ctx.createRadialGradient(w * 0.5, h * 0.48, Math.min(w, h) * 0.12, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+  g.addColorStop(0, "rgba(0,0,0,0)");
+  g.addColorStop(0.65, col);
+  g.addColorStop(1, "rgba(0,0,0,0.92)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+function _drawCheckGrid(ctx, x, y, lw, lh, p, L, pal) {
           const wp = _resolveWallPal(L, pal);
           const items = Array.isArray(L.items) && L.items.length ? L.items : [
             { label: "Pan", sub: "jagah" }, { label: "Tilt", sub: "height" },
@@ -2056,6 +2751,19 @@
               else if (type === "lightsweeplogo") _drawLightSweepLogo(ctx, x, y, lw, lh, p, L, pal, Math.min(w, h));
               else if (type === "dotstepper") _drawDotStepper(ctx, x, y, lw, lh, p, L, pal);
               else if (type === "checkgrid") _drawCheckGrid(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "glow3dtext") _drawGlow3dText(ctx, x, y, lw, lh, p, L, pal, Math.min(w, h));
+              else if (type === "cardfan") _drawCardFan(ctx, x, y, lw, lh, p, L, pal, _assetsApi);
+              else if (type === "moodwash") _drawMoodWash(ctx, w, h, p, L, pal);
+              else if (type === "avatararc") _drawAvatarArc(ctx, x, y, lw, lh, p, L, pal, _assetsApi);
+              else if (type === "quotecard") _drawQuoteCard(ctx, x, y, lw, lh, p, L, pal, _assetsApi);
+              else if (type === "ctatrail") _drawCtaTrail(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "nodehub") _drawNodeHub(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "stopwatchdial") _drawStopwatchDial(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "pilltoggle") _drawPillToggle(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "phoneframe") _drawPhoneFrame(ctx, x, y, lw, lh, p, L, pal, _assetsApi);
+              else if (type === "doodleboil") _drawDoodleBoil(ctx, x, y, lw, lh, p, t, L, pal);
+              else if (type === "coverstory") _drawCoverStory(ctx, x, y, lw, lh, p, L, pal);
+              else if (type === "glasstype") _drawGlassType(ctx, x, y, lw, lh, p, L, pal, Math.min(w, h));
               else if (type === "card" || type === "glass") {
                 const isAct = L.active === true || (Number.isFinite(L.activeAt) && t >= L.activeAt && (L.activeEnd == null || t <= L.activeEnd));
                 glass(ctx, x - lw * 0.5, y - lh * 0.5, lw, lh, t, Object.assign({}, L, { progress: p, active: isAct }), pal);
@@ -2478,6 +3186,7 @@
             opacity: g.opacity != null ? Math.max(0, Math.min(1, Number(g.opacity))) : 1,
             allowDuplicate: Boolean(g.allowDuplicate),
             assets: Array.isArray(g.assets) ? g.assets : [],
+            arollFrame: (g.arollFrame && typeof g.arollFrame === "object") ? Object.assign({}, g.arollFrame) : null,
             params: (() => {
               const _meta = new Set(["id", "sceneId", "name", "technique", "layer", "zIndex", "start", "end", "isFullScreen", "x", "y", "anchorX", "anchorY", "scale", "opacity", "allowDuplicate", "assets", "params", "customCanvasJs", "layers", "anchorWord", "endAnchorWord", "synthId", "transition", "_origFraming", "assetAdjust"]);
               const _merged = {};
@@ -2623,6 +3332,27 @@
           ctx.fillStyle = eff.accent || "#38bdf8";
           ctx.fillText(txt, w * 0.5, h * 0.5, w * 0.84);
           ctx.restore();
+        }
+
+        function hasBgLayerAt(globalT) {
+          if (!dyn.gfxList.length) return false;
+          return dyn.gfxList.some((it) => it && globalT >= it.start && globalT <= it.end && getLayerBucket(it) === "bg");
+        }
+
+        function getActiveArollFrameAt(globalT) {
+          if (!dyn.gfxList.length) return null;
+          let best = null;
+          for (const it of dyn.gfxList) {
+            if (!it || globalT < it.start || globalT > it.end) continue;
+            const af = (it.arollFrame && typeof it.arollFrame === "object")
+              ? it.arollFrame
+              : (it.params && it.params.arollFrame && typeof it.params.arollFrame === "object" ? it.params.arollFrame : null);
+            if (!af) continue;
+            if (!best || Number(it.start || 0) >= Number(best.start || 0)) {
+              best = { start: Number(it.start || 0), end: Number(it.end || 0), arollFrame: af };
+            }
+          }
+          return best;
         }
 
         function renderAt(ctx, vx, vy, vw, vh, globalT, bucketFilter) {
@@ -3730,6 +4460,8 @@
           state: dyn,
           ingestGfx,
           renderAt,
+          hasBgLayerAt,
+          getActiveArollFrameAt,
           saveState: saveDynState,
           loadState: loadDynState,
           syncInspectorFields: () => { syncInspectorFields(); _renderLayerEditorUI(); },

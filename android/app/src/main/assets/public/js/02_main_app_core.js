@@ -442,7 +442,55 @@
           if (window.ExecutorSfxLib && typeof window.ExecutorSfxLib.buildPromptBlock === "function") {
             _sfxLibBlock = window.ExecutorSfxLib.buildPromptBlock();
           }
-          return String(basePrompt || "") + _editorRefBlock + _sfxLibBlock + _whisperBlock + `
+          let _dirStyleKey = "auto";
+          try {
+            const _dsEl = document.getElementById("directorStyleSel");
+            if (_dsEl && _dsEl.value) {
+              _dirStyleKey = _dsEl.value;
+              localStorage.setItem("exec_director_style_v1", _dirStyleKey);
+            } else {
+              _dirStyleKey = localStorage.getItem("exec_director_style_v1") || "auto";
+            }
+          } catch {}
+          const _STYLE_PACK_MAP = {
+            dark_creator: "Dark Creator Power-Text — Use ONLY: glow3dtext, cardfan, moodwash, tallherotext, ctamorph, sketcharc, lightsweep, lightsweeplogo (+ Universal Helpers). Mood: deep black + gold/cyan/crimson glow, punchy risers & sub-drops.",
+            editorial_light: "Editorial Light / Wall-Matched Minimal — Use ONLY: glowreveal, arctext, ovaldraw, searchbar, commentbar, commentbubbles, orbitring, donutcounter, coverstory (+ Universal Helpers). Mood: matchWall: true auto room wall color, soft organic whooshes & gentle taps.",
+            warm_amber: "Warm Amber Kinetic — Use ONLY: waveform, ecg, steptrack, pausebars, minitimeline, clipswap, focusbrackets, hexbadge, pillgrid, spotcone, focuscardgrid (+ Universal Helpers). Mood: charcoal + warm amber, crisp UI clicks & tight swipes.",
+            vox_collage: "Vox 2D Editorial Collage — Use ONLY: gridbg, article, highlighter, sketcharc, doodleboil, media (cutouts), callout, connector (+ Universal Helpers). Mood: graph paper + marker yellow/red, paper flips & duck_deep.",
+            apple_glass: "Apple Keynote Liquid Glass — Use ONLY: meshbg, glass/card, kinetic, glasstype, ring/gauge, counter, lightsweep, bokeh (+ Universal Helpers). Mood: gradient mesh + frosted glass, airy swells & glass taps.",
+            swiss_explainer: "Swiss Grid / Explainer — Use ONLY: bars, timeline, counter, ring/gauge, dotstepper, checkgrid, lowerthird, connector, callout (+ Universal Helpers). Mood: flat high-contrast grid + 1 accent, tight step ticks.",
+            listicle_quote: "Listicle / Quote Spotlight — Use ONLY: avatararc, quotecard, ctatrail (+ Universal Helpers). Mood: dark warm ambient + warm gold (#facc15) rank badge & typewriter quote cursor, soft staggered pops & gentle ticks.",
+            studio_ui_red: "Minimal White Studio UI — Use ONLY: nodehub, stopwatchdial, pilltoggle, phoneframe (+ Universal Helpers, optional cardfan/minitimeline/commentbar). Mood: crisp light studio (#f1f5f9) + crimson (#b91c1c) + dark glossy UI widgets, snappy clicks & clean swipes."
+          };
+          const _styleLockBlock = "\n\n### ANTI-KHICHDI STYLE PACK LOCK (1 VIDEO = 1 STYLE — MANDATORY!)\n"
+            + (_STYLE_PACK_MAP[_dirStyleKey]
+              ? ("- **LOCKED PACK:** " + _STYLE_PACK_MAP[_dirStyleKey] + "\n- **DO NOT MIX** signature primitives from other style packs into this video!\n")
+              : "- **MODE: AUTO BEST FIT** — Choose **EXACTLY ONE** of the 6 Style Packs (dark_creator | editorial_light | warm_amber | vox_collage | apple_glass | swiss_explainer | listicle_quote | studio_ui_red) for this entire video, declare it in directorStyle, and do NOT mix primitives from unrelated packs!\n")
+            + "- **Universal Helpers (allowed in ANY style):** bg, kicker, headline, subtitle, badge, lottie, grain, media.\n"
+            + "- **Universal Camera Rule (NOT a separate style):** params.camera.mode (pushIn, pullOut, pan, tilt, truck, handheld) works inside ANY style ONLY when the story gives a reason (Movement = Wajah)!\n";
+          let _dirChromaMode = "auto";
+          try {
+            const _dcEl = document.getElementById("directorChromaSel");
+            if (_dcEl && _dcEl.value) {
+              _dirChromaMode = _dcEl.value;
+              localStorage.setItem("exec_director_chroma_v1", _dirChromaMode);
+            } else {
+              _dirChromaMode = localStorage.getItem("exec_director_chroma_v1") || "auto";
+            }
+          } catch {}
+          const _sbgLive = (window.StudioBgMatte && typeof window.StudioBgMatte.getState === "function") ? window.StudioBgMatte.getState() : { enabled: false, bgMode: "color", bgColor: "#141824" };
+          const _effChromaOn = _dirChromaMode === "on" ? true : (_dirChromaMode === "off" ? false : Boolean(_sbgLive.enabled));
+          const _chromaBlock = "\n\n### DUAL-MODE A-ROLL & CHROMA KEY CONTRACT (MANDATORY!)\n"
+            + (_effChromaOn
+              ? ("- **CHROMA KEY: ON (Cutout Subject Active)** — Background mode: `" + (_sbgLive.bgMode || "color") + "` (`" + (_sbgLive.bgColor || "#141824") + "`). Speaker is cleanly keyed out with NO rectangular box.\n"
+                + "- You **MAY** place hero words (`tallherotext`, `glow3dtext`, `coverstory`), auras (`moodwash`), `gridbg`, or `nodehub` on **`layer: \"bg\"` (`zIndex: 0`) BEHIND the speaker**!\n"
+                + "- For side-by-side beats, use `arollFrame: { \"mode\": \"cutout\", \"scale\": 0.78..1.0, \"x\": 0.25..0.75, \"y\": 0.50 }` — speaker slides smoothly Left/Right with **no border/box**, and B-Roll/cards glide in on the opposite side.\n")
+              : ("- **CHROMA KEY: OFF (Normal Video — Frame Shrink Mode)** — Do **NOT** hide text behind the unkeyed speaker.\n"
+                + "- Instead, to recreate ANY behind-subject / side-by-side style without Chroma Key, shrink A-Roll inside a crisp frame using `arollFrame`: `{ \"mode\": \"card\", \"shape\": \"rounded\" | \"square\" | \"circle\", \"scale\": 0.42..0.82, \"x\": 0.24..0.76, \"y\": 0.48..0.52, \"radius\": 24, \"borderWidth\": 2, \"borderColor\": \"#ffffff\" }`!\n"
+                + "- Pick **`shape`**: **`\"rounded\"`** (modern card/split), **`\"square\"`** (editorial 1:1 box), or **`\"circle\"`** (avatar/bubble spotlight) based on editing need.\n"
+                + "- Put all background canvas graphics and opposite-side B-Roll/cards on **`layer: \"bg\"` (`zIndex: 0`)** behind the shrunk A-Roll frame.\n"))
+            + "- **Dual-Mode Compatibility:** Attach `arollFrame` directly on `arollClips[]` or temporarily inside a `dynamicGfx[]` item (`~0.35s` smooth ease-in/out back to fullscreen).\n";
+          return String(basePrompt || "") + _styleLockBlock + _chromaBlock + _editorRefBlock + _sfxLibBlock + _whisperBlock + `
 
 ### EXECUTOR PRO v2 CREATIVE & TECHNICAL CONTRACT (MANDATORY)
 - **STRICT 3-STEP WORKFLOW (DO NOT SKIP OR MERGE):** **(1) Audio Clock First:** lock exact \`0.1s\` word timestamps (or use Whisper verbatim) before picking any edit. **(2) Visual & \`MGKit\` Storyboard:** map every spoken beat to a distinct visual (B-Roll metaphor OR \`MGKit\` \`layers[]\` animation OR rare hero popup) with zero consecutive duplicate layouts. **(3) Chunked Valid JSON:** output strict schema-compliant JSON in \`200–250\` line chunks (\`chunkIndex\`/\`totalChunks\`), ending non-final chunks with \`nextPartCue\`.
@@ -9627,6 +9675,14 @@ ${styleCnt > 1 ? `{
         musicFadeOutInp.addEventListener("change", () => { state.musicFadeOut = Math.max(0, parseFloat(musicFadeOutInp.value) || 0); });
         musicOffsetInp.addEventListener("change", () => { state.musicOffset = Math.max(0, parseFloat(musicOffsetInp.value) || 0); });
         duckStrengthSel.addEventListener("change", () => { state.duckRatio = parseFloat(duckStrengthSel.value) || 0.28; });
+        try {
+          const _dsInit = document.getElementById("directorStyleSel");
+          if (_dsInit) {
+            const _savedDs = localStorage.getItem("exec_director_style_v1");
+            if (_savedDs) _dsInit.value = _savedDs;
+            _dsInit.addEventListener("change", () => { try { localStorage.setItem("exec_director_style_v1", _dsInit.value || "auto"); } catch {} });
+          }
+        } catch {}
         snapToggleBtn.addEventListener("click", () => {
           state.snapEnabled = !state.snapEnabled;
           snapToggleBtn.classList.toggle("active", state.snapEnabled);
@@ -10682,7 +10738,9 @@ ${styleCnt > 1 ? `{
             window.CinematicFX.renderAt(ctx2d, vx, vy, vw, vh, t);
           }
           if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
-            window.DynamicEngine.renderAt(ctx2d, vx, vy, vw, vh, t, "bg");
+            if (!window._splitUnderlayActive) {
+              window.DynamicEngine.renderAt(ctx2d, vx, vy, vw, vh, t, "bg");
+            }
             window.DynamicEngine.renderAt(ctx2d, vx, vy, vw, vh, t, "anim");
           }
           const activePopups = state.popupCues.filter((x) => {
@@ -11722,6 +11780,51 @@ ${styleCnt > 1 ? `{
           drawBrandAndFinish(ctx2d, 0, 0, w, h, t);
         }
 
+        function ensureUnderlayCanvas() {
+          let uc = document.getElementById("underlayCanvas");
+          if (uc) return uc;
+          if (!mainVideo || !mainVideo.parentElement) return null;
+          uc = document.createElement("canvas");
+          uc.id = "underlayCanvas";
+          uc.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:none;";
+          mainVideo.parentElement.insertBefore(uc, mainVideo.parentElement.firstChild);
+          return uc;
+        }
+        function getActiveArollFrameAt(t) {
+          const activeAr = getActiveArollClipAt(t);
+          let src = (activeAr && activeAr.arollFrame && typeof activeAr.arollFrame === "object")
+            ? { start: Number(activeAr.start || 0), end: Number(activeAr.end || 0), arollFrame: activeAr.arollFrame }
+            : null;
+          if (window.DynamicEngine && typeof window.DynamicEngine.getActiveArollFrameAt === "function") {
+            const dAf = window.DynamicEngine.getActiveArollFrameAt(t);
+            if (dAf) src = dAf;
+          }
+          if (!src || !src.arollFrame) return null;
+          const af = src.arollFrame;
+          const dur = Math.max(0.1, src.end - src.start);
+          const easeD = Math.min(0.35, dur * 0.25);
+          const uIn = easeD > 0.01 ? Math.max(0, Math.min(1, (t - src.start) / easeD)) : 1;
+          const uOut = easeD > 0.01 ? Math.max(0, Math.min(1, (src.end - t) / easeD)) : 1;
+          const u = Math.min(uIn, uOut);
+          const e = u * u * (3 - 2 * u);
+          const sbgOn = Boolean(window.StudioBgMatte && window.StudioBgMatte.getState && window.StudioBgMatte.getState().enabled);
+          const effMode = (af.mode === "cutout" || af.mode === "card") ? af.mode : (sbgOn ? "cutout" : "card");
+          const shape = (af.shape === "circle" || af.shape === "square" || af.shape === "rounded") ? af.shape : "rounded";
+          const targetSc = Math.max(0.25, Math.min(1.5, Number(af.scale) || 1));
+          const targetX = af.x != null ? Math.max(0.05, Math.min(0.95, Number(af.x))) : 0.5;
+          const targetY = af.y != null ? Math.max(0.05, Math.min(0.95, Number(af.y))) : 0.5;
+          return {
+            mode: effMode,
+            shape,
+            scale: 1 + (targetSc - 1) * e,
+            x: 0.5 + (targetX - 0.5) * e,
+            y: 0.5 + (targetY - 0.5) * e,
+            radius: af.radius != null ? Math.max(0, Number(af.radius)) : (shape === "square" ? 0 : 24),
+            borderWidth: effMode === "cutout" ? 0 : (af.borderWidth != null ? Math.max(0, Number(af.borderWidth)) : 2),
+            borderColor: String(af.borderColor || "#ffffff"),
+            e,
+          };
+        }
         function getActiveArollClipAt(t) {
           if (!state.arollClips || !state.arollClips.length) return null;
           return state.arollClips.find((c) => t >= c.start - 0.03 && t <= c.end + 0.03) || null;
@@ -11775,6 +11878,31 @@ ${styleCnt > 1 ? `{
           const cw = overlayCanvas.clientWidth || overlayCanvas.getBoundingClientRect().width;
           const ch = overlayCanvas.clientHeight || overlayCanvas.getBoundingClientRect().height;
           const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          const _hasDynBg = Boolean(window.DynamicEngine && typeof window.DynamicEngine.hasBgLayerAt === "function" && window.DynamicEngine.hasBgLayerAt(t));
+          const _arFrame = getActiveArollFrameAt(t);
+          const _useUnderlay = Boolean(_hasDynBg || (_arFrame && _arFrame.scale < 0.995));
+          window._splitUnderlayActive = _useUnderlay;
+          window._studioBgTransparentForUnderlay = Boolean(_hasDynBg);
+          const _uc = _useUnderlay ? ensureUnderlayCanvas() : document.getElementById("underlayCanvas");
+          if (_uc) {
+            if (_useUnderlay && cw > 2 && ch > 2) {
+              const _utw = Math.max(1, Math.round(cw * dpr));
+              const _uth = Math.max(1, Math.round(ch * dpr));
+              if (_uc.width !== _utw || _uc.height !== _uth) { _uc.width = _utw; _uc.height = _uth; }
+              const _uctx = _uc.getContext("2d");
+              if (_uctx) {
+                _uctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                _uctx.clearRect(0, 0, cw, ch);
+                const _ubox = getRenderedVideoBox(cw, ch);
+                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+                  window.DynamicEngine.renderAt(_uctx, _ubox.x, _ubox.y, _ubox.w, _ubox.h, t, "bg");
+                }
+              }
+              _uc.style.display = "block";
+            } else {
+              _uc.style.display = "none";
+            }
+          }
           const needCanvasAroll = Boolean((mainVideo && mainVideo.readyState >= 2) || hasUnifiedTransPrev || hasArCutTrans || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
           mainVideo.style.transformOrigin = "center center";
           let effArOp = arOp;
@@ -11796,10 +11924,10 @@ ${styleCnt > 1 ? `{
           const hasManualArPosPrev = Boolean(activeAr && activeAr.manualPos);
           const safeArXPrev = (activeAr && typeof activeAr.xPct === "number" && (hasManualArPosPrev || Math.abs(activeAr.xPct - 0.5) > 0.06)) ? activeAr.xPct : 0.5;
           const safeArYPrev = (activeAr && typeof activeAr.yPct === "number" && (hasManualArPosPrev || Math.abs(activeAr.yPct - 0.5) > 0.06)) ? activeAr.yPct : 0.5;
-          const arDx = activeAr ? (safeArXPrev - 0.5) * 100 : 0;
-          const arDy = activeAr ? (safeArYPrev - 0.5) * 100 : 0;
+          const arDx = _arFrame ? (_arFrame.x - 0.5) * 100 : (activeAr ? (safeArXPrev - 0.5) * 100 : 0);
+          const arDy = _arFrame ? (_arFrame.y - 0.5) * 100 : (activeAr ? (safeArYPrev - 0.5) * 100 : 0);
           const xforms = [];
-          const totArDx = arDx + arTrDx, totArDy = arDy + arTrDy, totArSc = camSc * arTrSc;
+          const totArDx = arDx + arTrDx, totArDy = arDy + arTrDy, totArSc = camSc * arTrSc * (_arFrame ? _arFrame.scale : 1);
           if (!prevSplit && (Math.abs(totArDx) > 0.1 || Math.abs(totArDy) > 0.1)) xforms.push(`translate(${totArDx.toFixed(2)}%, ${totArDy.toFixed(2)}%)`);
           if (!prevSplit && Math.abs(totArSc - 1) > 0.001) xforms.push(`scale(${totArSc.toFixed(4)})`);
           if (!prevSplit && arFlip < 0) xforms.push("scaleX(-1)");
@@ -11819,8 +11947,27 @@ ${styleCnt > 1 ? `{
           else if (arMsk === "split-right") mainVideo.style.clipPath = "inset(0 0 0 50%)";
           else if (arMsk === "split-up") mainVideo.style.clipPath = "inset(0 0 50% 0)";
           else if (arMsk === "split-down") mainVideo.style.clipPath = "inset(50% 0 0 0)";
+          else if (_arFrame && _arFrame.mode === "card") {
+            if (_arFrame.shape === "circle") {
+              mainVideo.style.clipPath = `circle(44% at 50% 50%)`;
+            } else if (_arFrame.shape === "square") {
+              const _vw = Math.max(1, cw), _vh = Math.max(1, ch);
+              const _insX = _vw > _vh ? ((1 - _vh / _vw) * 50).toFixed(2) : "0";
+              const _insY = _vh > _vw ? ((1 - _vw / _vh) * 50).toFixed(2) : "0";
+              const _sqR = Math.round(_arFrame.radius) + "px";
+              mainVideo.style.clipPath = `inset(${_insY}% ${_insX}% ${_insY}% ${_insX}% round ${_sqR})`;
+            } else {
+              mainVideo.style.clipPath = `inset(0% round ${Math.round(_arFrame.radius)}px)`;
+            }
+          }
           else if (hasArCrop) mainVideo.style.clipPath = `inset(${arCt}% ${arCr}% ${arCb}% ${arCl}%)`;
           else mainVideo.style.clipPath = "";
+          const _ckCv = document.getElementById("studioBgPreviewCanvas");
+          if (_ckCv) {
+            _ckCv.style.transformOrigin = "center center";
+            _ckCv.style.transform = mainVideo.style.transform;
+            _ckCv.style.clipPath = mainVideo.style.clipPath;
+          }
           const fCssPrev = getColorFilterCss(state.colorGrade, activeAr, true);
           mainVideo.style.filter = fCssPrev;
           const tw = Math.max(1, Math.round(cw * dpr));
@@ -12545,7 +12692,7 @@ ${styleCnt > 1 ? `{
               n.duckMult = 1.0;
             }
             const tgt = n.isDucked
-              ? (curBase > 0.005 ? Math.max(0.032, curBase * dynNorm * duckRatio) : 0)
+              ? (curBase > 0.0001 ? Math.max(0, curBase * dynNorm * duckRatio) : 0)
               : Math.max(0, curBase * dynNorm);
             if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
             else n.duckGain.gain.setTargetAtTime(tgt, nowT, n.isDucked ? 0.06 : 0.14);
@@ -13930,8 +14077,12 @@ ${styleCnt > 1 ? `{
                 ovCtx.save();
                 ovCtx.setTransform(_ovScale, 0, 0, _ovScale, 0, 0);
                 activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, _ovLw, _ovLh, tSec));
-                // drawPopups() already renders CinematicFX + DynamicEngine bg/anim/text once (avoiding double-draw mismatch)
+                // In live export, route layer:"bg" strictly to Layer 0 behind A-Roll (zero double-draw!)
+                const _prevSplitFlag = window._splitUnderlayActive;
+                const _hasExpBg = Boolean(liveOvActive && window.DynamicEngine && typeof window.DynamicEngine.hasBgLayerAt === "function" && window.DynamicEngine.hasBgLayerAt(tSec));
+                window._splitUnderlayActive = _hasExpBg;
                 drawPopups(ovCtx, 0, 0, _ovLw, _ovLh, tSec);
+                window._splitUnderlayActive = _prevSplitFlag;
                 drawBrandAndFinish(ovCtx, 0, 0, _ovLw, _ovLh, tSec);
                 ovCtx.restore();
                 return true;
@@ -13953,6 +14104,7 @@ ${styleCnt > 1 ? `{
 
               let _dedupSkipped = 0;
               let _liveSentHash = "";
+              window._liveBgSentHash = "";
               for (let si = 0; si < pts.length - 1; si++) {
                 if (state.abortFlag) break;
                 const s = (overlaysList.length && Math.abs(pts[si] - overlaysList[overlaysList.length - 1].end) < 0.002)
@@ -14159,6 +14311,46 @@ ${styleCnt > 1 ? `{
                         await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&st=empty`, { method: "POST" });
                         return;
                       }
+                      // Send Layer 0 (bg) FIRST before foreground /ov wakes Java frame reader
+                      try {
+                        const _needExpBg = Boolean(window.DynamicEngine && typeof window.DynamicEngine.hasBgLayerAt === "function" && window.DynamicEngine.hasBgLayerAt(tSec));
+                        if (_needExpBg) {
+                          if (!window._expBgCvs) {
+                            window._expBgCvs = document.createElement("canvas");
+                            window._expBgCvs.width = w;
+                            window._expBgCvs.height = h;
+                          } else if (window._expBgCvs.width !== w || window._expBgCvs.height !== h) {
+                            window._expBgCvs.width = w;
+                            window._expBgCvs.height = h;
+                          }
+                          const _bCtx = window._expBgCvs.getContext("2d");
+                          const _pvW2 = (typeof overlayCanvas !== "undefined" && overlayCanvas && overlayCanvas.clientWidth > 50) ? overlayCanvas.clientWidth : 360;
+                          const _ovLw2 = Math.max(240, _pvW2);
+                          const _ovLh2 = _ovLw2 * (h / w);
+                          const _ovSc2 = w / _ovLw2;
+                          _bCtx.setTransform(1, 0, 0, 1, 0, 0);
+                          _bCtx.clearRect(0, 0, w, h);
+                          _bCtx.save();
+                          _bCtx.setTransform(_ovSc2, 0, 0, _ovSc2, 0, 0);
+                          window.DynamicEngine.renderAt(_bCtx, 0, 0, _ovLw2, _ovLh2, tSec, "bg");
+                          _bCtx.restore();
+                          const _bSig = _computeOvSig(window._expBgCvs);
+                          if (_bSig && _bSig === window._liveBgSentHash) {
+                            await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&bg=1&st=same`, { method: "POST" });
+                          } else {
+                            const _bImg = _bCtx.getImageData(0, 0, w, h);
+                            const _bResp = await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&bg=1&st=raw`, {
+                              method: "POST",
+                              headers: { "Content-Type": "application/octet-stream" },
+                              body: _bImg.data,
+                            });
+                            if (_bResp && _bResp.ok) window._liveBgSentHash = _bSig;
+                          }
+                        } else {
+                          window._liveBgSentHash = "";
+                          await fetch(`http://127.0.0.1:${liveOvPort}/ov?req=${reqId}&bg=1&st=empty`, { method: "POST" });
+                        }
+                      } catch {}
                       const hasContent = _renderOvCanvasAt(tSec);
                       if (!hasContent) {
                         _liveSentHash = "";
@@ -14240,7 +14432,16 @@ ${styleCnt > 1 ? `{
                 fps: fps,
                 bitrate: bitrate,
                 outDuration: outDur,
-                clipsJson: JSON.stringify(fullClips),
+                clipsJson: JSON.stringify((() => {
+                  const _dgxAll = (window.DynamicEngine && typeof window.DynamicEngine.getActiveArollFrameAt === "function") ? true : false;
+                  if (!_dgxAll) return fullClips;
+                  return fullClips.map((fc) => {
+                    if (fc && fc.arollFrame) return fc;
+                    const _midT = ((Number(fc.start) || 0) + (Number(fc.end) || 0)) * 0.5;
+                    const _daf = window.DynamicEngine.getActiveArollFrameAt(_midT);
+                    return (_daf && _daf.arollFrame) ? Object.assign({}, fc, { arollFrame: _daf.arollFrame }) : fc;
+                  });
+                })()),
                 overlaysJson: JSON.stringify(overlaysList),
                 brollImgsJson: JSON.stringify(brollImgsList),
                 brollVidsJson: JSON.stringify(brollVidsList),
