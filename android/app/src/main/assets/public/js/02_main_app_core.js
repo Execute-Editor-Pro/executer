@@ -12545,7 +12545,7 @@ ${styleCnt > 1 ? `{
               n.duckMult = 1.0;
             }
             const tgt = n.isDucked
-              ? (curBase > 0.0001 ? Math.max(0, curBase * dynNorm * duckRatio) : 0)
+              ? (curBase > 0.005 ? Math.max(0.032, curBase * dynNorm * duckRatio) : 0)
               : Math.max(0, curBase * dynNorm);
             if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
             else n.duckGain.gain.setTargetAtTime(tgt, nowT, n.isDucked ? 0.06 : 0.14);
